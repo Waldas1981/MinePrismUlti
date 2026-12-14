@@ -1,0 +1,2525 @@
+{
+ "schema": "mineprism-techniques/1",
+ "note": "Edit this file or use scripts/techniques.py add. An entry is a feature only at status implemented or above, with code and tests that the validator checks.",
+ "categories": [
+  "sword-melee",
+  "axe-shield",
+  "mace",
+  "crystal-anchor",
+  "potions-nethpot",
+  "bow",
+  "crossbow",
+  "trident-spear",
+  "bed",
+  "tnt-cart",
+  "rod",
+  "elytra",
+  "cobweb",
+  "ender-pearl",
+  "wind-charge",
+  "fluids",
+  "movement-bridging",
+  "clicking",
+  "gamesense"
+ ],
+ "techniques": [
+  {
+   "id": "attack-cooldown",
+   "name": "Full-charge hits (attack cooldown)",
+   "aliases": [
+    "cooldown timing",
+    "spacing hits"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Attack only when the attack-strength scale is high: damage is multiplied by 0.2 + 0.8*s^2, and crits and sprint-knockback need s > 0.9.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "delay = 20 / attackSpeed ticks (sword 1.6 -> 12.5 ticks); scale = clamp((ticker + 0.5) / delay)",
+   "version": "26.3",
+   "benefits": "Full damage per hit; enables crits and sprint knockback.",
+   "risks": "Waiting too long gives the opponent free hits.",
+   "counters": [
+    "Hit-select",
+    "Shield"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8",
+    "https://minecraft.wiki/w/Melee_attack"
+   ],
+   "status": "tested-client",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#engage",
+     "core.combat.MeleeRules#strength"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#cooldownDelayAndStrength",
+     "core.AgentTest#doesNotSwingIntoInvulnerabilityFramesOrUncharged"
+    ],
+    "gametests": [
+     "3 engage husk"
+    ]
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "critical-hit",
+   "name": "Critical hit (falling hit)",
+   "aliases": [
+    "crit",
+    "jump crit"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "x1.5 damage when the attacker is falling (fall distance > 0), airborne, not climbing, not in water, not sprinting, with s > 0.9.",
+   "prerequisites": [],
+   "steps": [
+    "Jump",
+    "Wait until falling",
+    "Attack at full charge"
+   ],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "+50% damage.",
+   "risks": "Jumping makes movement predictable and costs horizontal speed.",
+   "counters": [
+    "Hit-select",
+    "Jump-reset"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8",
+    "https://minecraft.wiki/w/Melee_attack"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#critPhase",
+     "core.combat.MeleeRules#isCritical"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#critAndSweepConditions"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1)."
+  },
+  {
+   "id": "sprint-crit-state",
+   "name": "Sprint-crit state",
+   "aliases": [
+    "sprint crit"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Keep the crit condition while moving fast: the sprint must be cancelled before the hit because sprinting players cannot crit.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:8"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check."
+  },
+  {
+   "id": "w-tap",
+   "name": "W-tap (sprint reset)",
+   "aliases": [
+    "sprint reset",
+    "w tap"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback).",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "Release forward 1-3 ticks after the hit.",
+   "version": "26.3",
+   "benefits": "Every hit gets sprint knockback; opponent kept at distance.",
+   "risks": "Small speed loss.",
+   "counters": [
+    "S-tap",
+    "Jump-reset"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:8"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#wtapTicks"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Implemented as config useSprintHits; no dedicated unit test yet, so not marked tested."
+  },
+  {
+   "id": "s-tap",
+   "name": "S-tap",
+   "aliases": [
+    "s tap"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Briefly walk backwards after hitting to reset sprint and create spacing.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "W-tap"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "hit-select",
+   "name": "Hit-select",
+   "aliases": [
+    "hit selecting"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Jump-reset"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "jump-reset",
+   "name": "Jump-reset",
+   "aliases": [],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Jump at the moment you are hit to reduce the horizontal knockback taken.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Hit-select",
+    "Combo"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "combo",
+   "name": "Combo (let them land)",
+   "aliases": [],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Chain hits by letting the opponent land between hits so knockback keeps them in your reach.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Jump-reset",
+    "Webs as combo breaker",
+    "Pearl out"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "outspacing",
+   "name": "Outspacing",
+   "aliases": [
+    "spacing"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Hit from the edge of the 3-block entity reach so the opponent cannot hit back.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Hit-select"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "crit-spam",
+   "name": "Crit-spam",
+   "aliases": [],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Continuous jumping crits.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Hit-select",
+    "Outspacing"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "p-crit",
+   "name": "P-crit",
+   "aliases": [],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Crit while the opponent's vertical knockback lifts them, so your falling hit lands.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "half-swing",
+   "name": "Half-swing",
+   "aliases": [],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Attack at roughly 84.8-100% cooldown to trade a little damage for tempo.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:8"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "With the 26.3 formula, 85% charge gives 0.2 + 0.8*0.85^2 = 78% damage and no crit or sprint knockback (needs > 90%)."
+  },
+  {
+   "id": "sweep-attack",
+   "name": "Sweep attack",
+   "aliases": [],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Grounded, full-charge, non-sprinting sword hit that also damages nearby entities.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8",
+    "https://minecraft.wiki/w/Melee_attack"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.combat.MeleeRules#isSweep"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#critAndSweepConditions"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "hotbar-swap-reset",
+   "name": "Item swap resets attack charge",
+   "aliases": [
+    "swap reset"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Switching the main-hand item resets the attack-strength ticker, so swapping weapons right before a hit loses damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "The agent's weapon choice must account for this; not yet modelled as a cost."
+  },
+  {
+   "id": "attribute-swapping",
+   "name": "Attribute swapping",
+   "aliases": [
+    "attribute swap",
+    "sub-tick swap",
+    "breach swap",
+    "density swap",
+    "lunge swap"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Same-tick item swap plus attack that mixes one item's attributes with another's enchantments (MC-28289).",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:Attribute_swapping"
+   ],
+   "status": "researched",
+   "policy": "out-of-scope",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Exploit of a known bug; catalogued only, never automated."
+  },
+  {
+   "id": "d-tap",
+   "name": "D-tap",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "any"
+   ],
+   "summary": "Ambiguous community term.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "community",
+   "confidence": "low",
+   "sources": [
+    "https://www.reddit.com/r/MinecraftPVP/comments/1olmvdr/",
+    "https://simplyvanilla.miraheze.org/wiki/PvP_Guide"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": true,
+   "meanings": [
+    "Crystal PvP: W-tap followed by two crystals placed and broken in quick succession",
+    "Generic: double-tapping a movement key (e.g. W to sprint)"
+   ],
+   "notes": "Do not implement until the user confirms which meaning they mean."
+  },
+  {
+   "id": "axe-shield-disable",
+   "name": "Axe shield disable",
+   "aliases": [
+    "shield break",
+    "axe disable"
+   ],
+   "category": "axe-shield",
+   "kits": [
+    "axe",
+    "smp"
+   ],
+   "summary": "Hit a raised shield with an axe to disable it (5.0 s x disable_cooldown_scale), then switch to the sword for damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "Shield block delay 0.25 s; disable 100 ticks.",
+   "version": "26.3",
+   "benefits": "Removes the opponent's block for 5 s.",
+   "risks": "Axe has slow attack speed; a baited shield wastes the hit.",
+   "counters": [
+    "Shield bait",
+    "Lower shield before the axe hits"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8",
+    "https://minecraft.wiki/w/Shield"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.ShieldBreaker#onAxeHit"
+    ],
+    "tests": [
+     "core.TacticsTest#shieldBreakerVerifiesTheDisableBeforeTheSwordFollowUp"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client."
+  },
+  {
+   "id": "shield-bait",
+   "name": "Shield bait",
+   "aliases": [],
+   "category": "axe-shield",
+   "kits": [
+    "any"
+   ],
+   "summary": "Raise and drop the shield to waste the opponent's axe hit.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:8"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.ShieldBreaker#observe"
+    ],
+    "tests": [
+     "core.TacticsTest#shieldBreakerReportsFailureAndIgnoresBaitedShields"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Implemented as a counter: the agent ignores baited shields."
+  },
+  {
+   "id": "shield-block",
+   "name": "Shield blocking",
+   "aliases": [],
+   "category": "axe-shield",
+   "kits": [
+    "any"
+   ],
+   "summary": "Block frontal melee and projectiles with a raised shield.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8",
+    "https://minecraft.wiki/w/Shield"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#defend",
+     "core.combat.DamageModel#blockedByShield"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#shieldBlocksOnlyInFront"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "stun-slam",
+   "name": "Stun-slam",
+   "aliases": [],
+   "category": "mace",
+   "kits": [
+    "mace"
+   ],
+   "summary": "Disable the shield with an axe, then hit with a mace smash during the stun.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Keep distance from airborne mace users"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "claim-shield-stealth-nerf",
+   "name": "Claim: shield 'stealth nerf'",
+   "aliases": [],
+   "category": "axe-shield",
+   "kits": [
+    "any"
+   ],
+   "summary": "User-list claim of an unannounced shield nerf. 26.3 code shows disable 5.0 s x scale 1.0, block delay 0.25 s, damage threshold 3; nothing found that confirms a nerf.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "probe:8"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "mace-smash",
+   "name": "Mace smash",
+   "aliases": [
+    "smash attack"
+   ],
+   "category": "mace",
+   "kits": [
+    "mace"
+   ],
+   "summary": "Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "Very high burst.",
+   "risks": "A miss means full fall damage.",
+   "counters": [
+    "Shield",
+    "Move out of the landing spot",
+    "Wind charge away"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7",
+    "https://minecraft.wiki/w/Mace"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.combat.MeleeRules#maceBonus",
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#maceBonusPiecewise"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "mace-density-breach",
+   "name": "Density / Breach mace",
+   "aliases": [],
+   "category": "mace",
+   "kits": [
+    "mace"
+   ],
+   "summary": "Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "The damage model does not include Density or Breach yet."
+  },
+  {
+   "id": "mace-fall-safety",
+   "name": "Mace fall safety",
+   "aliases": [],
+   "category": "mace",
+   "kits": [
+    "mace"
+   ],
+   "summary": "Before a high smash, check the landing: a miss takes the whole fall damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7",
+    "https://minecraft.wiki/w/Mace"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Planned for 1.2."
+  },
+  {
+   "id": "wind-charge-launch",
+   "name": "Wind-charge self-launch",
+   "aliases": [
+    "wind jump"
+   ],
+   "category": "wind-charge",
+   "kits": [
+    "mace"
+   ],
+   "summary": "Use a wind charge at your own feet to launch upward (knockback x1.22 for the user), usually to set up a mace smash.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "Wind-charge cooldown 0.5 s.",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:7"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#engage"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "No dedicated test yet."
+  },
+  {
+   "id": "claim-wind-burst-heights",
+   "name": "Claim: Wind Burst launch heights",
+   "aliases": [],
+   "category": "mace",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Exact heights per level not measured."
+  },
+  {
+   "id": "elytra-mace-dive",
+   "name": "Elytra mace dive",
+   "aliases": [],
+   "category": "elytra",
+   "kits": [
+    "mace"
+   ],
+   "summary": "Dive with an elytra, stop gliding, then smash.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:7"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Smash is impossible while fall-flying (MaceItem check)."
+  },
+  {
+   "id": "crystal-damage-simulation",
+   "name": "Crystal placement with damage simulation",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "crystal"
+   ],
+   "summary": "Place and break end crystals only where the simulated explosion (power 6) hurts the opponent more than yourself.",
+   "prerequisites": [
+    "Obsidian or bedrock base",
+    "Air above, clear 1x2x1"
+   ],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7",
+    "https://minecraft.wiki/w/Explosion",
+    "probe:7"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.ExplosiveTactics#bestCrystalPlacement",
+     "core.combat.ExplosionModel#worthDetonating"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#explosionDamageAndSafetyGate"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Explosion exposure is sampled with rays; only the strongest explosion per tick counts."
+  },
+  {
+   "id": "respawn-anchor",
+   "name": "Respawn anchor explosion",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "crystal"
+   ],
+   "summary": "Charge with glowstone and use outside the Nether: power-5 explosion with fire.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7",
+    "https://minecraft.wiki/w/Respawn_Anchor"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.ExplosiveTactics#nearbyAnchor"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#explosionDamageAndSafetyGate"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "claim-anchor-nether",
+   "name": "Claim: anchors explode when placed in the Nether",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "any"
+   ],
+   "summary": "False. Anchors work as spawn points where RESPAWN_ANCHOR_WORKS (the Nether) and explode when used elsewhere.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7",
+    "https://minecraft.wiki/w/Respawn_Anchor"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "air-anchor",
+   "name": "Air anchor",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "any"
+   ],
+   "summary": "Place a second anchor in the air while the first one explodes.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "hit-crystal",
+   "name": "Hit crystal",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "any"
+   ],
+   "summary": "Sword hit followed by a crystal for combined damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "totem-offhand",
+   "name": "Totem in offhand",
+   "aliases": [
+    "totoming",
+    "retotem"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "Keep a totem of undying in the offhand and replace it after it pops.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.inventory.InventoryPlanner#next"
+    ],
+    "tests": [
+     "core.InventoryTest#plannerMovesTotemToOffhand",
+     "core.AgentTest#movesTotemToOffhandBeforeFightingAndFreezesMovementDuringClick"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "double-handing",
+   "name": "Double-handing",
+   "aliases": [],
+   "category": "crystal-anchor",
+   "kits": [
+    "any"
+   ],
+   "summary": "Hold totems in both hands.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "splash-heal-self",
+   "name": "Splash healing at own feet",
+   "aliases": [],
+   "category": "potions-nethpot",
+   "kits": [
+    "nethpot",
+    "smp"
+   ],
+   "summary": "Throw a healing splash potion at your own feet when low.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "docs/research/report.md"
+   ],
+   "status": "tested-client",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.combat.SplashAim#aimAtSelf"
+    ],
+    "tests": [
+     "core.TacticsTest#splashAimLandsAtOwnFeetWhenStillAndWhileRetreating",
+     "core.TacticsTest#splashHealIsThrownAndItsEffectVerified"
+    ],
+    "gametests": [
+     "10 splash heal"
+    ]
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "gapple-timing",
+   "name": "Golden apple timing",
+   "aliases": [],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "Eat when low and out of the opponent's reach.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "docs/research/report.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#heal"
+    ],
+    "tests": [
+     "core.AgentTest#healsWhenLowAndOutOfReach"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "pre-fight-buffs",
+   "name": "Pre-fight buffs",
+   "aliases": [],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "Drink or splash Strength / Speed / Fire Resistance before engaging.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#preFightBuff"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "No dedicated test yet."
+  },
+  {
+   "id": "deivi-pop",
+   "name": "Deivi pop",
+   "aliases": [],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Community nethpot term; meaning not confirmed from a source."
+  },
+  {
+   "id": "claim-splash-radius-2026",
+   "name": "Claim: 2026 splash radius change",
+   "aliases": [],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Check 26.x patch notes and ThrownSplashPotion before trusting."
+  },
+  {
+   "id": "bow-lead",
+   "name": "Bow with lead prediction",
+   "aliases": [],
+   "category": "bow",
+   "kits": [
+    "any"
+   ],
+   "summary": "Charge and aim ahead of a moving target using vanilla arrow physics.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "docs/research/api-notes-26.3.md",
+    "probe:4"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.combat.Ballistics#lead",
+     "core.agent.Agent#ranged"
+    ],
+    "tests": [
+     "core.BallisticsTest#leadSolutionHitsMovingTarget",
+     "core.BallisticsTest#simulationUsesVanillaTickOrder"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "crossbow-arrow",
+   "name": "Crossbow shot",
+   "aliases": [],
+   "category": "crossbow",
+   "kits": [
+    "any"
+   ],
+   "summary": "Loaded crossbow arrow with a fixed launch speed.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.combat.Ballistics#crossbowArrow"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "No crossbow-specific test."
+  },
+  {
+   "id": "spear-lunge",
+   "name": "Spear Lunge",
+   "aliases": [],
+   "category": "trident-spear",
+   "kits": [
+    "spear"
+   ],
+   "summary": "Lunge-enchanted spear jab dashes 0.458 x level blocks per tick; costs hunger.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Lunge",
+    "probe:8"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Needs hunger >= 7 (wiki) or 6 (minecraft.net); not usable in water, gliding or riding."
+  },
+  {
+   "id": "spear-through-webs",
+   "name": "Spear hits through cobwebs",
+   "aliases": [],
+   "category": "trident-spear",
+   "kits": [
+    "spear"
+   ],
+   "summary": "Spear attacks use the collider ray, so webs do not block them.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:9",
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Counter to bubbling."
+  },
+  {
+   "id": "claim-trident-vs-spear",
+   "name": "Claim: trident and spear are the same",
+   "aliases": [],
+   "category": "trident-spear",
+   "kits": [
+    "any"
+   ],
+   "summary": "False: the spear (1.21.11+) is a separate melee item with jab and charge attacks; the trident is thrown or used with Riptide.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "high",
+   "sources": [
+    "https://minecraft.wiki/w/Lunge"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "bed-explosion",
+   "name": "Bed explosion",
+   "aliases": [],
+   "category": "bed",
+   "kits": [
+    "crystal"
+   ],
+   "summary": "Using a bed outside the Overworld explodes it with power 5.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:7"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "web-escape-water",
+   "name": "Cobweb escape with water flow",
+   "aliases": [
+    "water web escape"
+   ],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Place water above or beside the web; flowing water destroys blocks tagged washed_away_by_fluids (includes cobweb). Verify the web is gone, then pick the water up.",
+   "prerequisites": [
+    "Water bucket",
+    "Not in the Nether",
+    "Reachable support face with line of sight",
+    "No lava next to the water cell"
+   ],
+   "steps": [],
+   "timing": "Water spreads every 5 ticks; about 8 ticks for one web.",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "Fails where water evaporates, in protected regions, or on servers that change the tag.",
+   "counters": [
+    "Lava (turns water to stone)",
+    "Re-webbing"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:9",
+    "probe:7"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.PlacementTactics#webEscape",
+     "core.agent.CobwebEscape#choose"
+    ],
+    "tests": [
+     "core.PlacementTest#webEscapePutsWaterAboveTheWebAndNeverInTheNether",
+     "core.PlacementTest#closedLoopWebEscapeWithWaterAndRecovery",
+     "core.PlacementTest#emptyBucketNetherLavaAndModdedServersAreExplainedNotAttempted"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes."
+  },
+  {
+   "id": "web-escape-cut",
+   "name": "Cut cobweb (shears / sword)",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Break the web: shears or sword in 0.4 s; 5x slower in the air; the sword loses durability.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "https://minecraft.wiki/w/Cobweb"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#webFallback",
+     "core.agent.CobwebEscape#cutTicks"
+    ],
+    "tests": [
+     "core.PlacementTest#withoutWaterTheWebIsCutWithShearsAndTheReasonIsLogged",
+     "core.PlacementTest#cobwebEscapeRankingIsWaterFirstAndPearlOnlyUnderThreat"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "web-escape-step-out",
+   "name": "Walk out of a cobweb",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Walk to the nearest free side at web speed (x0.25).",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:8"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.CobwebEscape#stepOut"
+    ],
+    "tests": [
+     "core.PlacementTest#stepOutFindsTheNearestFreeSideAndAvoidsEdgesAndWebs"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "web-offence",
+   "name": "Cobweb at the opponent's feet",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Place a web at the opponent's predicted feet, also as a combo breaker.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Cobweb"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.PlacementTactics#webOffence"
+    ],
+    "tests": [
+     "core.PlacementTest#webOffenceTargetsPredictedFeetNotOwnCells"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Not yet tested in the client."
+  },
+  {
+   "id": "bubbling",
+   "name": "Bubbling",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Place two webs on yourself (feet and head) as protection.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [
+    "Break the bottom web",
+    "Block re-placement (lever, plate, water, lava, sign)",
+    "Spear through webs"
+   ],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "web-fall-cancel",
+   "name": "Web cancels fall damage",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Entering a web resets fall distance (makeStuckInBlock; cobweb is in fall_damage_resetting).",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:8",
+    "probe:9"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "claim-web-crit",
+   "name": "Claim: crits from inside a web",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "A web resets fall distance every tick, and crits need fall distance > 0, so a player stuck in a web should not crit; not yet tested in game.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:8"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "lava-washes-webs",
+   "name": "Lava destroys webs",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Flowing lava also destroys washed_away_by_fluids blocks, including webs.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:9"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Same FlowingFluid code path; not tested in game."
+  },
+  {
+   "id": "head-web",
+   "name": "Head web",
+   "aliases": [],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Community term from the user list."
+  },
+  {
+   "id": "hostile-water-draining",
+   "name": "Drain hostile water",
+   "aliases": [],
+   "category": "fluids",
+   "kits": [
+    "any"
+   ],
+   "summary": "Pick up an opponent's water source with an empty bucket and reuse it.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Planned; only own sources are retrieved today."
+  },
+  {
+   "id": "pearl-escape",
+   "name": "Ender pearl away from a threat",
+   "aliases": [],
+   "category": "ender-pearl",
+   "kits": [
+    "any"
+   ],
+   "summary": "Throw a pearl away from a close threat onto safe ground.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "Cooldown 1.0 s; 5 fall-type damage on landing; momentum reset (26.3).",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:7",
+    "probe:8"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#pearlAway"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "No closed-loop test yet."
+  },
+  {
+   "id": "claim-flash-pearl",
+   "name": "Claim: flash pearl '0.6 s'",
+   "aliases": [],
+   "category": "ender-pearl",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Timing claim not checked."
+  },
+  {
+   "id": "pearl-combo-bedrock",
+   "name": "Pearl combo",
+   "aliases": [],
+   "category": "ender-pearl",
+   "kits": [
+    "any"
+   ],
+   "summary": "Bedrock Edition technique.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "Bedrock",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Bedrock_Edition)"
+   ],
+   "status": "researched",
+   "policy": "out-of-scope",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "alien-wind-charge",
+   "name": "Alien wind charge",
+   "aliases": [],
+   "category": "wind-charge",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Only TikTok / Bedrock mentions found; low confidence."
+  },
+  {
+   "id": "water-clutch",
+   "name": "Water bucket clutch",
+   "aliases": [],
+   "category": "fluids",
+   "kits": [
+    "any"
+   ],
+   "summary": "Place water just before landing to cancel fall damage, then pick it up.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "in-game",
+   "confidence": "high",
+   "sources": [
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-client",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#recover"
+    ],
+    "tests": [
+     "core.TacticsTest#waterClutchInTheOverworldButNotWhereWaterEvaporates"
+    ],
+    "gametests": [
+     "9 fall clutch and water pickup",
+     "12 Nether: no water clutch"
+    ]
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "offensive-lava",
+   "name": "Lava at the opponent's feet",
+   "aliases": [],
+   "category": "fluids",
+   "kits": [
+    "any"
+   ],
+   "summary": "Lava at the predicted feet at a safe distance, retrieved later.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "in-game",
+   "confidence": "high",
+   "sources": [
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-client",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.PlacementTactics#lavaOffence"
+    ],
+    "tests": [
+     "core.PlacementTest#lavaOffenceKeepsDistanceAndAvoidsOwnPath",
+     "core.PlacementTest#lavaIsTakenBackAfterItsTimeToLive"
+    ],
+    "gametests": [
+     "11 offensive lava placed and retrieved"
+    ]
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "extinguish",
+   "name": "Extinguish with water",
+   "aliases": [],
+   "category": "fluids",
+   "kits": [
+    "any"
+   ],
+   "summary": "Water at the feet while burning.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.PlacementTactics#extinguish"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Not tested yet."
+  },
+  {
+   "id": "hazard-aware-pathing",
+   "name": "Hazard-aware pathing",
+   "aliases": [],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "A* with hazard costs, never through lava or fire.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "docs/research/report.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.nav.AStarPathfinder#find"
+    ],
+    "tests": [
+     "core.PathfinderTest#avoidsForbiddenHazard",
+     "core.TacticsTest#meleeNeverStepsIntoLavaNextToTheOpponent"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "strafing",
+   "name": "Strafing",
+   "aliases": [],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "Circle-strafe while fighting.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "implemented",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Movement#steer"
+    ],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "speed-bridging",
+   "name": "Speed bridging",
+   "aliases": [],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Bridging techniques from the user list (names not preserved here)."
+  },
+  {
+   "id": "clicking-methods",
+   "name": "Clicking methods (butterfly, jitter, drag)",
+   "aliases": [],
+   "category": "clicking",
+   "kits": [
+    "any"
+   ],
+   "summary": "Physical clicking styles. Damage is capped by the attack cooldown, so higher CPS does not add damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "wiki",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Melee_attack"
+   ],
+   "status": "researched",
+   "policy": "out-of-scope",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Research only, as requested."
+  },
+  {
+   "id": "combo-detection",
+   "name": "Combo detection and breaker",
+   "aliases": [],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "Notice three unanswered hits and break the combo (web, retreat).",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#updateCombo"
+    ],
+    "tests": [
+     "core.TacticsTest#comboIsDetectedAfterThreeUnansweredHits"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "goal-hysteresis",
+   "name": "Goal commitment with hysteresis",
+   "aliases": [],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "Commit to a goal for a minimum time and switch only for a clear gain.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "docs/research/report.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.planner.UtilityPlanner#decide"
+    ],
+    "tests": [
+     "core.PlannerTest#hysteresisPreventsFlipFlopAtReachBoundary",
+     "core.PlannerTest#emergencyPreemptsCommitment"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": ""
+  },
+  {
+   "id": "tnt-cart-placeholder",
+   "name": "TNT minecart",
+   "aliases": [],
+   "category": "tnt-cart",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Placeholder for the user's tnt-cart list items; names to be added."
+  },
+  {
+   "id": "rod-placeholder",
+   "name": "Fishing rod pull",
+   "aliases": [],
+   "category": "rod",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Placeholder for the user's rod list items; names to be added."
+  },
+  {
+   "id": "elytra-placeholder",
+   "name": "Elytra escape",
+   "aliases": [],
+   "category": "elytra",
+   "kits": [
+    "any"
+   ],
+   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Placeholder for the user's elytra list items; names to be added."
+  }
+ ]
+}

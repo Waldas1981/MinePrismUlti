@@ -1,0 +1,184 @@
+# Technique catalogue
+
+Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not edit by hand.
+
+**Status ladder:** catalogued → researched → mechanic-verified → implemented → tested-unit → tested-client. Only *implemented* and above are features; the JUnit test `TechniqueCatalogTest` checks that the code, unit tests and game-test steps named for those entries exist.
+
+**Sources:** `probe:N` = API probe round N against the 26.3 sources (see `docs/research/api-notes-26.3.md`); https links are pages read during research; `docs/...` points at this repository.
+
+| Status | Entries |
+|---|---|
+| catalogued | 10 |
+| researched | 22 |
+| mechanic-verified | 10 |
+| implemented | 7 |
+| tested-unit | 18 |
+| tested-client | 4 |
+| **total** | **71** |
+
+## sword-melee
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Full-charge hits (attack cooldown) | tested-client | code / high | Attack only when the attack-strength scale is high: damage is multiplied by 0.2 + 0.8*s^2, and crits and sprint-knockback need s > 0.9. |
+| Critical hit (falling hit) | tested-unit | code / high | x1.5 damage when the attacker is falling (fall distance > 0), airborne, not climbing, not in water, not sprinting, with s > 0.9. — Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1). |
+| Sprint-crit state | mechanic-verified | code / medium | Keep the crit condition while moving fast: the sprint must be cancelled before the hit because sprinting players cannot crit. — Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check. |
+| W-tap (sprint reset) | implemented | code / high | Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback). — Implemented as config useSprintHits; no dedicated unit test yet, so not marked tested. |
+| S-tap | researched | wiki / medium | Briefly walk backwards after hitting to reset sprint and create spacing. |
+| Hit-select | researched | wiki / medium | Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade. |
+| Jump-reset | researched | wiki / medium | Jump at the moment you are hit to reduce the horizontal knockback taken. |
+| Combo (let them land) | researched | wiki / medium | Chain hits by letting the opponent land between hits so knockback keeps them in your reach. |
+| Outspacing | researched | wiki / medium | Hit from the edge of the 3-block entity reach so the opponent cannot hit back. |
+| Crit-spam | researched | wiki / medium | Continuous jumping crits. |
+| P-crit | researched | wiki / low | Crit while the opponent's vertical knockback lifts them, so your falling hit lands. |
+| Half-swing | researched | wiki / medium | Attack at roughly 84.8-100% cooldown to trade a little damage for tempo. — With the 26.3 formula, 85% charge gives 0.2 + 0.8*0.85^2 = 78% damage and no crit or sprint knockback (needs > 90%). |
+| Sweep attack | tested-unit | code / high | Grounded, full-charge, non-sprinting sword hit that also damages nearby entities. |
+| Item swap resets attack charge | mechanic-verified | code / high | Switching the main-hand item resets the attack-strength ticker, so swapping weapons right before a hit loses damage. — The agent's weapon choice must account for this; not yet modelled as a cost. |
+| Attribute swapping *(out-of-scope)* | researched | wiki / medium | Same-tick item swap plus attack that mixes one item's attributes with another's enchantments (MC-28289). — Exploit of a known bug; catalogued only, never automated. |
+
+## axe-shield
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Axe shield disable | tested-unit | code / high | Hit a raised shield with an axe to disable it (5.0 s x disable_cooldown_scale), then switch to the sword for damage. — Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client. |
+| Shield bait | tested-unit | code / medium | Raise and drop the shield to waste the opponent's axe hit. — Implemented as a counter: the agent ignores baited shields. |
+| Shield blocking | tested-unit | code / high | Block frontal melee and projectiles with a raised shield. |
+| Claim: shield 'stealth nerf' | researched | code / low | User-list claim of an unannounced shield nerf. 26.3 code shows disable 5.0 s x scale 1.0, block delay 0.25 s, damage threshold 3; nothing found that confirms a nerf. |
+
+## mace
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Stun-slam | researched | wiki / medium | Disable the shield with an axe, then hit with a mace smash during the stun. |
+| Mace smash | tested-unit | code / high | Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage. |
+| Density / Breach mace | mechanic-verified | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — The damage model does not include Density or Breach yet. |
+| Mace fall safety | mechanic-verified | code / high | Before a high smash, check the landing: a miss takes the whole fall damage. — Planned for 1.2. |
+| Claim: Wind Burst launch heights | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Exact heights per level not measured. |
+
+## crystal-anchor
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| D-tap *(ambiguous)* | researched | community / low | Ambiguous community term. Meanings: Crystal PvP: W-tap followed by two crystals placed and broken in quick succession; Generic: double-tapping a movement key (e.g. W to sprint) — Do not implement until the user confirms which meaning they mean. |
+| Crystal placement with damage simulation | tested-unit | code / high | Place and break end crystals only where the simulated explosion (power 6) hurts the opponent more than yourself. — Explosion exposure is sampled with rays; only the strongest explosion per tick counts. |
+| Respawn anchor explosion | tested-unit | code / high | Charge with glowstone and use outside the Nether: power-5 explosion with fire. |
+| Claim: anchors explode when placed in the Nether | researched | code / high | False. Anchors work as spawn points where RESPAWN_ANCHOR_WORKS (the Nether) and explode when used elsewhere. |
+| Air anchor | researched | wiki / low | Place a second anchor in the air while the first one explodes. |
+| Hit crystal | researched | wiki / low | Sword hit followed by a crystal for combined damage. |
+| Double-handing | researched | wiki / low | Hold totems in both hands. |
+
+## potions-nethpot
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Splash healing at own feet | tested-client | code / high | Throw a healing splash potion at your own feet when low. |
+| Golden apple timing | tested-unit | code / medium | Eat when low and out of the opponent's reach. |
+| Pre-fight buffs | implemented | code / medium | Drink or splash Strength / Speed / Fire Resistance before engaging. — No dedicated test yet. |
+| Deivi pop | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Community nethpot term; meaning not confirmed from a source. |
+| Claim: 2026 splash radius change | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Check 26.x patch notes and ThrownSplashPotion before trusting. |
+
+## bow
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Bow with lead prediction | tested-unit | code / high | Charge and aim ahead of a moving target using vanilla arrow physics. |
+
+## crossbow
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Crossbow shot | implemented | code / medium | Loaded crossbow arrow with a fixed launch speed. — No crossbow-specific test. |
+
+## trident-spear
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Spear Lunge | mechanic-verified | code / medium | Lunge-enchanted spear jab dashes 0.458 x level blocks per tick; costs hunger. — Needs hunger >= 7 (wiki) or 6 (minecraft.net); not usable in water, gliding or riding. |
+| Spear hits through cobwebs | mechanic-verified | code / high | Spear attacks use the collider ray, so webs do not block them. — Counter to bubbling. |
+| Claim: trident and spear are the same | researched | wiki / high | False: the spear (1.21.11+) is a separate melee item with jab and charge attacks; the trident is thrown or used with Riptide. |
+
+## bed
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Bed explosion | mechanic-verified | code / high | Using a bed outside the Overworld explodes it with power 5. |
+
+## tnt-cart
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| TNT minecart | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Placeholder for the user's tnt-cart list items; names to be added. |
+
+## rod
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Fishing rod pull | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Placeholder for the user's rod list items; names to be added. |
+
+## elytra
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Elytra mace dive | mechanic-verified | code / medium | Dive with an elytra, stop gliding, then smash. — Smash is impossible while fall-flying (MaceItem check). |
+| Elytra escape | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Placeholder for the user's elytra list items; names to be added. |
+
+## cobweb
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Cobweb escape with water flow | tested-unit | code / high | Place water above or beside the web; flowing water destroys blocks tagged washed_away_by_fluids (includes cobweb). Verify the web is gone, then pick the water up. — A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. |
+| Cut cobweb (shears / sword) | tested-unit | code / high | Break the web: shears or sword in 0.4 s; 5x slower in the air; the sword loses durability. |
+| Walk out of a cobweb | tested-unit | code / medium | Walk to the nearest free side at web speed (x0.25). |
+| Cobweb at the opponent's feet | tested-unit | code / medium | Place a web at the opponent's predicted feet, also as a combo breaker. — Not yet tested in the client. |
+| Bubbling | researched | wiki / medium | Place two webs on yourself (feet and head) as protection. |
+| Web cancels fall damage | mechanic-verified | code / high | Entering a web resets fall distance (makeStuckInBlock; cobweb is in fall_damage_resetting). |
+| Claim: crits from inside a web | researched | code / medium | A web resets fall distance every tick, and crits need fall distance > 0, so a player stuck in a web should not crit; not yet tested in game. |
+| Lava destroys webs | mechanic-verified | code / medium | Flowing lava also destroys washed_away_by_fluids blocks, including webs. — Same FlowingFluid code path; not tested in game. |
+| Head web | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Community term from the user list. |
+
+## ender-pearl
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Ender pearl away from a threat | implemented | code / medium | Throw a pearl away from a close threat onto safe ground. — No closed-loop test yet. |
+| Claim: flash pearl '0.6 s' | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Timing claim not checked. |
+| Pearl combo *(out-of-scope)* | researched | wiki / low | Bedrock Edition technique. |
+
+## wind-charge
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Wind-charge self-launch | implemented | code / medium | Use a wind charge at your own feet to launch upward (knockback x1.22 for the user), usually to set up a mace smash. — No dedicated test yet. |
+| Alien wind charge | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Only TikTok / Bedrock mentions found; low confidence. |
+
+## fluids
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Drain hostile water | researched | wiki / low | Pick up an opponent's water source with an empty bucket and reuse it. — Planned; only own sources are retrieved today. |
+| Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. |
+| Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. |
+| Extinguish with water | implemented | code / medium | Water at the feet while burning. — Not tested yet. |
+
+## movement-bridging
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Hazard-aware pathing | tested-unit | code / high | A* with hazard costs, never through lava or fire. |
+| Strafing | implemented | code / medium | Circle-strafe while fighting. |
+| Speed bridging | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Bridging techniques from the user list (names not preserved here). |
+
+## clicking
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Clicking methods (butterfly, jitter, drag) *(out-of-scope)* | researched | wiki / medium | Physical clicking styles. Damage is capped by the attack cooldown, so higher CPS does not add damage. — Research only, as requested. |
+
+## gamesense
+
+| Technique | Status | Evidence / confidence | Summary |
+|---|---|---|---|
+| Totem in offhand | tested-unit | code / high | Keep a totem of undying in the offhand and replace it after it pops. |
+| Combo detection and breaker | tested-unit | code / medium | Notice three unanswered hits and break the combo (web, retreat). |
+| Goal commitment with hysteresis | tested-unit | code / high | Commit to a goal for a minimum time and switch only for a clear gain. |
+

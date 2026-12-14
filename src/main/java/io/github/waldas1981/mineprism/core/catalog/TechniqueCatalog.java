@@ -296,6 +296,7 @@ public final class TechniqueCatalog {
 		int hash = ref.indexOf('#');
 		String cls = hash < 0 ? ref : ref.substring(0, hash);
 		String member = hash < 0 ? null : ref.substring(hash + 1);
+		if (!cls.startsWith("io.")) cls = "io.github.waldas1981.mineprism." + cls; // short form: core.agent.Agent
 		String path = root + cls.replace('.', '/') + ".java";
 		String text = tree.read(path);
 		if (text == null) {
