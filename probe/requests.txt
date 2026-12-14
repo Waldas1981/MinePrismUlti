@@ -1,7 +1,3 @@
-# --- round 8 (v1.2.0): which blocks flowing fluids wash away (cobweb?), pearl/wind charge cooldowns, pearl damage tags
-grep WASHED_AWAY_BY_FLUIDS
-grep (COBWEB|cobweb) net/minecraft/data/tags/
-src net.minecraft.world.item.EnderpearlItem
-src net.minecraft.world.item.WindChargeItem
-grep (ENDER_PEARL|ender_pearl) net/minecraft/data/tags/DamageTypeTagsProvider.java
-grep (beforeDestroyingBlock|dropResources) net/minecraft/world/level/material/WaterFluid.java
+# --- round 9 (v1.2.0): the washed_away_by_fluids list, use cooldowns
+src net.minecraft.data.tags.VanillaBlockTagsProvider WASHED_AWAY_BY_FLUIDS 42
+grep (useCooldown|UseCooldown) net/minecraft/world/item/Items.java
