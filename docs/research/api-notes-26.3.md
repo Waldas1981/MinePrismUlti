@@ -101,8 +101,17 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
 * Jump power 0.42; sprint modifier +30 % movement speed (ADD_MULTIPLIED_TOTAL); horizontal air drag 0.91,
   vertical 0.98; ground friction `slipperiness × 0.91`; ground acceleration scaled by `0.21600002 / f³`.
 * Cobweb: `makeStuckInBlock` with multiplier (0.25, 0.05, 0.25), Weaving (0.5, 0.25, 0.5).
-* Cobweb block properties: `forceSolidOn`, not replaceable, so **fluids cannot flow into or be placed into a
-  cobweb**. Placed water does not clear webs in vanilla 26.3 [code, probe round 4].
+* Cobweb block properties: `forceSolidOn`, not replaceable, so a **bucket cannot place a fluid into a cobweb**
+  (`canBeReplaced(state, fluid)` = `replaceable || !isSolid()`) [code, probe round 4].
+* **Correction (probe rounds 7 and 9):** v1.0/1.1 concluded from the above that water cannot clear webs. That
+  was wrong. *Flowing* fluid uses a different check: `FlowingFluid#canHoldAnyFluid(state)` =
+  `block instanceof LiquidBlockContainer || state.is(BlockTags.WASHED_AWAY_BY_FLUIDS)`, and the flow enters a cell
+  when that holds and `canPassThroughWall` (collision shapes) allows it. `VanillaBlockTagsProvider` puts
+  **`COBWEB` (and snow, fire, torches, rails, buttons, carpets, …) in `WASHED_AWAY_BY_FLUIDS`**;
+  `WaterFluid#beforeDestroyingBlock` drops the block's resources. So water placed in the air cell above a web
+  (or beside it on the ground) flows in and destroys it. 1.2 escapes webs this way (see the cobweb section).
+* Entering a web calls `makeStuckInBlock`, which resets fall distance; `cobweb` is also in
+  `FALL_DAMAGE_RESETTING` [code, probe round 8].
 
 ## Fluids and buckets (1.1.0) — [code, probe rounds 3–4]
 
@@ -119,6 +128,30 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
   `KeyMapping.click(key)` increments the click count that `consumeClick()` reads.
 * Powder snow: multiplier (0.9, 1.5, 0.9); solid only for entities wearing leather boots (from above, not
   descending) or after a fall > 2.5 blocks.
+
+## Mace, melee details, pearls, wind charges, spear (1.2) — [code, probe rounds 6–9]
+
+* **Mace** (`MaceItem`): smash needs fall distance > 1.5 and not fall-flying. Bonus: fd ≤ 3 → 4·fd; ≤ 8 →
+  12 + 2·(fd − 3); else 22 + (fd − 8). **Density** adds 0.5 × level × fd (enchantment
+  `smash_damage_per_fallen_block`). Nearby-entity knockback (3.5 − d) × 0.7 × (fd > 5 ? 2 : 1) × (1 − KB
+  resistance), y 0.7. **Breach**: −0.15 armour effectiveness per level (the exact clamp in the armour formula
+  was not read, so the agent does not model Breach yet). A successful smash resets the attacker's fall distance
+  (minecraft.wiki/w/Mace), so it lands without fall damage; a miss takes it all. Lunge max level 3.
+* **Melee:** switching the main-hand item resets the attack-strength ticker. Delay = 20 / attackSpeed ticks;
+  scale = clamp((ticker + 0.5) / delay); damage × (0.2 + 0.8·s²). s > 0.9 is needed for sprint knockback and
+  crits. Crit: fall distance > 0, airborne, not climbing, not in water, **not sprinting**, × 1.5.
+  `minimum_attack_charge` component gates attacks. `LivingEntity` hurt cooldown 20 ticks (HURT 10).
+* **Shields:** axe disable 5.0 s × `disable_cooldown_scale` (1.0 default); block delay 0.25 s; item damage
+  threshold 3; damage types tagged `BYPASSES_SHIELD` ignore it.
+* **Ender pearl:** shoot power 1.5. The owner is teleported with zero velocity and fall distance reset and takes
+  5.0 damage of a type in `IS_FALL`; a hit entity takes 0. **Use cooldowns** (`use_cooldown` component):
+  pearl 1.0 s, wind charge 0.5 s, chorus fruit 1.0 s.
+* **Wind charge:** power 1.5, spawns at eye height, explosion radius 1.2, knockback × 1.22 for the user.
+* **Explosives:** respawn anchor max 4 charges, power 5 with fire, works as a spawn point iff the environment
+  attribute `RESPAWN_ANCHOR_WORKS` (Nether) — elsewhere using it explodes; bed explosion power 5. End crystal:
+  obsidian or bedrock base, air above, clear 1×2×1 space.
+* **Spear:** `PiercingWeapon` traces with `COLLIDER`, so cobwebs (no collision) do not stop it — it hits through
+  webs. Kinetic contact cooldown 10 ticks.
 
 ## Compile-time verification of the Minecraft-facing layer — [compile]
 

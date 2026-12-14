@@ -280,8 +280,9 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			});
 			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 200);
 			long[] freed = new long[1];
+			context.runOnClient(mc -> freed[0] = ctl().tick() - t0[0]);
+			context.waitTicks(3); // the agent verifies the removal on its next tick
 			context.runOnClient(mc -> {
-				freed[0] = ctl().tick() - t0[0];
 				check(ctl().agent().placementTactics().websRemovedByWater() >= 1 || logContains("removed by water"),
 						"web was not removed by water (last label: " + ctl().agent().lastLabel() + ", log: " + lastLog(6) + ")");
 				step("8 cobweb washed away by water after " + freed[0] + " ticks; decision: " + logLine("cobweb escape:"));
@@ -477,6 +478,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitTicks(15);
 			sp.getServer().runCommand("setblock 0 100 -2 minecraft:water");
 			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 300);
+			context.waitTicks(3); // the agent verifies the removal on its next tick
 			context.runOnClient(mc -> {
 				String drained = logLine("hostile water drained");
 				check(ctl().agent().sources().drainedCount() >= 1 && !drained.isEmpty(),
