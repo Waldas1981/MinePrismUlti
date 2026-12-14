@@ -1,0 +1,104 @@
+# Minecraft 26.3 API & mechanics notes (verified from CI probe)
+
+These notes summarise facts read from `javap` signatures and the Loom-decompiled
+sources of `minecraft-merged-26.3` (Mojang names) produced by the
+`api-probe` workflow (`.github/workflows/api-probe.yml`, commit `fcd3c3e`,
+access date 2026-12-14). Decompiled Mojang code is **not** stored in this repository;
+only paraphrased formulas and signatures are recorded here.
+
+Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
+**[wiki]** = from minecraft.wiki, not re-verified in code; **[hyp]** = hypothesis.
+
+## Client API names used by the mod
+
+| Concept | 26.3 name | Status |
+|---|---|---|
+| Client singleton | `net.minecraft.client.Minecraft#getInstance()`, public fields `player`, `level`, `gameMode`, `options`, `gui`, `hitResult`, `crosshairPickEntity`, `missTime` | [code] |
+| Current screen | `minecraft.gui.screen()` / `minecraft.gui.setScreen(Screen)` (screen moved from `Minecraft` to `Gui`) | [code] |
+| Movement input | `LocalPlayer.input : ClientInput`; `ClientInput.keyPresses : Input` (record: forward, backward, left, right, jump, shift, sprint); protected `moveVector : Vec2`; `KeyboardInput.tick()` rebuilds both from `Options.keyUp…keySprint` | [code] |
+| Sprint | `LocalPlayer.aiStep` sets sprinting when `input.keyPresses.sprint()` and sprint is possible; stops on no forward impulse / horizontal collision | [code] |
+| Attack entity | `MultiPlayerGameMode.attack(Player, Entity)` then `player.swing(InteractionHand.MAIN_HAND)`; vanilla `startAttack` also checks `ATTACK_RANGE` component and `cannotAttackWithItem` | [code] |
+| Miss | Vanilla miss sets `missTime = 10` (only when `gameMode.hasMissTime()`) and resets the attack ticker | [code] |
+| Use item | `MultiPlayerGameMode.useItem(Player, InteractionHand)`, `useItemOn(LocalPlayer, InteractionHand, BlockHitResult)`, `releaseUsingItem(Player)`, `interact(Player, Entity, EntityHitResult, InteractionHand)`; vanilla right-click delay = 4 ticks | [code] |
+| Inventory click | `MultiPlayerGameMode.handleContainerInput(containerId, slot, button, ContainerInput, Player)` — **`ClickType` was renamed `ContainerInput`** (`net.minecraft.world.inventory.ContainerInput`, values incl. `PICKUP`, `QUICK_MOVE`, `SWAP`, `QUICK_CRAFT`) | [code] |
+| Hotbar selection | `Inventory#getSelectedSlot()/setSelectedSlot(int)`; `MultiPlayerGameMode.tick()` syncs the carried item to the server | [code] |
+| Inventory indices | `Inventory`: 0–8 hotbar, 9–35 main, 36–39 armour (feet..head), 40 offhand (`SLOT_OFFHAND`) | [code] |
+| `InventoryMenu` | container id 0; constants `ARMOR_SLOT_START`, `INV_SLOT_START`, `USE_ROW_SLOT_START`, `SHIELD_SLOT` (vanilla values 5, 9, 36, 45) | [code: names] [wiki: values] |
+| Key mapping | `KeyMapping(String, InputConstants.Type, int, KeyMapping.Category)`; `KeyMapping.Category(Identifier)`; `InputConstants.KEY_LBRACKET` exists | [code] |
+| Identifiers | `net.minecraft.resources.Identifier` (was `ResourceLocation`) | [code] |
+| Respawn | `LocalPlayer#respawn()` | [code] |
+| Close container | `LocalPlayer#closeContainer()` | [code] |
+| Entity state | `LivingEntity.hurtTime`, `damageCooldownTime`, `deathTime` public fields; `Entity.fallDistance` (double), `horizontalCollision`, `tickCount`; `getKnownMovement()`, `getDeltaMovement()` | [code] |
+| Item components | `DataComponents.BLOCKS_ATTACKS`, `WEAPON`, `DEATH_PROTECTION`, `FOOD`, `CONSUMABLE`, `POTION_CONTENTS` (`alchemy.PotionContents`), `ENCHANTMENTS`, `EQUIPPABLE`, `TOOL`, `CHARGED_PROJECTILES`, `ATTACK_RANGE`, `MINIMUM_ATTACK_CHARGE`, `PIERCING_WEAPON`, `KINETIC_WEAPON`, `DAMAGE`, `MAX_DAMAGE`, `GLIDER`, `USE_COOLDOWN` | [code] |
+| Attributes | `Attributes.ATTACK_DAMAGE`, `ATTACK_SPEED`, `ARMOR`, `ARMOR_TOUGHNESS`, `KNOCKBACK_RESISTANCE`, `EXPLOSION_KNOCKBACK_RESISTANCE`, `ENTITY_INTERACTION_RANGE`, `SWEEPING_DAMAGE_RATIO`, `MOVEMENT_SPEED`, `GRAVITY`, `SAFE_FALL_DISTANCE`, `SCALE` | [code] |
+| GUI render | `Screen#extractRenderState(GuiGraphicsExtractor, int, int, float)` | [code + fabric-docs] |
+
+## Melee (Player#attack) — [code]
+
+* Attack delay (ticks) = `20 / ATTACK_SPEED`; strength `s = clamp((ticker + 0.5) / delay, 0, 1)`.
+  Ticker increments every tick and resets on attack; switching to a *different* main-hand item resets it.
+* Base damage = `ATTACK_DAMAGE × (0.2 + 0.8 s²)`; enchantment bonus scaled by `s`.
+* "Full strength" = `s > 0.9`.
+* Sprint-knockback hit: sprinting + full strength → +0.5 knockback; attacker horizontal velocity ×0.6; sprint cleared.
+* Critical: full strength, `fallDistance > 0`, not on ground, not climbing, not in water,
+  not blinded (`isMobilityRestricted` = BLINDNESS), not a passenger, target is living, **not sprinting** → ×1.5.
+* Sweep: full strength, not crit, not sprint-knockback, on ground, slow horizontal movement
+  (`< 2.5 × speed`), main hand in `#swords`; sweep damage `1 + SWEEPING_DAMAGE_RATIO × base`.
+* Mace bonus (`MaceItem#getAttackDamageBonus`) when `fallDistance > 1.5` and not gliding:
+  `4·d` (d ≤ 3), `12 + 2(d−3)` (d ≤ 8), `22 + (d−8)` beyond; Density adds per block.
+* Axe disables blocking via `Weapon.disableBlockingForSeconds` (axe = 5 s), scaled by
+  shield `BlocksAttacks.disableCooldownScale`.
+
+## Damage pipeline (LivingEntity#hurtServer) — [code]
+
+* Invulnerability: while `damageCooldownTime > 10`, a new hit only applies if larger than the
+  previous (`lastHurt`) and only the difference is dealt; a fresh hit sets `damageCooldownTime = 20`, `hurtTime = 10`.
+* Difficulty scaling for players (if source scales): Easy `min(d/2+1, d)`, Hard `×1.5`, Peaceful 0.
+* Blocking: `BlocksAttacks.resolveBlockedDamage(source, dmg, angle)`; each `DamageReduction`
+  blocks `clamp(base + factor·dmg, 0, dmg)` when the horizontal angle ≤ `horizontal_blocking_angle` (default 90°).
+  Blocking only starts after `block_delay_seconds`.
+* Armour (`CombatRules.getDamageAfterAbsorb`): `toughness = 2 + T/4`;
+  `eff = clamp(A − dmg/toughness, 0.2·A, 20)`; `dmg × (1 − eff/25)`.
+* Protection-type enchantments: `getDamageAfterMagicAbsorb`: `dmg × (1 − clamp(epf,0,20)/25)`.
+* Knockback: `power × (1 − KB resistance)`; velocity `v/2 − dir·power`; vertical `min(0.4, vy/2 + power)` on ground.
+* Totem (`DEATH_PROTECTION` component) in either hand prevents death unless the source bypasses invulnerability.
+
+## Ranged — [code]
+
+* Bow power `p = clamp(((t/20)² + 2(t/20)) / 3, 0, 1)`; arrow speed `3p`; shot fails if `p < 0.1`; crit when `p == 1`.
+* Crossbow: arrow speed 3.15, firework 1.6; charge time from enchantments (Quick Charge).
+* Arrows: inertia 0.99 in air, 0.6 in water; trident water inertia 0.99. Throwables inertia 0.99.
+
+## Explosions (ServerExplosion) — [code]
+
+* Entities within `2r` of centre are affected; `dist = |eye − centre| / 2r`.
+* Exposure = fraction of rays from a grid over the entity AABB to the centre not blocked by colliders.
+* Knockback = `(1 − dist) × exposure × multiplier × (1 − EXPLOSION_KNOCKBACK_RESISTANCE)`.
+* Damage (`ExplosionDamageCalculator#getEntityDamageAmount`): `i = (1 − dist)·exposure`;
+  `damage = (i² + i)/2 · 7 · (2r) + 1`, then armour/Blast Protection/difficulty apply as usual. [code]
+* End crystal: any non-explosion damage removes it and causes a power-6 explosion at its feet
+  position (no fire). Placement needs obsidian or bedrock below, an empty block above and no entity in
+  the 1×2×1 box above. [code]
+* Respawn anchor: power 5 explosion with fire when `RESPAWN_ANCHOR_WORKS` environment attribute is false
+  (vanilla: everywhere except the Nether); max 4 charges, charged with glowstone. [code]
+* Beds: power 5 explosion with fire when the `BED_RULE` environment attribute forbids sleeping (vanilla:
+  Nether/End). [code]
+
+## Projectile physics — [code] unless marked
+
+* `Projectile#shoot`: velocity = normalised direction + triangular noise (σ-like width `0.0172275 × uncertainty`)
+  per axis, scaled by power. `shootFromRotation` adds the shooter's known movement (vertical only when airborne).
+* Arrow / trident tick: `pos += v`; then `v ×= 0.99` (air) or water inertia (arrow 0.6, trident 0.99); then
+  `v.y −= 0.05` (`getDefaultGravity`).
+* Powers: bow `3·p`, crossbow arrow 3.15 / firework 1.6, trident 2.5 (≥10 ticks of use), ender pearl 1.5,
+  snowball/egg/potions 1.5 / splash potion 0.5 [hyp: potion power from memory].
+* Thrown items (`ThrowableProjectile`): inertia 0.99; gravity 0.03 [hyp: source not found in probe].
+* Arrow base damage 2.0 (Power modifies it); impact damage `ceil(speed × baseDamage)`; crit arrows add `rand(0 .. damage/2 + 1)`. [code]
+
+## Movement — [code]
+
+* Jump power 0.42; sprint modifier +30 % movement speed (ADD_MULTIPLIED_TOTAL); horizontal air drag 0.91,
+  vertical 0.98; ground friction `slipperiness × 0.91`; ground acceleration scaled by `0.21600002 / f³`.
+* Cobweb: `makeStuckInBlock` with multiplier (0.25, 0.05, 0.25), Weaving (0.5, 0.25, 0.5).
+* Powder snow: multiplier (0.9, 1.5, 0.9); solid only for entities wearing leather boots (from above, not
+  descending) or after a fall > 2.5 blocks.

@@ -34,4 +34,4 @@ fi
 compile "$OUT/main" "." $CORE_SRC
 compile "$OUT/test" "$CP_TEST" $TEST_SRC
 CLASSES=$(cd "$OUT/test" && find . -name '*Test.class' | sed 's|^\./||; s|\.class$||; s|/|.|g' | sort)
-"$JAVA" -cp "$OUT/test:$CP_TEST" org.junit.runner.JUnitCore $CLASSES
+exec "$JAVA" -cp "$OUT/test:$CP_TEST" org.junit.runner.JUnitCore $CLASSES

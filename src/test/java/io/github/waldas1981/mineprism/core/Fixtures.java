@@ -1,0 +1,176 @@
+package io.github.waldas1981.mineprism.core;
+
+import io.github.waldas1981.mineprism.core.blocks.BlockTraits;
+import io.github.waldas1981.mineprism.core.combat.DamageModel;
+import io.github.waldas1981.mineprism.core.math.Box;
+import io.github.waldas1981.mineprism.core.math.Vec3d;
+import io.github.waldas1981.mineprism.core.model.EntityView;
+import io.github.waldas1981.mineprism.core.model.ItemDescriptor;
+import io.github.waldas1981.mineprism.core.model.SelfView;
+import io.github.waldas1981.mineprism.core.model.Snapshot;
+import io.github.waldas1981.mineprism.core.model.WorldView;
+import io.github.waldas1981.mineprism.core.nav.Pos;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Shared test fixtures: a programmable block world and snapshot builders. */
+public final class Fixtures {
+	private Fixtures() {
+	}
+
+	/** Flat world: solid floor at y = 63 (stand at y = 64), plus programmable overrides. */
+	public static final class FakeWorld implements WorldView {
+		public final Map<Pos, BlockTraits> blocks = new HashMap<>();
+		public boolean anchorWorks = false, bedWorks = true;
+		public final Map<Pos, Integer> anchors = new HashMap<>();
+		public double exposure = 1.0;
+		public boolean losBlocked = false;
+
+		public static BlockTraits solid(String id) {
+			return new BlockTraits(id, 2, false, false, false, false, 1, 0, id.contains("obsidian") ? 1200 : 6, false, false,
+					false, false, false);
+		}
+
+		public static final BlockTraits STONE = solid("minecraft:stone");
+		public static final BlockTraits LAVA = new BlockTraits("minecraft:lava", 0, false, false, true, false, 0.5, 4, 100,
+				false, false, true, false, false);
+		public static final BlockTraits WEB = new BlockTraits("minecraft:cobweb", 0, false, false, false, false, 0.25, 0, 4,
+				true, false, false, false, false);
+
+		public FakeWorld set(int x, int y, int z, BlockTraits t) {
+			blocks.put(new Pos(x, y, z), t);
+			return this;
+		}
+
+		@Override
+		public BlockTraits traitsAt(int x, int y, int z) {
+			BlockTraits t = blocks.get(new Pos(x, y, z));
+			if (t != null) return t;
+			return y <= 63 ? STONE : BlockTraits.AIR;
+		}
+
+		@Override
+		public boolean isPassable(int x, int y, int z) {
+			return traitsAt(x, y, z).collision() == 0;
+		}
+
+		@Override
+		public boolean isStandable(int x, int y, int z) {
+			return traitsAt(x, y, z).collision() > 0;
+		}
+
+		@Override
+		public double hazardCost(int x, int y, int z) {
+			BlockTraits t = traitsAt(x, y, z);
+			if (t.lava() || t.fire()) return Double.POSITIVE_INFINITY;
+			return t.slowFactor() < 1 ? 4 : 0;
+		}
+
+		@Override
+		public boolean isLoaded(int x, int z) {
+			return Math.abs(x) < 200 && Math.abs(z) < 200;
+		}
+
+		@Override
+		public boolean lineOfSight(Vec3d from, Vec3d to) {
+			return !losBlocked;
+		}
+
+		@Override
+		public double exposure(Vec3d center, Box box) {
+			return exposure;
+		}
+
+		@Override
+		public boolean respawnAnchorWorks() {
+			return anchorWorks;
+		}
+
+		@Override
+		public boolean bedWorks() {
+			return bedWorks;
+		}
+
+		@Override
+		public int respawnAnchorCharge(int x, int y, int z) {
+			Integer c = anchors.get(new Pos(x, y, z));
+			return c == null ? -1 : c;
+		}
+
+		@Override
+		public double groundBelow(double x, double y, double z, int maxDepth) {
+			int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+			for (int yy = (int) Math.floor(y); yy >= (int) Math.floor(y) - maxDepth; yy--) {
+				if (isStandable(bx, yy - 1, bz)) return yy;
+			}
+			return Double.NaN;
+		}
+	}
+
+	public static ItemDescriptor sword(String material, double dmg) {
+		return ItemDescriptor.builder("minecraft:" + material + "_sword").count(1, 1).durability(0, 1000)
+				.tags("minecraft:swords").weapon(dmg, 1.6).build();
+	}
+
+	public static ItemDescriptor axe(String material, double dmg) {
+		return ItemDescriptor.builder("minecraft:" + material + "_axe").count(1, 1).durability(0, 1000)
+				.tags("minecraft:axes").weapon(dmg, 1.0).disablesBlocking(5).build();
+	}
+
+	public static final ItemDescriptor TOTEM = ItemDescriptor.builder("minecraft:totem_of_undying").count(1, 1).totem()
+			.build();
+	public static final ItemDescriptor SHIELD = ItemDescriptor.builder("minecraft:shield").count(1, 1).durability(0, 336)
+			.shield().equip("offhand").build();
+	public static final ItemDescriptor GAPPLE = ItemDescriptor.builder("minecraft:golden_apple").count(8, 64).food(4, 9.6)
+			.effects(new ItemDescriptor.Effect("minecraft:regeneration", 1, 100),
+					new ItemDescriptor.Effect("minecraft:absorption", 0, 2400))
+			.build();
+	public static final ItemDescriptor STEAK = ItemDescriptor.builder("minecraft:cooked_beef").count(32, 64).food(8, 12.8)
+			.build();
+
+	/** Mutable builder for {@link SelfView}. */
+	public static final class SelfBuilder {
+		public Vec3d pos = new Vec3d(0.5, 64, 0.5), vel = Vec3d.ZERO;
+		public double yaw = 0, pitch = 0, health = 20, maxHealth = 20, absorption = 0, armor = 0, toughness = 0;
+		public boolean onGround = true, sprinting = false, inWater, inLava, inWeb, screenOpen, spectator, usingItem;
+		public double fallDistance = 0;
+		public int food = 20, attackTicker = 100, selected = 0, useTicks = 0, hurtTime = 0;
+		public double attackDamage = 7, attackSpeed = 1.6;
+		public List<ItemDescriptor> inv = new ArrayList<>();
+		public Map<String, Integer> effects = new HashMap<>();
+		public Map<String, Double> cooldowns = new HashMap<>();
+
+		public SelfBuilder() {
+			for (int i = 0; i < 42; i++) inv.add(ItemDescriptor.EMPTY);
+		}
+
+		public SelfBuilder slot(int i, ItemDescriptor d) {
+			inv.set(i, d);
+			return this;
+		}
+
+		public SelfView build() {
+			Box box = Box.ofCenterFeet(pos, 0.6, 1.8);
+			return new SelfView(pos, vel, box, 1.62, yaw, pitch, onGround, fallDistance, sprinting, false, inWater, inLava,
+					inWeb, false, false, false, false, health, maxHealth, absorption, food, 5, armor, toughness, attackDamage,
+					attackSpeed, 0.1, 3.0, attackTicker, effects, selected, List.copyOf(inv), usingItem, useTicks, false,
+					cooldowns, "minecraft:overworld", false, spectator, screenOpen, hurtTime);
+		}
+	}
+
+	public static EntityView player(int id, String name, Vec3d pos, double health) {
+		return player(id, name, pos, Vec3d.ZERO, health, 0);
+	}
+
+	public static EntityView player(int id, String name, Vec3d pos, Vec3d vel, double health, int hurtTime) {
+		return new EntityView(id, name, EntityView.Kind.PLAYER, pos, vel, Box.ofCenterFeet(pos, 0.6, 1.8), 1.62, health, 20,
+				0, 10, true, false, false, false, false, hurtTime, false, false, ItemDescriptor.EMPTY, ItemDescriptor.EMPTY,
+				180, 0);
+	}
+
+	public static Snapshot snapshot(long tick, SelfView self, WorldView w, EntityView... others) {
+		return new Snapshot(tick, self, List.of(others), w, false, DamageModel.Difficulty.NORMAL);
+	}
+}
