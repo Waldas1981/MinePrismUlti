@@ -1,15 +1,7 @@
-# --- round 7 (v1.2.0): cobweb vs flowing water, swap cooldown, wind charge, pearl, totem
-src net.minecraft.world.level.material.FlowingFluid (canHoldAnyFluid|canHoldSpecificFluid|canPassThroughWall\() 12
-src net.minecraft.world.level.block.state.BlockBehaviour (calculateSolid|public.boolean.isSolid|blocksMotion|canBeReplaced\() 10
-grep blocksMotion\(\) net/minecraft/world/level/block/state/
-src net.minecraft.world.item.BucketItem (emptyContents|canPlaceLiquid|canBeReplaced|relative|getPlayerPOVHitResult) 6
-src net.minecraft.world.level.block.WebBlock
-src net.minecraft.world.item.Items (SHIELD.=|BlocksAttacks\() 12
-src net.minecraft.world.entity.player.Player (canCriticalAttack|resetAttackStrengthTicker|lastItemInMainHand|getAttackStrengthScale|getCurrentItemAttackStrengthDelay) 8
-src net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge (RADIUS|explode|EXPLOSION_DAMAGE_CALCULATOR|KNOCKBACK|1\.22) 8
-src net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl (onHit|hurtServer|teleport|5\.0F|resetFallDistance|setDeltaMovement|isAllowedToTeleportOwner) 6
-src net.minecraft.world.item.EnderpearlItem (Cooldown|addCooldown|20|shootFromRotation) 4
-src net.minecraft.world.item.WindChargeItem (Cooldown|addCooldown|shootFromRotation|10) 4
-grep (checkTotemDeathProtection|DEATH_PROTECTION) net/minecraft/world/entity/LivingEntity.java
-src net.minecraft.world.entity.LivingEntity (invulnerableTime|lastHurt|10\.0F|20\b) 3
-grep (Weapon\(|disableBlockingFor|AXE_DISABLES) net/minecraft/world/item/
+# --- round 8 (v1.2.0): which blocks flowing fluids wash away (cobweb?), pearl/wind charge cooldowns, pearl damage tags
+grep WASHED_AWAY_BY_FLUIDS
+grep (COBWEB|cobweb) net/minecraft/data/tags/
+src net.minecraft.world.item.EnderpearlItem
+src net.minecraft.world.item.WindChargeItem
+grep (ENDER_PEARL|ender_pearl) net/minecraft/data/tags/DamageTypeTagsProvider.java
+grep (beforeDestroyingBlock|dropResources) net/minecraft/world/level/material/WaterFluid.java
