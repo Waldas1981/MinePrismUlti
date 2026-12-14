@@ -76,7 +76,13 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.KEY_LBRACKET);
 			context.waitTicks(5);
 			context.runOnClient(mc -> check(!(mc.gui.screen() instanceof ControlScreen), "'[' still opens the panel after rebinding"));
-			context.getInput().pressKey(InputConstants.KEY_O);
+			context.runOnClient(mc -> {
+				var bound = KeyMappingHelper.getBoundKeyOf(MinePrismClient.openKey());
+				step("2a open-panel key now bound to " + bound.getName() + " (" + bound.getValue() + ")");
+				check(bound.getValue() == InputConstants.KEY_O, "rebinding did not take effect");
+			});
+			// Press the key the mapping is bound to now (Fabric resolves it through the binding, as a keyboard would).
+			context.getInput().pressKey(options -> MinePrismClient.openKey());
 			context.waitForScreen(ControlScreen.class);
 			context.setScreen(() -> null);
 			context.runOnClient(mc -> {
