@@ -70,7 +70,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			step("2a changed key binding: begin");
 			// 2a. The panel follows the player's binding, not a hard-coded key: rebound to O, '[' no longer opens it.
 			context.runOnClient(mc -> {
-				MinePrismClient.openKey().setKey(InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_O));
+				MinePrismClient.openKey().setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));
 				KeyMapping.resetMapping();
 			});
 			context.getInput().pressKey(InputConstants.KEY_LBRACKET);
@@ -80,7 +80,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitForScreen(ControlScreen.class);
 			context.setScreen(() -> null);
 			context.runOnClient(mc -> {
-				MinePrismClient.openKey().setKey(InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_LBRACKET));
+				MinePrismClient.openKey().setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_LBRACKET));
 				KeyMapping.resetMapping();
 			});
 			context.waitTick();
