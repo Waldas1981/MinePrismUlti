@@ -184,6 +184,13 @@ Maven Central, before any test ran): **`MINEPRISM_GAMETEST_PASSED all 16 scenari
 | 12 | 8-block fall in the Nether with a water bucket | No clutch (water evaporates there). Bucket kept, decision log explains it, fall damage taken (15.0 HP). |
 | — | Profile over the whole run | perceive p95 0.16 ms, decide p95 0.88 ms (max 6.0), apply p95 0.72 ms, tick interval p50 50.1 / p95 61.5 ms, 50 FPS |
 
+A second full run on the docs commit `1f143cc` (same jar, sha256 `4346e150…`) also passed all 16 scenarios. Its
+whole-run profile was perceive p95 0.19 ms, decide p95 0.65 ms but **max 34.8 ms**, apply p95 0.22 ms, tick
+interval p50 49.7 / p95 64.6 ms and **30 FPS**. The maximum is a single slow decision. Its cause wasn't
+identified: candidates are JIT, GC, or a first-time block-registry lookup on a shared runner. So the in-client
+maximum varies a lot between runs (6 ms vs 35 ms), while p95 stays under 1 ms. The core benchmark in that run
+had a max of 0.263 ms with no tick over 2 ms.
+
 FPS and tick interval come from llvmpipe (software rendering on a GitHub-hosted runner). They show that the agent
 doesn't stall the game there. They don't predict FPS on a real GPU.
 
