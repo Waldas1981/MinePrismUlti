@@ -1,0 +1,14 @@
+{
+	"schemaVersion": 1,
+	"id": "mineprism-gametest",
+	"version": "${version}",
+	"name": "MinePrism Ulti client game tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["io.github.waldas1981.mineprism.gametest.MinePrismClientGameTest"]
+	},
+	"depends": {
+		"mineprism": "*",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,250 @@
+package io.github.waldas1981.mineprism.client;
+
+import io.github.waldas1981.mineprism.client.control.ActionApplier;
+import io.github.waldas1981.mineprism.client.perception.BlockRegistryScan;
+import io.github.waldas1981.mineprism.client.perception.ClientWorldView;
+import io.github.waldas1981.mineprism.client.perception.Perception;
+import io.github.waldas1981.mineprism.core.agent.Agent;
+import io.github.waldas1981.mineprism.core.agent.ControlIntent;
+import io.github.waldas1981.mineprism.core.blocks.BlockKnowledge;
+import io.github.waldas1981.mineprism.core.config.AgentConfig;
+import io.github.waldas1981.mineprism.core.diag.DecisionLog;
+import io.github.waldas1981.mineprism.core.model.Snapshot;
+import java.io.IOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+
+/**
+ * Owns the agent and runs the perception → decision → action loop once per client tick (at the start of the
+ * tick, i.e. where vanilla processes key bindings). Handles every lifecycle edge: menus, game pause, death,
+ * respawn, dimension/world change, disconnect, manual player input and unexpected exceptions – each one either
+ * pauses or stops the agent and releases all inputs immediately.
+ */
+public final class AgentController {
+	private final Logger logger;
+	private final ConfigStore store;
+	private final AgentConfig config;
+	private final DecisionLog log = new DecisionLog(400);
+	private final Agent agent;
+	private final BlockKnowledge knowledge = new BlockKnowledge();
+	private final ClientWorldView world = new ClientWorldView(knowledge);
+	private final Perception perception = new Perception();
+	private final ActionApplier applier = new ActionApplier();
+	private long tick;
+	private Snapshot lastSnapshot;
+	private BlockRegistryScan.Report scanReport;
+	private Object lastLevel;
+	private float lastSetYaw = Float.NaN, lastSetPitch = Float.NaN;
+	private double avgTickMicros;
+	private String lastError = "";
+
+	public AgentController(Logger logger, ConfigStore store) {
+		this.logger = logger;
+		this.store = store;
+		this.config = store.load().validate();
+		this.agent = new Agent(config, log);
+		log.setSink(e -> {
+			if (config.verboseLog) logger.info("[agent] {}", e.format());
+			if (config.explainInChat && e.kind() != DecisionLog.Kind.ACTION) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§7[MinePrism] " + e.format()));
+			}
+		});
+	}
+
+	// ----------------------------------------------------------------------------------------- accessors
+
+	public AgentConfig config() {
+		return config;
+	}
+
+	public Agent agent() {
+		return agent;
+	}
+
+	public DecisionLog log() {
+		return log;
+	}
+
+	public Snapshot lastSnapshot() {
+		return lastSnapshot;
+	}
+
+	public BlockRegistryScan.Report scanReport() {
+		return scanReport;
+	}
+
+	public double avgTickMicros() {
+		return avgTickMicros;
+	}
+
+	public String lastError() {
+		return lastError;
+	}
+
+	public String lastAction() {
+		return applier.lastResult();
+	}
+
+	public long tick() {
+		return tick;
+	}
+
+	// ---------------------------------------------------------------------------------------- user commands
+
+	/** Returns null on success or a human-readable reason why the agent cannot start. */
+	public String start(Minecraft mc) {
+		if (mc.player == null || mc.level == null) return "Join a world first.";
+		if (!mc.hasSingleplayerServer() && !config.multiplayerPermissionConfirmed) {
+			return "On multiplayer servers, confirm on the Limits tab that the server allows automation.";
+		}
+		long seed = config.seed != 0 ? config.seed : new SecureRandom().nextLong();
+		if (seed == 0) seed = 1;
+		agent.start(tick, seed);
+		lastSetYaw = Float.NaN;
+		saveConfig();
+		return null;
+	}
+
+	public void pause(String reason) {
+		agent.pause(tick, reason);
+		applier.release(Minecraft.getInstance());
+	}
+
+	public void resume() {
+		agent.resume(tick);
+		lastSetYaw = Float.NaN;
+	}
+
+	public void stop(String reason) {
+		agent.stop(tick, reason);
+		applier.release(Minecraft.getInstance());
+	}
+
+	public void applyConfig() {
+		agent.applyConfig(tick);
+		saveConfig();
+	}
+
+	public boolean saveConfig() {
+		return store.save(config);
+	}
+
+	public Path exportLog() throws IOException {
+		Path out = FabricLoader.getInstance().getGameDir().resolve("logs").resolve("mineprism-decisions.txt");
+		Files.createDirectories(out.getParent());
+		try (Writer w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
+			w.write("# MinePrism Ulti decision log, seed=" + (agent.state() == Agent.State.STOPPED ? "-" : agent.seed())
+					+ "\n");
+			if (scanReport != null) w.write("# block scan: " + scanReport.summary() + "\n");
+			for (DecisionLog.Entry e : log.recent(log.size())) w.write(e.format() + "\n");
+		}
+		return out;
+	}
+
+	// ----------------------------------------------------------------------------------------- lifecycle
+
+	public void onDisconnect() {
+		if (agent.state() != Agent.State.STOPPED) agent.stop(tick, "disconnected");
+		applier.release(Minecraft.getInstance());
+		world.clear();
+		lastSnapshot = null;
+		lastLevel = null;
+	}
+
+	public void onLevelChange(Minecraft mc) {
+		if (agent.state() == Agent.State.RUNNING) agent.pause(tick, "world or dimension changed");
+		applier.release(mc);
+		world.clear();
+		if (mc.level != null) {
+			try {
+				scanReport = BlockRegistryScan.scan(knowledge, mc.level);
+				log.add(tick, DecisionLog.Kind.INFO, "block registry scanned", scanReport.summary(), Double.NaN);
+			} catch (RuntimeException e) {
+				logger.warn("Block registry scan failed", e);
+			}
+		}
+	}
+
+	/** Called from {@code ClientTickEvents.START_CLIENT_TICK}. */
+	public void onClientTick(Minecraft mc) {
+		tick++;
+		if (mc.level != lastLevel) {
+			lastLevel = mc.level;
+			onLevelChange(mc);
+		}
+		Agent.State st = agent.state();
+		if (st == Agent.State.STOPPED) {
+			if (applier.installed(mc)) applier.release(mc);
+			return;
+		}
+		if (mc.player == null || mc.level == null) {
+			stop("no player or world");
+			return;
+		}
+		if (mc.isPaused()) {
+			// Singleplayer pause menu: nothing ticks; keep inputs released.
+			applier.release(mc);
+			return;
+		}
+		if (st == Agent.State.RUNNING && config.pauseOnManualInput && manualInput(mc)) {
+			pause("manual input detected");
+			return;
+		}
+		if (!mc.hasSingleplayerServer() && !config.multiplayerPermissionConfirmed) {
+			stop("multiplayer permission not confirmed");
+			return;
+		}
+		long t0 = System.nanoTime();
+		try {
+			world.bind(mc.level, mc.player, config.allowWater, config.allowWebs);
+			Snapshot snap = perception.capture(mc, tick, world);
+			lastSnapshot = snap;
+			ControlIntent intent = agent.tick(snap);
+			if (agent.state() == Agent.State.RUNNING) {
+				applier.apply(mc, intent);
+				// Remember the view we left so a later difference can only come from the mouse (or the server).
+				lastSetYaw = intent.respawn() || mc.player == null ? Float.NaN : mc.player.getYRot();
+				lastSetPitch = mc.player == null ? Float.NaN : mc.player.getXRot();
+			} else {
+				applier.release(mc);
+			}
+		} catch (RuntimeException e) {
+			lastError = e.toString();
+			logger.error("MinePrism agent tick failed; stopping", e);
+			agent.stop(tick, "internal error: " + e.getClass().getSimpleName());
+			applier.release(mc);
+		}
+		double us = (System.nanoTime() - t0) / 1000.0;
+		avgTickMicros = avgTickMicros == 0 ? us : avgTickMicros * 0.95 + us * 0.05;
+	}
+
+	/**
+	 * The agent pauses as soon as the player touches movement/attack keys or turns the view with the mouse
+	 * (a view change the agent did not make since its last tick).
+	 */
+	private boolean manualInput(Minecraft mc) {
+		var o = mc.options;
+		if (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()
+				|| o.keyAttack.isDown()) {
+			return true;
+		}
+		if (mc.gui.screen() != null || mc.player.isDeadOrDying()) {
+			lastSetYaw = Float.NaN;
+			return false;
+		}
+		if (!Float.isNaN(lastSetYaw)) {
+			float dy = Math.abs(mc.player.getYRot() - lastSetYaw);
+			float dp = Math.abs(mc.player.getXRot() - lastSetPitch);
+			if (dy > 1.5f || dp > 1.5f) return true;
+		}
+		return false;
+	}
+}

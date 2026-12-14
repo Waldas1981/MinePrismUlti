@@ -1,0 +1,211 @@
+package io.github.waldas1981.mineprism.client.control;
+
+import io.github.waldas1981.mineprism.core.agent.ControlIntent;
+import io.github.waldas1981.mineprism.core.inventory.InventoryOp;
+import io.github.waldas1981.mineprism.core.nav.Pos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.AttackRange;
+import net.minecraft.world.item.component.PiercingWeapon;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Applies a {@link ControlIntent} through the same client paths a player's input takes: the movement input
+ * object, the view rotation, {@code KeyMapping} state for held "use", {@code MultiPlayerGameMode} for attacks,
+ * item use and block interaction, and {@code handleContainerInput} for inventory clicks. Every attack and block
+ * interaction is re-validated against the real crosshair ray (reach, line of sight) before it is sent.
+ */
+public final class ActionApplier {
+	private final AgentInput input = new AgentInput();
+	private boolean holdingUse;
+	private BlockPos destroying;
+	private String lastResult = "";
+
+	public String lastResult() {
+		return lastResult;
+	}
+
+	/** Applies one tick of intent. Must be called on the client thread at the start of the client tick. */
+	public void apply(Minecraft mc, ControlIntent intent) {
+		LocalPlayer p = mc.player;
+		if (p == null || mc.gameMode == null) return;
+		if (p.input != input) p.input = input;
+		input.set(intent);
+
+		if (intent.rotation() != null) {
+			p.setYRot((float) intent.rotation().yaw());
+			p.setXRot((float) Math.max(-90, Math.min(90, intent.rotation().pitch())));
+		}
+		if (intent.respawn() && p.isDeadOrDying()) {
+			p.respawn();
+			if (mc.gui.screen() instanceof DeathScreen) mc.gui.setScreen(null);
+			lastResult = "respawn requested";
+			return;
+		}
+		if (intent.inventoryOp() != null) applyInventory(mc, p, intent.inventoryOp());
+
+		// Held use (eat, drink, draw bow/crossbow/trident, raise shield): vanilla's handleKeybinds starts and
+		// continues using while keyUse is down and releases when it goes up.
+		if (intent.holdUse() != holdingUse) {
+			mc.options.keyUse.setDown(intent.holdUse());
+			holdingUse = intent.holdUse();
+		} else if (holdingUse) {
+			mc.options.keyUse.setDown(true); // re-assert: screens/focus changes release all keys
+		}
+
+		if (intent.useOnBlock() != null) {
+			useOnBlock(mc, p, intent.useOnBlock(), intent.useOnFace());
+		} else if (intent.useOnce()) {
+			useItem(mc, p);
+		}
+		if (intent.attackEntity() >= 0) attackEntity(mc, p, intent.attackEntity());
+		if (intent.attackBlock() != null) {
+			destroyBlock(mc, p, intent.attackBlock());
+		} else if (destroying != null) {
+			mc.gameMode.stopDestroyBlock();
+			destroying = null;
+		}
+	}
+
+	/** Releases every input the agent may hold and restores the keyboard input. Safe to call repeatedly. */
+	public void release(Minecraft mc) {
+		input.set(ControlIntent.NEUTRAL);
+		if (holdingUse) {
+			mc.options.keyUse.setDown(false);
+			holdingUse = false;
+		}
+		LocalPlayer p = mc.player;
+		if (p != null) {
+			if (p.isUsingItem() && mc.gameMode != null && !mc.options.keyUse.isDown()) mc.gameMode.releaseUsingItem(p);
+			if (destroying != null && mc.gameMode != null) mc.gameMode.stopDestroyBlock();
+			if (p.input == input) p.input = new KeyboardInput(mc.options);
+			p.setSprinting(false);
+		}
+		destroying = null;
+	}
+
+	public boolean installed(Minecraft mc) {
+		return mc.player != null && mc.player.input == input;
+	}
+
+	// ------------------------------------------------------------------------------------------- inventory
+
+	private void applyInventory(Minecraft mc, LocalPlayer p, InventoryOp op) {
+		int menu = p.inventoryMenu.containerId;
+		switch (op) {
+			case InventoryOp.Select s -> p.getInventory().setSelectedSlot(s.hotbar());
+			case InventoryOp.Swap s -> mc.gameMode.handleContainerInput(menu, InventoryOp.menuSlot(s.from()),
+					InventoryOp.swapButton(s.hotbarOr40()), ContainerInput.SWAP, p);
+			case InventoryOp.QuickMove q -> mc.gameMode.handleContainerInput(menu, InventoryOp.menuSlot(q.from()), 0,
+					ContainerInput.QUICK_MOVE, p);
+			case InventoryOp.Exchange x -> {
+				int a = InventoryOp.menuSlot(x.a()), b = InventoryOp.menuSlot(x.b());
+				mc.gameMode.handleContainerInput(menu, a, 0, ContainerInput.PICKUP, p);
+				mc.gameMode.handleContainerInput(menu, b, 0, ContainerInput.PICKUP, p);
+				mc.gameMode.handleContainerInput(menu, a, 0, ContainerInput.PICKUP, p);
+			}
+		}
+		lastResult = "inventory " + op;
+	}
+
+	// ---------------------------------------------------------------------------------------------- combat
+
+	private void attackEntity(Minecraft mc, LocalPlayer p, int id) {
+		if (mc.missTime > 0 || p.isHandsBusy() || mc.level == null) return;
+		Entity e = mc.level.getEntity(id);
+		if (e == null || !e.isAlive()) return;
+		ItemStack held = p.getItemInHand(InteractionHand.MAIN_HAND);
+		if (p.cannotAttackWithItem(held, 0)) return;
+		// Crosshair validation: the view ray must hit the entity's box within reach, before any block.
+		Vec3 eye = p.getEyePosition();
+		double reach = p.entityInteractionRange();
+		Vec3 end = eye.add(p.getViewVector(1f).scale(reach));
+		var hit = e.getBoundingBox().clip(eye, end);
+		if (hit.isEmpty()) return;
+		BlockHitResult block = mc.level.clip(new ClipContext(eye, hit.get(), ClipContext.Block.COLLIDER,
+				ClipContext.Fluid.NONE, p));
+		if (block.getType() != HitResult.Type.MISS) return;
+		AttackRange range = held.get(DataComponents.ATTACK_RANGE);
+		if (range != null && !range.isInRange(p, hit.get())) return;
+		PiercingWeapon piercing = held.get(DataComponents.PIERCING_WEAPON);
+		if (piercing != null) {
+			mc.gameMode.piercingAttack(held.getAttackAnimation(), piercing);
+			lastResult = "piercing attack";
+			return;
+		}
+		mc.gameMode.attack(p, e);
+		p.swing(InteractionHand.MAIN_HAND, held.getAttackAnimation(), false);
+		p.connection.send(ServerboundPunchPacket.INSTANCE);
+		lastResult = "attack " + e.getName().getString();
+	}
+
+	private void useItem(Minecraft mc, LocalPlayer p) {
+		if (p.isHandsBusy()) return;
+		ItemStack held = p.getItemInHand(InteractionHand.MAIN_HAND);
+		if (held.isEmpty()) return;
+		InteractionResult r = mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+		if (r instanceof InteractionResult.Success s && s.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+			p.swing(InteractionHand.MAIN_HAND, held.getInteractAnimation(), false);
+		}
+		lastResult = "use " + r;
+	}
+
+	private void useOnBlock(Minecraft mc, LocalPlayer p, Pos pos, int face) {
+		if (p.isHandsBusy() || mc.level == null) return;
+		BlockPos bp = new BlockPos(pos.x(), pos.y(), pos.z());
+		BlockHitResult view = viewRay(mc, p, p.blockInteractionRange());
+		// Only interact with the block the crosshair is actually on (as a player would).
+		if (view.getType() != HitResult.Type.BLOCK || !view.getBlockPos().equals(bp)) return;
+		ItemStack held = p.getItemInHand(InteractionHand.MAIN_HAND);
+		InteractionResult r = mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, view);
+		if (r instanceof InteractionResult.Success s && s.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+			p.swing(InteractionHand.MAIN_HAND, held.getInteractAnimation(), false);
+		}
+		lastResult = "use on " + str(bp) + " face " + Direction.from3DDataValue(face) + ": " + r;
+	}
+
+	private void destroyBlock(Minecraft mc, LocalPlayer p, Pos pos) {
+		BlockPos bp = new BlockPos(pos.x(), pos.y(), pos.z());
+		BlockHitResult view = viewRay(mc, p, p.blockInteractionRange());
+		if (view.getType() != HitResult.Type.BLOCK || !view.getBlockPos().equals(bp)) {
+			if (destroying != null) {
+				mc.gameMode.stopDestroyBlock();
+				destroying = null;
+			}
+			return;
+		}
+		ItemStack held = p.getItemInHand(InteractionHand.MAIN_HAND);
+		if (!bp.equals(destroying)) {
+			mc.gameMode.startDestroyBlock(bp, view.getDirection());
+			destroying = bp;
+		} else {
+			mc.gameMode.continueDestroyBlock(bp, view.getDirection());
+		}
+		p.swing(InteractionHand.MAIN_HAND, held.getAttackAnimation(), false);
+		lastResult = "breaking " + str(bp);
+	}
+
+	private static String str(BlockPos p) {
+		return p.getX() + "," + p.getY() + "," + p.getZ();
+	}
+
+	private static BlockHitResult viewRay(Minecraft mc, LocalPlayer p, double reach) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 end = eye.add(p.getViewVector(1f).scale(reach));
+		return mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+	}
+}

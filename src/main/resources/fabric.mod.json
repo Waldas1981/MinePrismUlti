@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "mineprism",
+	"version": "${version}",
+	"name": "MinePrism Ulti",
+	"description": "Client-side autonomous PvP agent for Minecraft Java Edition 26.3 with a local utility-based planner, humanlike aim, inventory management and a control panel (default key: [). Use only where automation is allowed.",
+	"authors": ["Waldas1981"],
+	"contact": {
+		"sources": "https://github.com/Waldas1981/MinePrismUlti",
+		"issues": "https://github.com/Waldas1981/MinePrismUlti/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/mineprism/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["io.github.waldas1981.mineprism.client.MinePrismClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -142,6 +142,14 @@ public final class Agent {
 		log.add(tick, DecisionLog.Kind.INFO, "resumed");
 	}
 
+	/** Re-reads tunable settings (aim, mistakes) from the shared config while running or paused. */
+	public void applyConfig(long tick) {
+		config.validate();
+		if (aim != null) aim.setSettings(aimSettings());
+		if (planner != null) planner.setMistakeChance(config.mistakeChance);
+		log.add(tick, DecisionLog.Kind.INFO, "settings applied");
+	}
+
 	/** Stops immediately. The caller must apply {@link ControlIntent#NEUTRAL} (release every input) right away. */
 	public void stop(long tick, String reason) {
 		if (state == State.STOPPED) return;
