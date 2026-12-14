@@ -132,6 +132,49 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING,
 					"resume failed: " + ctl().agent().stateReason()));
 
+			step("5c mouse look: begin");
+			// 5c. Key detection must not react to view changes; with "pause on mouse look" on, small jitter
+			// is ignored but sustained turning pauses with a "mouse look" reason.
+			context.runOnClient(mc -> {
+				ctl().config().pauseOnManualInput = true;
+				ctl().config().pauseOnMouseLook = false;
+				ctl().applyConfig();
+			});
+			for (int i = 0; i < 10; i++) {
+				context.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 15f));
+				context.waitTick();
+			}
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING,
+					"view change paused although mouse-look detection is off: " + ctl().agent().stateReason()));
+			context.runOnClient(mc -> {
+				ctl().config().pauseOnMouseLook = true;
+				ctl().applyConfig();
+				ctl().pause("test");
+				ctl().resume(); // restarts the grace period
+			});
+			context.waitTicks(25);
+			for (int i = 0; i < 10; i++) {
+				context.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 1f));
+				context.waitTick();
+			}
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING,
+					"small view jitter paused the agent: " + ctl().agent().stateReason()));
+			for (int i = 0; i < 8; i++) {
+				context.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 12f));
+				context.waitTick();
+			}
+			context.runOnClient(mc -> {
+				check(ctl().agent().state() == Agent.State.PAUSED, "sustained mouse look did not pause");
+				check(ctl().agent().stateReason().contains("mouse look"), "wrong reason: " + ctl().agent().stateReason());
+				step("5c reason shown: " + ctl().agent().stateReason());
+				ctl().config().pauseOnManualInput = false;
+				ctl().config().pauseOnMouseLook = false;
+				ctl().applyConfig();
+				ctl().resume();
+			});
+			context.waitTicks(2);
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING, "resume after 5c failed"));
+
 			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
@@ -155,7 +198,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 8 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 9 scenarios");
 	}
 
 	private static float huskHealth(Minecraft mc) {

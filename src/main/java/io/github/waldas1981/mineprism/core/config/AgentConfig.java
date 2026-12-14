@@ -75,6 +75,8 @@ public final class AgentConfig {
 	// Safety / lifecycle
 	public boolean multiplayerPermissionConfirmed = false;
 	public boolean pauseOnManualInput = true;
+	/** Also pause when the view is turned by the mouse (sustained, not small bumps). Off by default. */
+	public boolean pauseOnMouseLook = false;
 	public boolean autoRespawn = false;
 	public boolean stopOnDeath = true;
 
@@ -148,6 +150,7 @@ public final class AgentConfig {
 		p.setProperty("pathNodeBudget", Integer.toString(pathNodeBudget));
 		p.setProperty("multiplayerPermissionConfirmed", Boolean.toString(multiplayerPermissionConfirmed));
 		p.setProperty("pauseOnManualInput", Boolean.toString(pauseOnManualInput));
+		p.setProperty("pauseOnMouseLook", Boolean.toString(pauseOnMouseLook));
 		p.setProperty("autoRespawn", Boolean.toString(autoRespawn));
 		p.setProperty("stopOnDeath", Boolean.toString(stopOnDeath));
 		p.setProperty("showHud", Boolean.toString(showHud));
@@ -197,6 +200,7 @@ public final class AgentConfig {
 		pathNodeBudget = (int) dbl(p, "pathNodeBudget", pathNodeBudget);
 		multiplayerPermissionConfirmed = bool(p, "multiplayerPermissionConfirmed", multiplayerPermissionConfirmed);
 		pauseOnManualInput = bool(p, "pauseOnManualInput", pauseOnManualInput);
+		pauseOnMouseLook = bool(p, "pauseOnMouseLook", pauseOnMouseLook);
 		autoRespawn = bool(p, "autoRespawn", autoRespawn);
 		stopOnDeath = bool(p, "stopOnDeath", stopOnDeath);
 		showHud = bool(p, "showHud", showHud);

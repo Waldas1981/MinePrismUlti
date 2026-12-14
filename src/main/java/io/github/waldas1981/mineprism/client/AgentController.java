@@ -42,6 +42,12 @@ public final class AgentController {
 	private BlockRegistryScan.Report scanReport;
 	private Object lastLevel;
 	private float lastSetYaw = Float.NaN, lastSetPitch = Float.NaN;
+	/** No mouse-look detection before this tick (after start/resume/screens/respawn the cursor may jump). */
+	private long mouseGraceUntil;
+	/** Decaying sum of view rotation the agent did not make (degrees). */
+	private float mouseAccum;
+	private static final int MOUSE_GRACE_TICKS = 20;
+	private static final float MOUSE_PAUSE_DEGREES = 20f;
 	private double avgTickMicros;
 	private String lastError = "";
 
@@ -108,7 +114,7 @@ public final class AgentController {
 		long seed = config.seed != 0 ? config.seed : new SecureRandom().nextLong();
 		if (seed == 0) seed = 1;
 		agent.start(tick, seed);
-		lastSetYaw = Float.NaN;
+		resetMouseDetection();
 		saveConfig();
 		return null;
 	}
@@ -120,7 +126,7 @@ public final class AgentController {
 
 	public void resume() {
 		agent.resume(tick);
-		lastSetYaw = Float.NaN;
+		resetMouseDetection();
 	}
 
 	public void stop(String reason) {
@@ -194,9 +200,12 @@ public final class AgentController {
 			applier.release(mc);
 			return;
 		}
-		if (st == Agent.State.RUNNING && config.pauseOnManualInput && manualInput(mc)) {
-			pause("manual input detected");
-			return;
+		if (st == Agent.State.RUNNING && config.pauseOnManualInput) {
+			String why = manualInput(mc);
+			if (why != null) {
+				pause("manual input detected (" + why + ")");
+				return;
+			}
 		}
 		if (!mc.hasSingleplayerServer() && !config.multiplayerPermissionConfirmed) {
 			stop("multiplayer permission not confirmed");
@@ -226,25 +235,44 @@ public final class AgentController {
 		avgTickMicros = avgTickMicros == 0 ? us : avgTickMicros * 0.95 + us * 0.05;
 	}
 
+	private void resetMouseDetection() {
+		lastSetYaw = Float.NaN;
+		lastSetPitch = Float.NaN;
+		mouseAccum = 0f;
+		mouseGraceUntil = tick + MOUSE_GRACE_TICKS;
+	}
+
+	private static float wrapDegrees(float d) {
+		d %= 360f;
+		if (d >= 180f) d -= 360f;
+		if (d < -180f) d += 360f;
+		return d;
+	}
+
 	/**
-	 * The agent pauses as soon as the player touches movement/attack keys or turns the view with the mouse
-	 * (a view change the agent did not make since its last tick).
+	 * Returns what the player did by hand (for the pause reason), or null. Movement, jump and attack keys always
+	 * count. Mouse look only counts when {@code pauseOnMouseLook} is on, and only when the view keeps turning
+	 * without the agent: small bumps, the cursor jump after closing a screen and one-off server corrections do
+	 * not pause.
 	 */
-	private boolean manualInput(Minecraft mc) {
+	private String manualInput(Minecraft mc) {
 		var o = mc.options;
-		if (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()
-				|| o.keyAttack.isDown()) {
-			return true;
-		}
+		if (o.keyUp.isDown()) return "forward key";
+		if (o.keyDown.isDown()) return "back key";
+		if (o.keyLeft.isDown()) return "left key";
+		if (o.keyRight.isDown()) return "right key";
+		if (o.keyJump.isDown()) return "jump key";
+		if (o.keyAttack.isDown()) return "attack button";
 		if (mc.gui.screen() != null || mc.player.isDeadOrDying()) {
-			lastSetYaw = Float.NaN;
-			return false;
+			resetMouseDetection();
+			return null;
 		}
-		if (!Float.isNaN(lastSetYaw)) {
-			float dy = Math.abs(mc.player.getYRot() - lastSetYaw);
-			float dp = Math.abs(mc.player.getXRot() - lastSetPitch);
-			if (dy > 1.5f || dp > 1.5f) return true;
+		if (!config.pauseOnMouseLook || Float.isNaN(lastSetYaw) || tick < mouseGraceUntil) {
+			mouseAccum = 0f;
+			return null;
 		}
-		return false;
+		float d = Math.abs(wrapDegrees(mc.player.getYRot() - lastSetYaw)) + Math.abs(mc.player.getXRot() - lastSetPitch);
+		mouseAccum = mouseAccum * 0.8f + d;
+		return mouseAccum > MOUSE_PAUSE_DEGREES ? "mouse look" : null;
 	}
 }
