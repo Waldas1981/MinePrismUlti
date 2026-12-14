@@ -2,11 +2,12 @@
 
 A **client-side Fabric mod for Minecraft Java Edition 26.3**. It runs an on-device rule/utility
 agent that can fight in PvP by itself: it picks targets and goals, aims, moves, manages its
-inventory and uses consumables, ranged weapons and (when you allow it) explosives. You control it
+inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ranged weapons and
+(when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 55 passing unit
-> tests, and a real 26.3 client game test runs in CI (see [docs/test-report.md](docs/test-report.md)
+> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 78 passing unit
+> tests (including benchmarks), and a real 26.3 client game test runs in CI (see [docs/test-report.md](docs/test-report.md)
 > for exactly what was and was not verified). Nobody has play-tested it against human opponents.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
 
@@ -14,10 +15,10 @@ from an in-game panel opened with **`[`**.
 
 1. Install **Fabric Loader ≥ 0.19.3** (tested with 0.19.5) for **Minecraft 26.3**, running on **Java 25**.
 2. Put **Fabric API 0.169.4+26.3** (or a newer 26.3 build) in `.minecraft/mods`.
-3. Put `mineprism-ulti-1.0.2.jar` in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
+3. Put `mineprism-ulti-1.1.0.jar` in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
    artifact of a successful *Build* workflow run, from a GitHub release (if one has been published),
    or by building it yourself (see below). Use the plain jar, **not** `-sources.jar`.
-4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-1.0.2.jar.sha256` (optional).
+4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-1.1.0.jar.sha256` (optional).
 
 ## Use
 
@@ -29,10 +30,14 @@ from an in-game panel opened with **`[`**.
   minimum attack charge, and a cap on attacks per second.
 - **Humanlike** tab: aim speed, acceleration, gain and noise, reaction delay, mistake chance, and a seed
   (0 = new random seed every start; any other value makes a run reproducible).
+- **Tactics** tab (1.1.0): hotbar layout, inventory sorting, shield pressure (axe → sword), offensive
+  cobwebs and lava, water clutch / web escape / extinguishing, picking buckets back up, splash healing,
+  combo response, placement reach and the profiler. Every key is listed in
+  [docs/configuration.md](docs/configuration.md).
 - **Limits** tab: allow or deny block placing/breaking, webs, water, lava, explosives (off by default),
   pearls, potions and inventory moves; the path-search budget; pause on manual keys / mouse look; auto-respawn;
   stop on death; and the multiplayer confirmation.
-- **Diagnostics** tab: live state, goal, target, reason, tick cost, the recent decision log, *Export
+- **Diagnostics** tab: live state, goal, target, reason, tick cost, decision/perception/apply latency (p95, decision max), tick interval, FPS, the recent decision log, *Export
   decision log* (written to `logs/mineprism-decisions.txt`) and *Clear log*.
 - The top-left HUD shows state, goal and target while the agent is running or paused (toggle: *Status HUD*).
 
@@ -51,14 +56,29 @@ Safety behaviour:
 - Outside singleplayer it refuses to start until you tick *This server allows automated PvP clients*
   on the Limits tab.
 
-Settings are saved to `config/mineprism-ulti.properties`.
+Settings are saved to `config/mineprism-ulti.properties` (reference: [docs/configuration.md](docs/configuration.md)).
+
+What the agent does, in priority order (1.1.0):
+1. **Survive**: water clutch on a dangerous fall (skipped where water evaporates, e.g. the Nether), get out of
+   lava/fire, totem.
+2. **Escape traps**: cut a cobweb with shears or a sword, or walk out. Placing water does *not* clear cobwebs
+   in vanilla 26.3 (the game treats cobwebs as solid for fluids), so that path is only used where the live
+   block state allows it.
+3. **Heal**: back off, then splash (aimed at its own feet with movement compensation), drink or eat.
+4. **Defend / counter**: shield, combo response (spacing, strafing, a web between you and the opponent).
+5. **Attack**: melee with 26.3 cooldowns, shield pressure (axe hit, verify the shield is disabled, sword
+   follow-up), ranged lead, offensive cobwebs and lava (lava is **off by default**).
+
+Every placement is verified: the crosshair must hit the planned face (or fluid source) before it uses the
+item, and the result is confirmed from the block state and the item count a few ticks later. It picks up
+its own water and lava again when that's safe.
 
 ## Build
 
 You need JDK 25 and network access to the Fabric and Mojang Maven repositories.
 
 ```sh
-./gradlew build                 # compiles, runs the 55 core unit tests, builds build/libs/mineprism-ulti-1.0.2.jar
+./gradlew build                 # compiles, runs the 78 core unit tests and benchmarks, builds build/libs/mineprism-ulti-1.1.0.jar
 ./gradlew runClientGameTest     # opens a real 26.3 client and runs the end-to-end game test (needs a display or xvfb-run)
 scripts/local-core-test.sh      # core-only unit tests without Gradle (needs ecj + junit jars, see the script)
 ```
@@ -72,6 +92,7 @@ scripts/local-core-test.sh      # core-only unit tests without Gradle (needs ecj
 | [docs/research/report.md](docs/research/report.md) | Research report with sources, access dates and uncertainty |
 | [docs/research/api-notes-26.3.md](docs/research/api-notes-26.3.md) | 26.3 API names and mechanics read from the game code in CI |
 | [docs/research/blocks-and-items.md](docs/research/blocks-and-items.md) | Combat-relevant blocks and items and how the mod treats them |
+| [docs/configuration.md](docs/configuration.md) | Every setting: key, default, range, effect |
 | [docs/coverage-matrix.md](docs/coverage-matrix.md) | Every requirement: implemented / tested / not done |
 | [docs/test-report.md](docs/test-report.md) | Exact commands, outcomes and what could not be tested |
 | [docs/RELEASING.md](docs/RELEASING.md) | How to publish a release |

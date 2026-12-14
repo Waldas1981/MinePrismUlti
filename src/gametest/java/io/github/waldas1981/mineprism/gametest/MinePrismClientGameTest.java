@@ -293,16 +293,12 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				check(ctl().start(mc) == null, "start failed");
 				t0[0] = ctl().tick();
 			});
-			int[] peakSources = new int[1];
-			context.waitFor(mc -> {
-				peakSources[0] = Math.max(peakSources[0], ctl().agent().sources().confirmedCount());
-				return mc.player.getY() < 104 && (mc.player.onGround() || mc.player.isInWater());
-			}, 160);
+			context.waitFor(mc -> mc.player.getY() < 104 && (mc.player.onGround() || mc.player.isInWater()), 160);
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
-				step("9 landed with health " + mc.player.getHealth() + " after " + (ctl().tick() - t0[0]) + " ticks; peak confirmed sources "
-						+ peakSources[0] + ", recovered " + ctl().agent().sources().recoveredCount());
-				check(peakSources[0] >= 1, "no water source placed and verified during the fall (failed placements "
+				step("9 landed with health " + mc.player.getHealth() + " after " + (ctl().tick() - t0[0]) + " ticks; confirmed sources "
+						+ ctl().agent().sources().confirmedCount() + ", recovered " + ctl().agent().sources().recoveredCount());
+				check(ctl().agent().sources().confirmedCount() >= 1, "no water source placed and verified during the fall (failed placements "
 						+ ctl().agent().sources().failedCount() + ")");
 				check(mc.player.getHealth() >= 19f, "clutch failed: took fall damage, health " + mc.player.getHealth());
 			});
