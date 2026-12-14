@@ -111,6 +111,13 @@ def validate(doc):
             probs.append(w + "lists code below status implemented")
         if t.get("ambiguous") and len(t.get("meanings", [])) < 2:
             probs.append(w + "ambiguous needs two meanings")
+        if impl.get("gametests"):
+            # Same rule as TechniqueCatalog.validate: each label must occur in the game test source.
+            gt_path = os.path.join(ROOT, "src/gametest/java/io/github/waldas1981/mineprism/gametest/MinePrismClientGameTest.java")
+            gt = open(gt_path, encoding="utf-8").read() if os.path.isfile(gt_path) else ""
+            for label in impl["gametests"]:
+                if label not in gt:
+                    probs.append(w + "game test step '%s' not found" % label)
     return probs
 
 

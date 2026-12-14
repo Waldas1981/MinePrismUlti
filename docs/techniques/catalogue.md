@@ -126,8 +126,8 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Cobweb escape with water flow | tested-client | code / high | Place water above or beside the web; flowing water destroys blocks tagged washed_away_by_fluids (includes cobweb). Verify the web is gone, then pick the water up. — A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. |
-| Cut cobweb (shears / sword) | tested-client | code / high | Break the web: shears or sword in 0.4 s; 5x slower in the air; the sword loses durability. |
+| Cobweb escape with water flow | tested-client | code / high | Place water above or beside the web; flowing water destroys blocks tagged washed_away_by_fluids (includes cobweb). Verify the web is gone, then pick the water up. — A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. CI run 49414218373 (real client): web washed away 8 ticks after the water, water picked up again. |
+| Cut cobweb (shears / sword) | tested-client | code / high | Break the web: shears or sword in 0.4 s; 5x slower in the air; the sword loses durability. — CI run 49414218373 (real client): shears cut the web after 11 ticks; the decision line lists the compared options. |
 | Walk out of a cobweb | tested-unit | code / medium | Walk to the nearest free side at web speed (x0.25). |
 | Cobweb at the opponent's feet | tested-unit | code / medium | Place a web at the opponent's predicted feet, also as a combo breaker. — Not yet tested in the client. |
 | Bubbling | researched | wiki / medium | Place two webs on yourself (feet and head) as protection. |
@@ -155,7 +155,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Drain hostile water / lava | tested-client | code / medium | Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape. — Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. |
+| Drain hostile water / lava | tested-client | code / medium | Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape. — Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total. |
 | Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. |
 | Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. |
 | Extinguish with water | implemented | code / medium | Water at the feet while burning. — Not tested yet. |

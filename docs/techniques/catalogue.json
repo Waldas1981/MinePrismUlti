@@ -1686,12 +1686,12 @@
      "core.PlacementTest#emptyBucketNetherLavaAndModdedServersAreExplainedNotAttempted"
     ],
     "gametests": [
-     "MinePrismClientGameTest step 8 (CI run 49414218373: web washed away after 8 ticks, water picked up again)"
+     "8 cobweb with water bucket and shears"
     ]
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes."
+   "notes": "A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. CI run 49414218373 (real client): web washed away 8 ticks after the water, water picked up again."
   },
   {
    "id": "web-escape-cut",
@@ -1726,12 +1726,12 @@
      "core.PlacementTest#cobwebEscapeRankingIsWaterFirstAndPearlOnlyUnderThreat"
     ],
     "gametests": [
-     "MinePrismClientGameTest step 8b (CI run 49414218373: shears cut the web after 11 ticks, reason logged)"
+     "8b cobweb without water: shears, reason logged"
     ]
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "CI run 49414218373 (real client): shears cut the web after 11 ticks; the decision line lists the compared options."
   },
   {
    "id": "web-escape-step-out",
@@ -2002,12 +2002,12 @@
      "core.PlacementTest#stolenWaterWashesTheWebStuckWithOnlyAnEmptyBucket"
     ],
     "gametests": [
-     "MinePrismClientGameTest step 13 (CI run 49414218373: opponent water drained at 0,99,-2, verified, web washed after 36 ticks)"
+     "13 stolen water washes a web"
     ]
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes."
+   "notes": "Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total."
   },
   {
    "id": "pearl-escape",
