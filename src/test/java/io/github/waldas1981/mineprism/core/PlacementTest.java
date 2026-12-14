@@ -429,4 +429,79 @@ public class PlacementTest {
 		assertTrue(PlacementEngine.insideFace(wall, PlacementEngine.WEST, new Vec3d(2, 64.5, 0.5), PlacementEngine.FACE_MARGIN));
 		assertFalse(PlacementEngine.insideFace(wall, PlacementEngine.WEST, new Vec3d(2, 64.97, 0.5), PlacementEngine.FACE_MARGIN));
 	}
+
+	@Test
+	public void fluidWatchFlagsOnlyFreshForeignSources() {
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		// A natural lake (already there on the first scan) and our own placement must never count as hostile.
+		for (int x = -4; x <= -3; x++) for (int z = -1; z <= 1; z++) w.source(x, 64, z, Fixtures.FakeWorld.WATER);
+		w.source(-1, 64, 0, Fixtures.FakeWorld.WATER); // with the lake, (-2,64,0) gets two source neighbours
+		PlacedSources src = new PlacedSources();
+		io.github.waldas1981.mineprism.core.place.FluidWatch fw = new io.github.waldas1981.mineprism.core.place.FluidWatch();
+		assertTrue(fw.scan(w, new Pos(0, 64, 0), 0, src).isEmpty());
+		w.source(2, 64, 0, Fixtures.FakeWorld.WATER);
+		assertTrue("rate-limited", fw.scan(w, new Pos(0, 64, 0), 2, src).isEmpty());
+		List<String> ev = fw.scan(w, new Pos(0, 64, 0), 5, src);
+		assertEquals(ev.toString(), 1, ev.size());
+		assertTrue(ev.get(0).startsWith("hostile water appeared at 2,64,0"));
+		// Own placement: registered first, so not hostile.
+		src.expect(PlacedSources.Kind.LAVA, new Pos(0, 64, 3), "offence", 9, 400, 1);
+		w.source(0, 64, 3, Fixtures.FakeWorld.LAVA);
+		// Infinite-water refill next to two sources: not a placement.
+		w.source(-2, 64, 0, Fixtures.FakeWorld.WATER);
+		assertTrue(fw.scan(w, new Pos(0, 64, 0), 10, src).isEmpty());
+		assertEquals(1, fw.hostileSeen());
+		assertNotNull(src.hostileSource(w, PlacedSources.Kind.WATER, EYE, 4.5));
+		assertEquals("own entries are not offered as hostile", null, src.hostileSource(w, PlacedSources.Kind.LAVA, EYE, 4.5));
+		assertEquals("hostile entries are not offered as own", null, src.recoverable(w, PlacedSources.Kind.WATER, EYE, 4.5));
+		assertEquals("hostile entries do not count toward the own-lava limit", 1, src.active(PlacedSources.Kind.LAVA));
+	}
+
+	@Test
+	public void stolenWaterWashesTheWebStuckWithOnlyAnEmptyBucket() {
+		AgentConfig c = new AgentConfig();
+		c.targetMode = AgentConfig.TargetMode.NEAREST_PLAYER;
+		DecisionLog log = new DecisionLog(512);
+		Agent a = new Agent(c, log);
+		a.start(0, 21);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
+		for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}}) w.set(d[0], 64, d[1], Fixtures.FakeWorld.STONE); // no walking out
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(3, Fixtures.BUCKET);
+		boolean drained = false, washed = false;
+		for (int t = 1; t < 300 && !washed; t++) {
+			if (t == 6) w.source(0, 64, -2, Fixtures.FakeWorld.WATER); // the opponent's water appears 2 blocks north
+			sb.inWeb = "minecraft:cobweb".equals(w.traitsAt(0, 64, 0).id());
+			ControlIntent i = a.tick(Fixtures.snapshot(t, sb.build(), w, Fixtures.player(2, "Enemy", new Vec3d(0.5, 64, 9.5), 20)));
+			if (i.rotation() != null) {
+				sb.yaw = i.rotation().yaw();
+				sb.pitch = i.rotation().pitch();
+			}
+			if (i.inventoryOp() instanceof InventoryOp.Select sel) sb.selected = sel.hotbar();
+			ItemDescriptor held = sb.inv.get(sb.selected);
+			Vec3d dir = Angles.direction(sb.yaw, sb.pitch);
+			if (i.useOnFluid() != null && held.id().equals("minecraft:bucket")) {
+				PlacementEngine.RayHit h = PlacementEngine.viewRay(w, sb.build().eye(), dir, 4.5, true);
+				assertEquals(i.useOnFluid(), h.pos());
+				w.clear(h.pos().x(), h.pos().y(), h.pos().z());
+				sb.slot(sb.selected, Fixtures.WATER_BUCKET);
+			}
+			if (i.useOnBlock() != null && held.id().equals("minecraft:water_bucket")) {
+				PlacementEngine.RayHit h = PlacementEngine.viewRay(w, sb.build().eye(), dir, 4.5, false);
+				Pos target = PlacementEngine.offset(h.pos(), h.face());
+				w.source(target.x(), target.y(), target.z(), Fixtures.FakeWorld.WATER);
+				if ("minecraft:cobweb".equals(w.traitsAt(target.x(), target.y() - 1, target.z()).id())) {
+					w.set(target.x(), target.y() - 1, target.z(), Fixtures.FakeWorld.WATER); // flow washes the web
+				}
+				sb.slot(sb.selected, Fixtures.BUCKET);
+			}
+			for (DecisionLog.Entry e : log.recent(6)) {
+				if (e.tick() == t && e.summary().startsWith("hostile water drained")) drained = true;
+				if (e.tick() == t && e.summary().contains("removed by water (verified")) washed = true;
+			}
+		}
+		assertTrue("hostile water drained and verified", drained);
+		assertTrue("stolen water washed the web away", washed);
+		assertEquals(1, a.sources().drainedCount());
+	}
 }

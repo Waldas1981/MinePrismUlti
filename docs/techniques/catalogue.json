@@ -1966,13 +1966,13 @@
   },
   {
    "id": "hostile-water-draining",
-   "name": "Drain hostile water",
+   "name": "Drain hostile water / lava",
    "aliases": [],
    "category": "fluids",
    "kits": [
     "any"
    ],
-   "summary": "Pick up an opponent's water source with an empty bucket and reuse it.",
+   "summary": "Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape.",
    "prerequisites": [],
    "steps": [],
    "timing": "",
@@ -1980,21 +1980,28 @@
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "wiki",
-   "confidence": "low",
+   "evidence": "code",
+   "confidence": "medium",
    "sources": [
-    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:9"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.place.FluidWatch#scan",
+     "core.agent.PlacementTactics#drainHostile"
+    ],
+    "tests": [
+     "core.PlacementTest#fluidWatchFlagsOnlyFreshForeignSources",
+     "core.PlacementTest#stolenWaterWashesTheWebStuckWithOnlyAnEmptyBucket"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Planned; only own sources are retrieved today."
+   "notes": "Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes."
   },
   {
    "id": "pearl-escape",

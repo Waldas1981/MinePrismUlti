@@ -456,6 +456,37 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("execute in minecraft:overworld run tp @a 0.5 100 0.5 0 0");
 			context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.OVERWORLD, 200);
 			context.waitTicks(20);
+
+			step("13 stolen water washes a web: begin");
+			// 13. Stuck in a web, boxed in by stone (no walking out), only an empty bucket. An "opponent" water source
+			// appears 2 blocks away after the agent started (so its fluid watch saw the cell empty first). The agent must
+			// drain it (verified: source gone, bucket filled), then wash the web away with it. The stone walls keep that
+			// water from reaching the web on its own.
+			arena(sp, context);
+			sp.getServer().runCommand("give @a minecraft:bucket");
+			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
+			for (String wall : new String[] {"1 100 0", "-1 100 0", "0 100 1", "0 100 -1"}) {
+				sp.getServer().runCommand("setblock " + wall + " minecraft:stone");
+			}
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 180 0");
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			context.waitTicks(15);
+			sp.getServer().runCommand("setblock 0 100 -2 minecraft:water");
+			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 300);
+			context.runOnClient(mc -> {
+				String drained = logLine("hostile water drained");
+				check(ctl().agent().sources().drainedCount() >= 1 && !drained.isEmpty(),
+						"web gone but the hostile water was not drained first (log: " + lastLog(8) + ")");
+				check(logContains("removed by water"), "web not removed by water (log: " + lastLog(8) + ")");
+				step("13 drained hostile water and washed the web after " + (ctl().tick() - t0[0]) + " ticks; "
+						+ drained + "; hostile seen " + ctl().agent().fluidWatch().hostileSeen());
+				ctl().stop("scenario done");
+			});
+
 			context.runOnClient(mc -> {
 				step("profile " + ctl().profileSummary());
 				check(ctl().start(mc) == null, "restart before scenario 6 failed");
@@ -485,7 +516,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 17 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 18 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

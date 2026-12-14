@@ -28,6 +28,7 @@ import io.github.waldas1981.mineprism.core.model.WorldView;
 import io.github.waldas1981.mineprism.core.nav.AStarPathfinder;
 import io.github.waldas1981.mineprism.core.nav.PathFollower;
 import io.github.waldas1981.mineprism.core.nav.Pos;
+import io.github.waldas1981.mineprism.core.place.FluidWatch;
 import io.github.waldas1981.mineprism.core.place.PlacedSources;
 import io.github.waldas1981.mineprism.core.place.PlacementEngine;
 import io.github.waldas1981.mineprism.core.combat.SplashAim;
@@ -87,6 +88,11 @@ public final class Agent {
 
 	// Placement, verification and reflexes (v1.1)
 	private final PlacedSources sources = new PlacedSources();
+	private final FluidWatch fluidWatch = new FluidWatch();
+
+	public FluidWatch fluidWatch() {
+		return fluidWatch;
+	}
 	private PlacementTactics placement;
 	private ShieldBreaker shield;
 	private PlacementTactics.Plan plan;
@@ -141,6 +147,7 @@ public final class Agent {
 		this.placement = new PlacementTactics(config, sources);
 		this.shield = new ShieldBreaker(rnd);
 		sources.clear();
+		fluidWatch.clear();
 		resetTransient(tick);
 		state = State.RUNNING;
 		stateReason = "running";
@@ -182,6 +189,7 @@ public final class Agent {
 		stateReason = reason;
 		resetTransient(tick);
 		sources.clear();
+		fluidWatch.clear();
 		log.add(tick, DecisionLog.Kind.SAFETY, "stopped: " + reason);
 	}
 
@@ -344,6 +352,9 @@ public final class Agent {
 		List<PlacedSources.Event> events = sources.update(snap.world(), tick, counts);
 		for (PlacedSources.Event e : events) {
 			log.add(tick, e.failure() ? DecisionLog.Kind.FAILURE : DecisionLog.Kind.OUTCOME, e.text());
+		}
+		for (String line : fluidWatch.scan(snap.world(), Pos.of(self.pos()), tick, sources)) {
+			log.add(tick, DecisionLog.Kind.INFO, line);
 		}
 		for (String line : placement.verify(snap, tick, events)) {
 			boolean bad = line.startsWith("!");
@@ -1141,6 +1152,7 @@ public final class Agent {
 		PlacementTactics.Plan p = null;
 		if (g == Goal.RECOVER) {
 			p = placement.webEscape(snap, tick);
+			if (p == null && s.inWeb()) p = placement.drainHostile(snap, t, true); // steal water, then wash the web
 			if (p != null) {
 				// Water-first, unless a fallback is clearly faster (e.g. already at the web's edge).
 				CobwebEscape.Choice c = CobwebEscape.choose(webInputs(snap, t, true, CobwebEscape.stepOut(snap.world(), s.box())));
@@ -1156,6 +1168,7 @@ public final class Agent {
 		boolean threat = t != null && sit.distance() < 2.5 && sit.targetAttackingUs();
 		if (g != Goal.RECOVER && g != Goal.ESCAPE && g != Goal.HEAL && g != Goal.DEFEND && !threat) {
 			p = placement.retrieve(snap, t, tick);
+			if (p == null) p = placement.drainHostile(snap, t, false);
 			if (p != null) return p;
 		}
 		List<Pos> path = follower.hasPath() ? follower.remaining() : List.of();
@@ -1201,7 +1214,8 @@ public final class Agent {
 		int k = plan.kind().ordinal();
 		if (plan.recover() != null) {
 			sources.recovering(plan.recover(), tick, counts[k]);
-			log.add(tick, DecisionLog.Kind.ACTION, "pick up own " + plan.kind().name().toLowerCase(), plan.label(), Double.NaN);
+			log.add(tick, DecisionLog.Kind.ACTION, (sources.hostile(plan.recover()) ? "drain hostile " : "pick up own ")
+					+ plan.kind().name().toLowerCase(), plan.label(), Double.NaN);
 		} else {
 			sources.expect(plan.kind(), plan.target(), plan.purpose(), tick, plan.ttl(), counts[k]);
 			placement.onPlaced(plan.kind(), tick);

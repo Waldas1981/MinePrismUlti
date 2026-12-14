@@ -218,6 +218,7 @@ public final class ControlScreen extends Screen {
 	private void initTactics(Layout l) {
 		toggle(l, "option.mineprism.waterEscapesWebs", cfg().waterEscapesWebs, v -> cfg().waterEscapesWebs = v);
 		toggle(l, "option.mineprism.recoverBuckets", cfg().recoverBuckets, v -> cfg().recoverBuckets = v);
+		toggle(l, "option.mineprism.drainHostileFluids", cfg().drainHostileFluids, v -> cfg().drainHostileFluids = v);
 		toggle(l, "option.mineprism.offensiveWebs", cfg().offensiveWebs, v -> cfg().offensiveWebs = v);
 		slider(l, "option.mineprism.webCooldownTicks", 10, 400, 5, cfg().webCooldownTicks,
 				v -> cfg().webCooldownTicks = (int) v, "%.0f t");

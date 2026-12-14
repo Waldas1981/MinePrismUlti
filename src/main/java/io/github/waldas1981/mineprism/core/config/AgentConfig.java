@@ -77,6 +77,8 @@ public final class AgentConfig {
 	public boolean waterEscapesWebs = true;
 	/** Pick placed water/lava back up with an empty bucket once it has done its job. */
 	public boolean recoverBuckets = true;
+	/** Pick up water/lava sources someone else placed nearby with an empty bucket (denies them, stocks us). */
+	public boolean drainHostileFluids = true;
 	/** Place lava at the opponent's predicted feet (needs allowLava). */
 	public boolean offensiveLava = true;
 	/** Ticks a placed lava source is left before it is picked up again (earlier if the opponent left it). */
@@ -190,6 +192,7 @@ public final class AgentConfig {
 		p.setProperty("pathNodeBudget", Integer.toString(pathNodeBudget));
 		p.setProperty("waterEscapesWebs", Boolean.toString(waterEscapesWebs));
 		p.setProperty("recoverBuckets", Boolean.toString(recoverBuckets));
+		p.setProperty("drainHostileFluids", Boolean.toString(drainHostileFluids));
 		p.setProperty("offensiveLava", Boolean.toString(offensiveLava));
 		p.setProperty("lavaRetrieveTicks", Integer.toString(lavaRetrieveTicks));
 		p.setProperty("offensiveWebs", Boolean.toString(offensiveWebs));
@@ -254,6 +257,7 @@ public final class AgentConfig {
 		pathNodeBudget = (int) dbl(p, "pathNodeBudget", pathNodeBudget);
 		waterEscapesWebs = bool(p, "waterEscapesWebs", waterEscapesWebs);
 		recoverBuckets = bool(p, "recoverBuckets", recoverBuckets);
+		drainHostileFluids = bool(p, "drainHostileFluids", drainHostileFluids);
 		offensiveLava = bool(p, "offensiveLava", offensiveLava);
 		lavaRetrieveTicks = (int) dbl(p, "lavaRetrieveTicks", lavaRetrieveTicks);
 		offensiveWebs = bool(p, "offensiveWebs", offensiveWebs);

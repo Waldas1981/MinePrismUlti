@@ -304,6 +304,39 @@ public final class PlacementTactics {
 		return null;
 	}
 
+	/**
+	 * Picks up a fluid source someone else placed (found by {@link io.github.waldas1981.mineprism.core.place.FluidWatch})
+	 * with an empty bucket. Lava first when it is within 3 blocks of us (a hazard, and an offence resource for us);
+	 * water when we have no water bucket (the stolen source then serves the cobweb escape) or when it is near the
+	 * opponent (denies their escape/clutch water). Verified like an own pickup: the source must vanish and a filled
+	 * bucket must appear ({@link PlacedSources} RECOVERING → RECOVERED).
+	 *
+	 * @param forWebEscape only water, only when we have no water bucket (called while stuck in a web)
+	 */
+	public Plan drainHostile(Snapshot snap, EntityView t, boolean forWebEscape) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (!config.drainHostileFluids || !has(s, ItemRole.EMPTY_BUCKET) || sources.pendingAny()) return null;
+		Pos feet = Pos.of(s.pos());
+		for (Kind k : forWebEscape ? new Kind[] {Kind.WATER} : new Kind[] {Kind.LAVA, Kind.WATER}) {
+			PlacedSources.Entry e = sources.hostileSource(w, k, s.eye(), config.placementReach);
+			if (e == null) continue;
+			int self = Math.max(Math.abs(e.pos.x() - feet.x()), Math.abs(e.pos.z() - feet.z()));
+			if (k == Kind.WATER) {
+				boolean needWater = !has(s, ItemRole.WATER_BUCKET);
+				boolean nearTarget = t != null && t.pos().horizontalDistanceTo(new Vec3d(e.pos.x() + 0.5, e.pos.y(), e.pos.z() + 0.5)) < 3;
+				if (forWebEscape ? !needWater : !(needWater || nearTarget)) continue;
+			} else if (self > 3) {
+				continue;
+			}
+			Vec3d aim = PlacementEngine.pickupAim(w, s.eye(), config.placementReach, e.pos);
+			if (aim == null) continue;
+			return new Plan(aim, ItemRole.EMPTY_BUCKET, null, 0, e.pos, k, e.pos, "drain", 0, e,
+					"drain hostile " + k.name().toLowerCase() + " (" + e.pos.x() + "," + e.pos.y() + "," + e.pos.z() + ")");
+		}
+		return null;
+	}
+
 	// ------------------------------------------------------------------ offence
 
 	/** Cells (with a margin) the agent intends to walk through, which must stay free of its own lava/webs. */

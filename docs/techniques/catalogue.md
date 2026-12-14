@@ -9,10 +9,10 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Status | Entries |
 |---|---|
 | catalogued | 10 |
-| researched | 22 |
+| researched | 21 |
 | mechanic-verified | 8 |
 | implemented | 7 |
-| tested-unit | 20 |
+| tested-unit | 21 |
 | tested-client | 4 |
 | **total** | **71** |
 
@@ -155,7 +155,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Drain hostile water | researched | wiki / low | Pick up an opponent's water source with an empty bucket and reuse it. — Planned; only own sources are retrieved today. |
+| Drain hostile water / lava | tested-unit | code / medium | Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape. — Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. |
 | Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. |
 | Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. |
 | Extinguish with water | implemented | code / medium | Water at the feet while burning. — Not tested yet. |

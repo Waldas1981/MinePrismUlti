@@ -81,6 +81,7 @@
  "option.mineprism.totemPolicy.never": "Never",
  "option.mineprism.waterEscapesWebs": "Water escapes webs",
  "option.mineprism.recoverBuckets": "Recover placed water/lava",
+ "option.mineprism.drainHostileFluids": "Drain opponents' water/lava",
  "option.mineprism.offensiveWebs": "Offensive cobwebs",
  "option.mineprism.webCooldownTicks": "Web cooldown",
  "option.mineprism.offensiveLava": "Offensive lava (needs lava allowed)",

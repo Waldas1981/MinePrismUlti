@@ -80,7 +80,7 @@ public final class PlacedSources {
 	}
 
 	private final List<Entry> entries = new ArrayList<>();
-	private int confirmed, failed, recovered;
+	private int confirmed, failed, recovered, drained;
 
 	public List<Entry> entries() {
 		return entries;
@@ -113,6 +113,33 @@ public final class PlacedSources {
 		Entry e = new Entry(kind, pos, purpose, tick, ttl, itemCountBefore);
 		entries.add(e);
 		return e;
+	}
+
+	/** True if an entry for this cell and kind exists in any live state (own placement or known foreign source). */
+	public boolean knows(Kind kind, Pos pos) {
+		for (Entry e : entries) {
+			if (e.pos.equals(pos) && e.kind == kind && e.status != Status.FAILED && e.status != Status.GONE
+					&& e.status != Status.RECOVERED) return true;
+		}
+		return false;
+	}
+
+	public static final String HOSTILE = "hostile";
+
+	/** Registers a source someone else placed (see {@link FluidWatch}); it can be drained with the normal pickup check. */
+	public Entry foreign(Kind kind, Pos pos, long tick) {
+		Entry e = new Entry(kind, pos, HOSTILE + " " + kind.name().toLowerCase(), tick, 600, 0);
+		e.status = Status.CONFIRMED;
+		entries.add(e);
+		return e;
+	}
+
+	public boolean hostile(Entry e) {
+		return e.purpose.startsWith(HOSTILE);
+	}
+
+	public int drainedCount() {
+		return drained;
 	}
 
 	/** Marks a pickup attempt; {@code filledBefore} = filled buckets of that fluid before the use. */
@@ -162,9 +189,15 @@ public final class PlacedSources {
 					boolean source = here && w.fluidSource(e.pos.x(), e.pos.y(), e.pos.z());
 					if (!source && count > e.recoverCountBefore) {
 						set(e, Status.RECOVERED, tick);
-						recovered++;
-						out.add(new Event(e, Status.RECOVERED, e.kind.name().toLowerCase() + " recovered from " + str(e.pos)
-								+ " (verified: source gone, filled bucket gained)"));
+						if (hostile(e)) {
+							drained++;
+							out.add(new Event(e, Status.RECOVERED, "hostile " + e.kind.name().toLowerCase() + " drained at "
+									+ str(e.pos) + " (verified: source gone, filled bucket gained)"));
+						} else {
+							recovered++;
+							out.add(new Event(e, Status.RECOVERED, e.kind.name().toLowerCase() + " recovered from " + str(e.pos)
+									+ " (verified: source gone, filled bucket gained)"));
+						}
 					} else if (tick - e.statusTick > CONFIRM_TICKS) {
 						set(e, Status.CONFIRMED, tick);
 						out.add(new Event(e, Status.CONFIRMED, "pickup at " + str(e.pos) + " not confirmed"
@@ -188,10 +221,19 @@ public final class PlacedSources {
 
 	/** A confirmed own fluid source of {@code kind} that is still a source and within reach, nearest first. */
 	public Entry recoverable(WorldView w, Kind kind, Vec3d eye, double reach) {
+		return nearest(w, kind, eye, reach, false);
+	}
+
+	/** A known hostile fluid source of {@code kind} that is still a source and within reach, nearest first. */
+	public Entry hostileSource(WorldView w, Kind kind, Vec3d eye, double reach) {
+		return nearest(w, kind, eye, reach, true);
+	}
+
+	private Entry nearest(WorldView w, Kind kind, Vec3d eye, double reach, boolean wantHostile) {
 		Entry best = null;
 		double bestD = Double.MAX_VALUE;
 		for (Entry e : entries) {
-			if (e.kind != kind || e.status != Status.CONFIRMED) continue;
+			if (e.kind != kind || e.status != Status.CONFIRMED || hostile(e) != wantHostile) continue;
 			if (!present(w, kind, e.pos) || !w.fluidSource(e.pos.x(), e.pos.y(), e.pos.z())) continue;
 			double d = eye.distanceTo(new Vec3d(e.pos.x() + 0.5, e.pos.y() + 0.5, e.pos.z() + 0.5));
 			if (d <= reach && d < bestD) {
@@ -206,7 +248,8 @@ public final class PlacedSources {
 	public int active(Kind kind) {
 		int n = 0;
 		for (Entry e : entries) {
-			if (e.kind == kind && (e.status == Status.PENDING || e.status == Status.CONFIRMED || e.status == Status.RECOVERING)) n++;
+			if (e.kind == kind && !hostile(e)
+					&& (e.status == Status.PENDING || e.status == Status.CONFIRMED || e.status == Status.RECOVERING)) n++;
 		}
 		return n;
 	}
@@ -214,7 +257,7 @@ public final class PlacedSources {
 	/** Entries of a kind placed within the last {@code window} ticks (any status except FAILED). */
 	public int placedWithin(Kind kind, long tick, long window) {
 		int n = 0;
-		for (Entry e : entries) if (e.kind == kind && e.status != Status.FAILED && tick - e.placedTick <= window) n++;
+		for (Entry e : entries) if (e.kind == kind && !hostile(e) && e.status != Status.FAILED && tick - e.placedTick <= window) n++;
 		return n;
 	}
 
