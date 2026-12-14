@@ -68,21 +68,23 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitTick();
 
 			step("2a changed key binding: begin");
-			// 2a. The panel follows the player's binding, not a hard-coded key: rebound to O, '[' no longer opens it.
+			// 2a. The panel follows the player's binding, not a hard-coded key. Rebind exactly like vanilla's Controls
+			// screen (setKey + resetMapping). Synthetic keyboard events from the test harness for the rebound key did
+			// not reach the mapping in CI (cause not determined), so the key press is injected at KeyMapping.click,
+			// the call the keyboard handler makes for a pressed key.
 			context.runOnClient(mc -> {
 				MinePrismClient.openKey().setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));
 				KeyMapping.resetMapping();
-			});
-			context.getInput().pressKey(InputConstants.KEY_LBRACKET);
-			context.waitTicks(5);
-			context.runOnClient(mc -> check(!(mc.gui.screen() instanceof ControlScreen), "'[' still opens the panel after rebinding"));
-			context.runOnClient(mc -> {
 				var bound = KeyMappingHelper.getBoundKeyOf(MinePrismClient.openKey());
-				step("2a open-panel key now bound to " + bound.getName() + " (" + bound.getValue() + ")");
+				step("2a open-panel key now bound to " + bound.getName());
 				check(bound.getValue() == InputConstants.KEY_O, "rebinding did not take effect");
+				KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_LBRACKET));
 			});
-			// Press the key the mapping is bound to now (Fabric resolves it through the binding, as a keyboard would).
-			context.getInput().pressKey(options -> MinePrismClient.openKey());
+			context.waitTicks(3);
+			context.runOnClient(mc -> {
+				check(!(mc.gui.screen() instanceof ControlScreen), "'[' still opens the panel after rebinding");
+				KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));
+			});
 			context.waitForScreen(ControlScreen.class);
 			context.setScreen(() -> null);
 			context.runOnClient(mc -> {

@@ -19,21 +19,22 @@ Evidence: [test-report.md](test-report.md).
 | Baritone / Mineflayer assessment | done (studied, not used) | api-notes "Projects studied", report §3 |
 | Full Fabric Gradle project, wrapper, pinned deps | done (G) | `build.gradle`, `gradle.properties`, `gradlew` |
 | Entrypoint, `fabric.mod.json`, lang, icon | done (G) | `MinePrismClient`, `src/main/resources` |
-| Config persistence | U (round-trip) + C | `AgentConfig`, `ConfigStore` |
+| Config persistence (incl. the 13 tactics/profiler keys of 1.1.0) | U (round-trip, clamping, old files) + C | `AgentConfig`, `ConfigStore`, [configuration.md](configuration.md) |
 | Architecture docs | done | `docs/architecture.md` |
 | CI build + jar artifact (not sources) | done (ran green) | `.github/workflows/build.yml` |
-| Tag-triggered release with checksum | written, **never run** | `.github/workflows/release.yml`, `docs/RELEASING.md` |
+| Tag-triggered release with checksum | done (ran for v1.0.0–v1.0.2) | `.github/workflows/release.yml`, `docs/RELEASING.md` |
 
 ## Controls and lifecycle
 
 | Requirement | Status | Notes |
 |---|---|---|
 | Key `[` opens the panel, visible in Controls | **G** | scenarios 1–2 |
+| Rebinding the panel key is honoured (`consumeClick` on the mapping, no hard-coded key) | see scenario 2a in the test report | `MinePrismClient` |
 | Start / Pause / Resume / Stop | **G** (pause via manual input, resume via controller) + U | scenarios 3–5b |
 | Stop releases inputs immediately | **G** + U | scenario 4 |
 | Target modes (nearest, lowest HP, crosshair, named, nearest living) | NEAREST_LIVING **G**; others I | `TargetSelector` |
 | Kit auto-detect + manual | U (detection) + I | `KitDetector` |
-| Strategy, humanlike settings, limits, diagnostics, status HUD | C (UI); settings used by the core (U) | `ControlScreen` (5 tabs), `StatusHud` |
+| Strategy, humanlike settings, tactics, limits, diagnostics, status HUD, profiler | C (UI); settings used by the core (U) | `ControlScreen` (6 tabs), `StatusHud` |
 | Menus open → hold still | **G** + U | scenario 5 |
 | Death → stop | **G** + U | scenario 6 |
 | Respawn handling | manual respawn after death **G**; auto-respawn option I | |
@@ -81,22 +82,63 @@ Evidence: [test-report.md](test-report.md).
 |---|---|
 | 26.3 cooldown, crits, sprint knockback, sweep, shields, axe disable, mace | U (formulas); melee hit **G** |
 | Spacing, strafing, w-tap, hitbox aim | I (in Agent); hitbox aim G |
-| Terrain-aware movement (safe steps, hazards) | U + I |
+| Terrain-aware movement: melee spacing and direct chase never step into a hazard (e.g. own lava) | U (a regression test fails without each of the two fixes) |
 | Bow/crossbow/trident lead | U (ballistics) + I |
 | Crystal PvP with self-damage check | U (explosion gate) + I; **off by default** |
 | Respawn anchors / beds dimension rules | U/I (anchors used; beds only modelled) |
-| Potions (heal, splash) | I |
 | Pearls (escape) | I |
-| Water clutch, cobweb cutting, leave lava/fire | I |
-| Lava placement as a weapon | — (lava only gated, no offensive use) |
-| Offensive cobweb placement, TNT tactics, elytra combat | — |
+| TNT tactics, elytra combat | — |
 | Restocking from chests/ender chests | — (RESTOCK = rearranging your own inventory only) |
+
+## Priorities (1.1.0)
+
+| Requirement | Status |
+|---|---|
+| Survive → escape traps → heal → defend → attack; reflex layer before goals | U (planner order, reflex order) |
+| Survival reflexes without an opponent (falls, webs) | U; real client: scenarios 8, 9 |
+| Anti-flapping (hysteresis, min commitment, timeouts) | U |
+
+## Placement engine and fluids (1.1.0)
+
+| Requirement | Status |
+|---|---|
+| Target/face/hit vector/reach/collision/replaceability/line of sight; eye inside a block | U (`PlacementTest`) |
+| Use only when the real crosshair ray hits the planned face / fluid source (client re-check) | U (core gate) + C (`ActionApplier`) |
+| Buckets go through `useItem` after a passing `useItemOn` (vanilla behaviour) | C; exercised by scenarios 9 and 11 |
+| Short-lived record of placed sources, verified by block state **and** item count | U |
+| Pick up own water/lava; recovered only when the bucket is full and the source is gone | U; real client: water scenario 9, lava scenario 11 |
+| Water clutch within real bucket reach, once per fall | U; scenario 9 |
+| Water escape from cobwebs | **Not possible in vanilla 26.3**: the cobweb is `forceSolidOn`, so fluids cannot replace it (read from 26.3 code). Used only where the live block state accepts fluids (U with a hypothetical rule set); otherwise shears/sword: U + scenario 8 |
+| Extinguish fire with water | U (planning) + I |
+| No water use where it evaporates (26.3 `WATER_EVAPORATES` attribute + dimension fallback) | U; scenario 12 (Nether clutch skipped, bucket kept) |
+| Offensive lava: 2.8–5.5 m, outside its own flow reach (3 / 7 blocks), never on own path, retrieved after `lavaRetrieveTicks` | U; scenario 11 |
+| Offensive cobwebs at the predicted step, chaining limits, never on own route | U; not run in the real client (needs a moving opponent) |
+| Water–lava interactions | P: no water placed next to lava for extinguishing; obsidian/cobblestone generation not used deliberately |
+
+## Potions, healing, shields, combos (1.1.0)
+
+| Requirement | Status |
+|---|---|
+| Splash healing aimed at own feet with movement compensation (constants confirmed from 26.3 code: power 0.5, −20° offset, gravity 0.05) | U (lands within 1 block, still and retreating); scenario 10 |
+| Drink/eat until finished, verify the effect, no needless refresh, pre-fight buffs | U + I |
+| Create space before healing | U/I (moves away from the opponent while healing) |
+| Shield pressure: detect blocking, random delay, axe hit, verify disable, sword follow-up, bait guard, 5 s cooldown | U (`ShieldBreaker`); **not run in the real client**: no shield-using opponent exists in a singleplayer test |
+| Combo detection (3 hurts in 60 ticks without landing a hit) and response (spacing, combo-break web) | U |
+| Smooth aim with angular speed and acceleration limits | U |
+
+## Inventory (1.1.0 additions)
+
+| Requirement | Status |
+|---|---|
+| Configurable hotbar layout, reserved slots, optional sorting only when no opponent within 12 blocks | U |
+| Shears preferred for cobwebs (role `SHEARS`) | U + scenario 8 |
 
 ## Testing
 
 | Requirement | Status |
 |---|---|
-| Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation | **54 passing** (local + CI) |
+| Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation, placement, tactics, config | **78 passing** (local + CI, real JUnit in CI) |
+| Benchmarks (decision latency, inventory planning) | U (`BenchmarkTest`, numbers in the test report) |
 | Reproducible seeds | U |
 | Integration scenarios | 9 in a real client (see test report for the latest run) |
 | Break attempts | Partial: decoy names, desync, invalid config, unloaded chunks, budget exhaustion, invulnerability frames, screen/death (unit level) |
