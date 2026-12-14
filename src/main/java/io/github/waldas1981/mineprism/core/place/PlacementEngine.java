@@ -157,18 +157,36 @@ public final class PlacementEngine {
 		if (Pos.of(eye).equals(cell) && startHit(w, cell.x(), cell.y(), cell.z(), eye, true)) {
 			return eye.add(0, -0.8, 0); // the ray starts inside the source: any direction picks it up
 		}
-		double[][] pts = {{0.5, 0.5, 0.5}, {0.5, 0.8, 0.5}, {0.5, 0.3, 0.5}, {0.2, 0.5, 0.5}, {0.8, 0.5, 0.5},
-				{0.5, 0.5, 0.2}, {0.5, 0.5, 0.8}};
+		// Grid of points inside the source (below the 8/9 surface). Prefer points whose neighbours (±0.12) are also
+		// hit, so smoothed, slightly noisy aim still clicks the source when the view is partly blocked (e.g. over a
+		// wall edge); among equally robust points, the nearest.
+		double[] xz = {0.25, 0.5, 0.75};
+		double[] ys = {0.5, 0.8};
 		Vec3d best = null;
+		int bestScore = -1;
 		double bestD = Double.MAX_VALUE;
-		for (double[] o : pts) {
-			Vec3d p = new Vec3d(cell.x() + o[0], cell.y() + o[1], cell.z() + o[2]);
-			double d = eye.distanceTo(p);
-			if (d > reach || d >= bestD) continue;
-			RayHit rh = raycast(w, eye, p, true);
-			if (rh != null && rh.pos().equals(cell)) {
-				best = p;
-				bestD = d;
+		for (double oy : ys) {
+			for (double ox : xz) {
+				for (double oz : xz) {
+					Vec3d p = new Vec3d(cell.x() + ox, cell.y() + oy, cell.z() + oz);
+					double d = eye.distanceTo(p);
+					if (d > reach) continue;
+					RayHit rh = raycast(w, eye, p, true);
+					if (rh == null || !rh.pos().equals(cell)) continue;
+					// The click is only issued when the entry point is well inside the entered face (Agent gate).
+					Vec3d dir = p.sub(eye).normalize();
+					if (rh.distance() > 0 && !insideFace(cell, rh.face(), eye.add(dir.scale(rh.distance())), FACE_MARGIN)) continue;
+					int score = 0;
+					for (double[] o : new double[][] {{0.12, 0, 0}, {-0.12, 0, 0}, {0, 0.08, 0}, {0, -0.12, 0}, {0, 0, 0.12}, {0, 0, -0.12}}) {
+						RayHit q = raycast(w, eye, p.add(new Vec3d(o[0], o[1], o[2])), true);
+						if (q != null && q.pos().equals(cell)) score++;
+					}
+					if (score > bestScore || (score == bestScore && d < bestD)) {
+						best = p;
+						bestScore = score;
+						bestD = d;
+					}
+				}
 			}
 		}
 		return best;

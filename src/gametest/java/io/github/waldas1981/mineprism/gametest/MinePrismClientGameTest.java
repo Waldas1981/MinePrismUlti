@@ -459,25 +459,36 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 
 			step("13 stolen water washes a web: begin");
-			// 13. Stuck in a web, boxed in by stone (no walking out), only an empty bucket. An "opponent" water source
-			// appears 2 blocks away after the agent started (so its fluid watch saw the cell empty first). The agent must
-			// drain it (verified: source gone, bucket filled), then wash the web away with it. The stone walls keep that
-			// water from reaching the web on its own.
+			// 13. Stuck in a web with only an empty bucket; stone on three sides, so walking out (north) takes ~33 ticks
+			// at web speed. An "opponent" water source appears 3 ticks after the start (so the fluid watch saw the cell
+			// empty first) in a one-block hole in the floor two blocks north: water cannot flow up, so it can never reach
+			// the web by itself. The agent must drain it (verified: source gone, bucket filled), then wash the web away.
 			arena(sp, context);
 			sp.getServer().runCommand("give @a minecraft:bucket");
 			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
-			for (String wall : new String[] {"1 100 0", "-1 100 0", "0 100 1", "0 100 -1"}) {
+			for (String wall : new String[] {"1 100 0", "-1 100 0", "0 100 1"}) {
 				sp.getServer().runCommand("setblock " + wall + " minecraft:stone");
 			}
+			sp.getServer().runCommand("setblock 0 98 -2 minecraft:stone"); // keep the hole a closed basin
 			sp.getServer().runCommand("tp @a 0.5 100 0.5 180 0");
 			context.waitTicks(5);
 			context.runOnClient(mc -> {
 				check(ctl().start(mc) == null, "start failed");
 				t0[0] = ctl().tick();
 			});
-			context.waitTicks(15);
-			sp.getServer().runCommand("setblock 0 100 -2 minecraft:water");
-			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 300);
+			context.waitTicks(3);
+			sp.getServer().runCommand("setblock 0 99 -2 minecraft:water");
+			for (int i = 0; i < 30; i++) { // up to 300 ticks, with diagnostics on failure
+				context.waitTicks(10);
+				boolean[] gone = new boolean[1];
+				context.runOnClient(mc -> gone[0] = !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB));
+				if (gone[0]) break;
+				if (i == 29) {
+					context.runOnClient(mc -> check(false, "13: web still there after 300 ticks; label " + ctl().agent().lastLabel()
+							+ "; hostile seen " + ctl().agent().fluidWatch().hostileSeen() + "; pos " + mc.player.position()
+							+ "; log: " + lastLog(10)));
+				}
+			}
 			context.waitTicks(3); // the agent verifies the removal on its next tick
 			context.runOnClient(mc -> {
 				String drained = logLine("hostile water drained");
