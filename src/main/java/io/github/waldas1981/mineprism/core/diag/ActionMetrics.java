@@ -108,6 +108,11 @@ public final class ActionMetrics {
 		return s == null ? 0 : s.size;
 	}
 
+	/** Trigger kinds seen so far, in first-seen order. */
+	public java.util.List<String> kinds() {
+		return java.util.List.copyOf(series.keySet());
+	}
+
 	public void reset() {
 		series.clear();
 		actions = failures = 0;

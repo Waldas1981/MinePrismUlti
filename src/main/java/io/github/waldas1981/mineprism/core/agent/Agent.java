@@ -155,6 +155,21 @@ public final class Agent {
 		return rnd.seed();
 	}
 
+	private long startedAt;
+
+	/** Tick of the last {@link #start}. */
+	public long startedAt() {
+		return startedAt;
+	}
+
+	public DecisionLog log() {
+		return log;
+	}
+
+	public AgentConfig config() {
+		return config;
+	}
+
 	public void start(long tick, long seed) {
 		config.validate();
 		this.rnd = new SeededRandom(seed);
@@ -165,6 +180,8 @@ public final class Agent {
 		this.shield = new ShieldBreaker(rnd);
 		sources.clear();
 		fluidWatch.clear();
+		resetMetrics();
+		startedAt = tick;
 		resetTransient(tick);
 		state = State.RUNNING;
 		stateReason = "running";

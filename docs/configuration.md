@@ -37,7 +37,8 @@ For example, offensive lava needs both `offensiveLava` and `allowLava`, and `all
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
-| `waterEscapesWebs` | `true` | | Try water against a cobweb you are stuck in, **but only where the live block state accepts fluids**. In vanilla 26.3 it does not (see below), so in practice the agent cuts the web with shears or a sword, or walks out |
+| `waterEscapesWebs` | `true` | | Escape a cobweb by placing water next to or above it so the flow washes it away (see below). A bucket cannot place water *into* the web cell itself |
+| `drainHostileFluids` | `true` | | Pick up water/lava an opponent placed near you (within reach, the cell was seen empty first, not a pool) with an empty bucket, when it is safe. Counted only when the source is gone **and** a filled bucket appeared. Stolen water is then used for a web escape if needed |
 | `recoverBuckets` | `true` | | Pick your own placed water/lava back up with an empty bucket once it is no longer needed. Only counted as recovered when the bucket is full again **and** the source block is gone |
 | `offensiveWebs` | `true` | | Place cobwebs at the opponent's predicted feet (also needs `allowWebs` and `allowBlockPlacement`). At most two per 10 s, never while the opponent is still webbed, never into your own cells, the cell in front of you, or your planned path |
 | `webCooldownTicks` | 40 | 10–400 | Minimum gap between offensive webs (halved to answer a combo) |
@@ -84,16 +85,34 @@ For example, offensive lava needs both `offensiveLava` and `allowLava`, and `all
 | `showProfiler` | `false` | Adds two HUD lines: measured decision and perception time (p95), FPS, verified/failed/recovered placements, shields disabled |
 | `explainInChat` | `false` | Echo decisions to chat (client-side only) |
 | `verboseLog` | `false` | Write every decision to the log file |
+| `recordMatchLogs` | `false` | **Opt-in.** When the agent stops, append one JSON line to `logs/mineprism-matches.jsonl` in the game directory: mod/game version, session length, stop reason, kit, a hash of the settings, action and failure counts, decision-log counts per kind, and reaction-time medians. It contains no world contents and no player names. Written on a background thread; rotated to `mineprism-matches.1.jsonl` above 4 MB. `python3 scripts/match_report.py <file>` summarises sessions per settings hash. Nothing reads this file back to change behaviour automatically |
+
+**Roll back settings** (button): the first time settings are saved in a game session, the file as it was on disk
+is kept as `config/mineprism-ulti.properties.prev`. The button restores it, and the settings it replaced become the
+new backup, so pressing it again undoes the rollback. **Reset to defaults** is separate and also leaves the backup
+in place.
 
 The Diagnostics tab always shows a measured profile line (perception, decision and input-apply p95, client tick
-interval p50/p95, FPS) and the counts of verified, failed and recovered placements.
+interval p50/p95, FPS) and the counts of verified, failed and recovered placements. Since 1.2.0 it also shows the
+**failed-action rate** (failed verifications / actions issued since start) and **reaction latency** in ticks from a
+trigger to the agent's first answering action. Triggers: `web` (stuck in a web), `dangerous-fall` (a fall that
+would hurt), `hostile-fluid` (an opponent's source appeared within reach). Each latency includes the configured
+humanlike reaction delay, so it is not raw compute time.
 
-## Why water does not clear cobwebs here
+## How water clears cobwebs (corrected in 1.2.0)
 
-In Minecraft 26.3 the cobweb block is registered with `forceSolidOn()`, and vanilla
-`BlockBehaviour.canBeReplaced(state, fluid)` returns `state.canBeReplaced() || !state.isSolid()`. A cobweb is
-neither replaceable nor non-solid, so a bucket cannot put water into a web cell and flowing water cannot enter
-one (read from the decompiled 26.3 code in CI, see `docs/research/api-notes-26.3.md`). The agent therefore
-asks the client, for each web, whether the block state accepts fluids. It only tries water where it does (for
-example a server or mod with different rules). Otherwise it uses shears (preferred, no sword durability lost),
-then a sword, then walks out. The real-client game test checks that the water bucket is kept and the web is cut.
+Version 1.1.0 of this page said water cannot clear cobwebs. That was wrong for *flowing* water. From the decompiled
+26.3 code read in CI (probes 6–9, see `docs/research/api-notes-26.3.md`):
+
+* A bucket **cannot place water into a web cell**: `BucketItem` only replaces blocks that are replaceable or
+  non-solid, and the cobweb is registered with `forceSolidOn()`.
+* **Flowing water (or lava) does wash a web away**: `FlowingFluid` may flow into a block tagged
+  `WASHED_AWAY_BY_FLUIDS`, and the cobweb carries that tag. The web drops as an item.
+
+So the agent places water in a free cell **next to or above** the web (with standable ground, line of sight, a
+valid face within `placementReach`, and no lava next to the target) and waits for the flow. It counts the escape
+only when the web block is gone (within 2.5 s), then picks the water back up. Where water is not possible (no
+bucket, the Nether, no valid cell) it compares shears, a sword (2 durability per web), stepping out and, under
+threat, a pearl. It picks the cheapest and logs the reason with the cost of each option. Unit tests cover this.
+The real-client game tests 8, 8b and 13 check it in a running client; see `docs/test-report.md` for the latest
+CI result.

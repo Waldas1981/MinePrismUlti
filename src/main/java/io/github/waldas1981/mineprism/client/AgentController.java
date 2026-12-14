@@ -10,6 +10,7 @@ import io.github.waldas1981.mineprism.core.agent.ControlIntent;
 import io.github.waldas1981.mineprism.core.blocks.BlockKnowledge;
 import io.github.waldas1981.mineprism.core.config.AgentConfig;
 import io.github.waldas1981.mineprism.core.diag.DecisionLog;
+import io.github.waldas1981.mineprism.core.diag.MatchRecord;
 import io.github.waldas1981.mineprism.core.model.Snapshot;
 import java.io.IOException;
 import java.io.Writer;
@@ -185,7 +186,7 @@ public final class AgentController {
 
 	public void stop(String reason) {
 		autoResumeAt = -1;
-		agent.stop(tick, reason);
+		stopAgent(reason);
 		applier.release(Minecraft.getInstance());
 	}
 
@@ -196,6 +197,61 @@ public final class AgentController {
 
 	public boolean saveConfig() {
 		return store.save(config);
+	}
+
+	public boolean hasConfigBackup() {
+		return store.hasPrevious();
+	}
+
+	/**
+	 * Restores the configuration from before this session's changes (the replaced settings become the new backup,
+	 * so this can be undone by rolling back again).
+	 */
+	public boolean rollbackConfig() {
+		boolean ok = store.rollback(config);
+		if (ok) agent.applyConfig(tick);
+		return ok;
+	}
+
+	// ------------------------------------------------------------------------------------- match log (opt-in)
+
+	private static final java.util.concurrent.ExecutorService MATCH_LOG_WRITER =
+			java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+				Thread t = new Thread(r, "MinePrism match log");
+				t.setDaemon(true);
+				return t;
+			});
+	private static final long MATCH_LOG_MAX_BYTES = 4L << 20;
+
+	private void stopAgent(String reason) {
+		boolean wasActive = agent.state() != Agent.State.STOPPED;
+		agent.stop(tick, reason);
+		if (wasActive && config.recordMatchLogs) {
+			// Built on the client thread (cheap), written on a background thread: the game loop never waits on disk.
+			String line = MatchRecord.json(version("mineprism"), version("minecraft"), agent.startedAt(), tick, reason,
+					String.valueOf(config.kitMode), config.serialize().hashCode(), log, agent.metrics());
+			Path file = FabricLoader.getInstance().getGameDir().resolve("logs").resolve("mineprism-matches.jsonl");
+			MATCH_LOG_WRITER.execute(() -> appendMatchLine(file, line));
+		}
+	}
+
+	private void appendMatchLine(Path file, String line) {
+		try {
+			Files.createDirectories(file.getParent());
+			if (Files.isRegularFile(file) && Files.size(file) > MATCH_LOG_MAX_BYTES) {
+				Files.move(file, file.resolveSibling("mineprism-matches.1.jsonl"),
+						java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
+			Files.writeString(file, line + "\n", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE,
+					java.nio.file.StandardOpenOption.APPEND);
+		} catch (IOException e) {
+			logger.warn("Could not write match log {}: {}", file, e.toString());
+		}
+	}
+
+	private static String version(String modId) {
+		return FabricLoader.getInstance().getModContainer(modId)
+				.map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
 	}
 
 	public Path exportLog() throws IOException {
@@ -213,7 +269,7 @@ public final class AgentController {
 	// ----------------------------------------------------------------------------------------- lifecycle
 
 	public void onDisconnect() {
-		if (agent.state() != Agent.State.STOPPED) agent.stop(tick, "disconnected");
+		if (agent.state() != Agent.State.STOPPED) stopAgent("disconnected");
 		applier.release(Minecraft.getInstance());
 		world.clear();
 		lastSnapshot = null;
@@ -310,7 +366,7 @@ public final class AgentController {
 		} catch (RuntimeException e) {
 			lastError = e.toString();
 			logger.error("MinePrism agent tick failed; stopping", e);
-			agent.stop(tick, "internal error: " + e.getClass().getSimpleName());
+			stopAgent("internal error: " + e.getClass().getSimpleName());
 			applier.release(mc);
 		}
 		double us = (System.nanoTime() - t0) / 1000.0;

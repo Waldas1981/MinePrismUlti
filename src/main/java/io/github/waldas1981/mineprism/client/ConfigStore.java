@@ -1,24 +1,25 @@
 package io.github.waldas1981.mineprism.client;
 
 import io.github.waldas1981.mineprism.core.config.AgentConfig;
+import io.github.waldas1981.mineprism.core.config.ConfigHistory;
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 
-/** Persists {@link AgentConfig} as a properties file in the Fabric config directory (atomic replace). */
+/** Persists {@link AgentConfig} as a properties file in the Fabric config directory (atomic replace, previous version kept for rollback). */
 public final class ConfigStore {
 	private final Path file;
 	private final Logger log;
+	private final ConfigHistory history;
 
 	public ConfigStore(Logger log) {
 		this.file = FabricLoader.getInstance().getConfigDir().resolve("mineprism-ulti.properties");
 		this.log = log;
+		this.history = new ConfigHistory(file);
 	}
 
 	public Path file() {
@@ -37,15 +38,28 @@ public final class ConfigStore {
 
 	public boolean save(AgentConfig c) {
 		try {
-			Files.createDirectories(file.getParent());
-			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-				c.save(w);
-			}
-			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			history.save(c.serialize());
 			return true;
 		} catch (IOException e) {
 			log.warn("Could not save {}: {}", file, e.toString());
+			return false;
+		}
+	}
+
+	public boolean hasPrevious() {
+		return history.hasPrevious();
+	}
+
+	/** Restores the config from before this session's changes into {@code into}; false if there is none. */
+	public boolean rollback(AgentConfig into) {
+		try {
+			String restored = history.rollback();
+			if (restored == null) return false;
+			AgentConfig loaded = AgentConfig.load(new java.io.StringReader(restored)).validate();
+			into.read(loaded.toProperties());
+			return true;
+		} catch (IOException | RuntimeException e) {
+			log.warn("Could not roll back {}: {}", file, e.toString());
 			return false;
 		}
 	}

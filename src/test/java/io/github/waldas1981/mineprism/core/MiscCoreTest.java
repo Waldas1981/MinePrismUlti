@@ -153,4 +153,66 @@ public class MiscCoreTest {
 		org.junit.Assert.assertTrue(old.waterEscapesWebs && old.recoverBuckets && !old.allowLava && !old.sortHotbar);
 		assertEquals(new AgentConfig().hotbarLayout, old.hotbarLayout);
 	}
+
+	@Test
+	public void configHistoryKeepsPreSessionSettingsAndRollbackIsUndoable() throws Exception {
+		java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("mineprism-cfg");
+		java.nio.file.Path file = dir.resolve("mineprism-ulti.properties");
+		AgentConfig original = new AgentConfig();
+		original.reactionTicksMin = 3;
+		java.nio.file.Files.writeString(file, original.serialize());
+
+		// A session: two changes. The snapshot is the on-disk config before the first one.
+		io.github.waldas1981.mineprism.core.config.ConfigHistory h = new io.github.waldas1981.mineprism.core.config.ConfigHistory(file);
+		assertFalse(h.hasPrevious());
+		AgentConfig c = AgentConfig.load(new StringReader(java.nio.file.Files.readString(file)));
+		assertEquals(original.serialize(), c.serialize()); // serialize/load round trip, deterministic
+		h.save(c.serialize()); // unchanged: no snapshot, no write
+		assertFalse(h.hasPrevious());
+		c.reactionTicksMin = 5;
+		h.save(c.serialize());
+		c.drainHostileFluids = false;
+		h.save(c.serialize());
+		assertTrue(h.hasPrevious());
+
+		AgentConfig restored = AgentConfig.load(new StringReader(h.rollback()));
+		assertEquals(3, restored.reactionTicksMin);
+		assertTrue(restored.drainHostileFluids);
+		assertEquals(original.serialize(), java.nio.file.Files.readString(file));
+		// Rolling back again undoes the rollback.
+		AgentConfig undone = AgentConfig.load(new StringReader(h.rollback()));
+		assertEquals(5, undone.reactionTicksMin);
+		assertFalse(undone.drainHostileFluids);
+		// A new session with no file yet has nothing to roll back to.
+		io.github.waldas1981.mineprism.core.config.ConfigHistory fresh =
+				new io.github.waldas1981.mineprism.core.config.ConfigHistory(dir.resolve("other.properties"));
+		fresh.save(c.serialize());
+		assertFalse(fresh.hasPrevious());
+		assertEquals(null, fresh.rollback());
+	}
+
+	@Test
+	public void matchRecordIsOneEscapedJsonLineWithCountsAndReactions() {
+		io.github.waldas1981.mineprism.core.diag.DecisionLog log = new io.github.waldas1981.mineprism.core.diag.DecisionLog(64);
+		log.add(1, io.github.waldas1981.mineprism.core.diag.DecisionLog.Kind.FAILURE, "place failed", "", Double.NaN);
+		log.add(2, io.github.waldas1981.mineprism.core.diag.DecisionLog.Kind.GOAL, "engage", "", Double.NaN);
+		io.github.waldas1981.mineprism.core.diag.ActionMetrics m = new io.github.waldas1981.mineprism.core.diag.ActionMetrics();
+		m.action();
+		m.action();
+		m.failure();
+		m.trigger("web", 10);
+		m.respond("web", 14);
+		String j = io.github.waldas1981.mineprism.core.diag.MatchRecord.json("1.2.0", "26.3", 100, 1300,
+				"stopped \"by\" user\n", "AUTO", 0xabc, log, m);
+		assertFalse(j.contains("\n"));
+		assertTrue(j, j.startsWith("{\"mod\":\"1.2.0\",\"mc\":\"26.3\",\"ticks\":1200,"));
+		assertTrue(j, j.contains("\"end\":\"stopped \\\"by\\\" user\\n\""));
+		assertTrue(j, j.contains("\"config\":\"00000abc\""));
+		assertTrue(j, j.contains("\"actions\":2,\"failures\":1,"));
+		assertTrue(j, j.contains("\"failure\":1") && j.contains("\"goal\":1"));
+		assertTrue(j, j.endsWith("\"reaction\":{\"web\":{\"median\":4.0,\"n\":1}}}"));
+		// Valid JSON for the bundled parser.
+		Object parsed = io.github.waldas1981.mineprism.core.catalog.MiniJson.parse(j);
+		assertTrue(parsed instanceof java.util.Map);
+	}
 }

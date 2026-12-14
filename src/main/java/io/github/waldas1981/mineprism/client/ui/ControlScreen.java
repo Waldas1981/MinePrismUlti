@@ -302,6 +302,7 @@ public final class ControlScreen extends Screen {
 		toggle(l, "option.mineprism.explainInChat", cfg().explainInChat, v -> cfg().explainInChat = v);
 		toggle(l, "option.mineprism.verboseLog", cfg().verboseLog, v -> cfg().verboseLog = v);
 		toggle(l, "option.mineprism.showProfiler", cfg().showProfiler, v -> cfg().showProfiler = v);
+		toggle(l, "option.mineprism.recordMatchLogs", cfg().recordMatchLogs, v -> cfg().recordMatchLogs = v);
 		addRenderableWidget(Button.builder(Component.translatable("screen.mineprism.exportLog"), b -> {
 			try {
 				setMessage("Saved " + controller.exportLog(), 0xFF55FF55);
@@ -322,6 +323,17 @@ public final class ControlScreen extends Screen {
 			rebuildWidgets();
 			setMessage("Defaults restored", 0xFF55FF55);
 		}).bounds(l.x(), l.y, l.cw(), 20).build());
+		l.next();
+		Button rollback = Button.builder(Component.translatable("screen.mineprism.rollbackConfig"), b -> {
+			if (controller.rollbackConfig()) {
+				rebuildWidgets();
+				setMessage("Previous settings restored (press again to undo)", 0xFF55FF55);
+			} else {
+				setMessage("No previous settings saved yet", 0xFFFF5555);
+			}
+		}).bounds(l.x(), l.y, l.cw(), 20).build();
+		rollback.active = controller.hasConfigBackup();
+		addRenderableWidget(rollback);
 		l.next();
 		l.row();
 	}

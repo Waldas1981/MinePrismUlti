@@ -119,6 +119,8 @@ public final class AgentConfig {
 	public boolean verboseLog = false;
 	/** Show decision/perception latency and FPS on the HUD. */
 	public boolean showProfiler = false;
+	/** Opt-in: append one summary line per session to logs/mineprism-matches.jsonl (local file only). */
+	public boolean recordMatchLogs = false;
 
 	/** Clamp every numeric field into a sane range. */
 	public AgentConfig validate() {
@@ -212,6 +214,7 @@ public final class AgentConfig {
 		p.setProperty("showHud", Boolean.toString(showHud));
 		p.setProperty("explainInChat", Boolean.toString(explainInChat));
 		p.setProperty("verboseLog", Boolean.toString(verboseLog));
+		p.setProperty("recordMatchLogs", Boolean.toString(recordMatchLogs));
 		p.setProperty("showProfiler", Boolean.toString(showProfiler));
 		return p;
 	}
@@ -277,8 +280,28 @@ public final class AgentConfig {
 		showHud = bool(p, "showHud", showHud);
 		explainInChat = bool(p, "explainInChat", explainInChat);
 		verboseLog = bool(p, "verboseLog", verboseLog);
+		recordMatchLogs = bool(p, "recordMatchLogs", recordMatchLogs);
 		showProfiler = bool(p, "showProfiler", showProfiler);
 		return validate();
+	}
+
+	/**
+	 * Deterministic text form (sorted {@code key=value} lines, escaped as {@link Properties#store} does, no
+	 * timestamp), readable by {@link #load}. Equal settings give equal text, so unchanged saves can be skipped.
+	 */
+	public String serialize() {
+		java.io.StringWriter sw = new java.io.StringWriter();
+		try {
+			toProperties().store(sw, null);
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+		java.util.List<String> lines = new java.util.ArrayList<>();
+		for (String line : sw.toString().split("\\R")) {
+			if (!line.isEmpty() && !line.startsWith("#")) lines.add(line);
+		}
+		java.util.Collections.sort(lines);
+		return "# MinePrism Ulti agent configuration\n" + String.join("\n", lines) + "\n";
 	}
 
 	public void save(Writer w) throws IOException {
