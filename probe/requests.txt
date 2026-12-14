@@ -1,36 +1,21 @@
-# --- round 1: core client/input/inventory/entity/GUI signatures
-javap net.minecraft.client.Minecraft net.minecraft.client.player.LocalPlayer net.minecraft.client.player.ClientInput net.minecraft.client.player.KeyboardInput net.minecraft.world.entity.player.Input
-javap net.minecraft.client.multiplayer.MultiPlayerGameMode net.minecraft.client.multiplayer.ClientLevel net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.client.KeyMapping net.minecraft.client.KeyMapping$Category net.minecraft.client.Options
-javap net.minecraft.client.gui.Gui net.minecraft.client.gui.GuiGraphicsExtractor net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.components.Button net.minecraft.client.gui.components.Button$Builder net.minecraft.client.gui.components.CycleButton net.minecraft.client.gui.components.CycleButton$Builder net.minecraft.client.gui.components.AbstractSliderButton net.minecraft.client.gui.components.Checkbox net.minecraft.client.gui.components.EditBox net.minecraft.client.gui.components.StringWidget net.minecraft.client.gui.components.AbstractWidget net.minecraft.client.gui.Font net.minecraft.client.MouseHandler
-javap net.minecraft.world.entity.player.Player net.minecraft.world.entity.player.Inventory net.minecraft.world.entity.LivingEntity net.minecraft.world.entity.Entity net.minecraft.world.entity.EquipmentSlot net.minecraft.world.food.FoodData net.minecraft.world.entity.player.Abilities net.minecraft.client.player.AbstractClientPlayer
-javap net.minecraft.world.inventory.AbstractContainerMenu net.minecraft.world.inventory.InventoryMenu net.minecraft.world.inventory.Slot net.minecraft.world.item.ItemStack net.minecraft.world.item.Item net.minecraft.world.item.ItemCooldowns net.minecraft.core.component.DataComponents
-javap net.minecraft.world.phys.Vec3 net.minecraft.world.phys.AABB net.minecraft.world.phys.HitResult net.minecraft.world.phys.BlockHitResult net.minecraft.world.phys.EntityHitResult net.minecraft.world.level.ClipContext net.minecraft.world.level.BlockGetter net.minecraft.world.level.CollisionGetter
-javap net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase net.minecraft.world.level.block.state.BlockState net.minecraft.world.level.block.Block net.minecraft.world.level.block.state.BlockBehaviour net.minecraft.core.BlockPos net.minecraft.core.Direction net.minecraft.core.registries.BuiltInRegistries net.minecraft.core.Holder
-javap net.minecraft.world.effect.MobEffects net.minecraft.world.effect.MobEffectInstance net.minecraft.world.InteractionHand net.minecraft.world.InteractionResult net.minecraft.world.item.enchantment.EnchantmentHelper net.minecraft.world.item.enchantment.Enchantments net.minecraft.world.entity.ai.attributes.Attributes net.minecraft.world.damagesource.CombatRules
-javap net.minecraft.world.level.material.FluidState net.minecraft.world.level.material.Fluids net.minecraft.network.chat.Component com.mojang.blaze3d.platform.InputConstants net.minecraft.world.entity.projectile.ProjectileUtil net.minecraft.world.level.Level net.minecraft.world.level.dimension.DimensionType
-javap net.minecraft.world.level.block.WebBlock net.minecraft.world.level.block.PowderSnowBlock net.minecraft.world.level.block.RespawnAnchorBlock net.minecraft.world.level.block.BedBlock net.minecraft.world.item.BucketItem net.minecraft.world.item.BowItem net.minecraft.world.item.CrossbowItem net.minecraft.world.item.TridentItem net.minecraft.world.item.MaceItem net.minecraft.world.item.ProjectileWeaponItem net.minecraft.world.item.EnderpearlItem net.minecraft.world.item.AxeItem
-javap-pkg net.minecraft.world.item.component
-list (ClickType|ContainerInput|EndCrystal|PrimedTnt|ThrownEnderpearl|AbstractArrow|ThrownTrident|FireworkRocket|SpectralArrow|ThrownSplashPotion|WindCharge|Explosion|Identifier|ResourceLocation|ItemTags|BlockTags|EntityTypeTags|DamageTypeTags|ShieldItem|GameType|PlayerInfo|ServerboundPlayerCommand|ServerboundUseItem|ServerboundInteract|ServerboundSwing|ServerboundSetCarriedItem|ServerboundPlayerAction|ServerboundContainerClick|DeathScreen|PauseScreen|ChatScreen|ReceivingLevelScreen|ProgressScreen|ConnectScreen|DisconnectedScreen)
-# --- decompiled mechanics (encrypted)
-src net.minecraft.world.entity.player.Player
-src net.minecraft.client.multiplayer.MultiPlayerGameMode
-src net.minecraft.client.player.KeyboardInput
-src net.minecraft.client.player.LocalPlayer
-src net.minecraft.client.KeyMapping
-src net.minecraft.world.entity.player.Inventory
-src net.minecraft.world.damagesource.CombatRules
-src net.minecraft.world.item.MaceItem
-src net.minecraft.world.item.component.BlocksAttacks
-src net.minecraft.world.item.component.Weapon
+# --- round 2: item/projectile/explosion details
+javap net.minecraft.world.item.ItemInstance net.minecraft.core.component.DataComponentHolder net.minecraft.world.item.alchemy.PotionContents net.minecraft.world.item.enchantment.ItemEnchantments net.minecraft.world.food.FoodProperties net.minecraft.world.item.component.Consumable net.minecraft.world.item.equipment.Equippable net.minecraft.world.item.component.DeathProtection net.minecraft.world.item.ItemUseAnimation
+javap net.minecraft.client.gui.screens.inventory.AbstractContainerScreen net.minecraft.client.gui.screens.inventory.InventoryScreen net.minecraft.client.gui.screens.DeathScreen net.minecraft.world.inventory.ContainerInput net.minecraft.world.entity.boss.enderdragon.EndCrystal net.minecraft.world.level.ExplosionDamageCalculator net.minecraft.world.entity.projectile.Projectile net.minecraft.world.entity.projectile.arrow.AbstractArrow
+javap net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase net.minecraft.world.level.block.Blocks net.minecraft.world.item.Items net.minecraft.tags.ItemTags net.minecraft.tags.BlockTags net.minecraft.world.entity.EntityType net.minecraft.world.level.Level
+src net.minecraft.world.entity.projectile.arrow.AbstractArrow (void\stick|applyInertia|applyGravity|getDefaultGravity|setDeltaMovement|getWaterInertia|baseDamage|BASE_DAMAGE|getKnownSpeed|Math\.ceil|isCritArrow) 12
+src net.minecraft.world.entity.projectile.Projectile (shoot|shootFromRotation|getMovementToShoot|uncertainty|0\.0075) 12
+src net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableProjectile (tick|getDefaultGravity|applyGravity|0\.99F|0\.8F) 10
+src net.minecraft.world.entity.Entity (applyGravity|getGravity|getDefaultGravity) 8
+src net.minecraft.world.level.ExplosionDamageCalculator
+src net.minecraft.world.entity.boss.enderdragon.EndCrystal (hurtServer|explode|6\.0F|onDestroyedBy) 12
+src net.minecraft.world.item.EndCrystalItem
+src net.minecraft.world.level.block.BedBlock (useWithoutItem|canSetSpawn|explode|5\.0F|BED_RULE|bedRule) 15
+src net.minecraft.world.item.TridentItem (releaseUsing|getUseDuration|THROW_THRESHOLD|SHOOT_POWER|2\.5F|riptide) 10
+src net.minecraft.world.item.EnderpearlItem
+src net.minecraft.world.level.block.PowderSnowBlock (entityInside|makeStuckInBlock|canEntityWalkOnPowderSnow|getCollisionShape) 8
 src net.minecraft.world.level.block.WebBlock
-src net.minecraft.world.level.block.RespawnAnchorBlock
-src net.minecraft.world.item.CrossbowItem
-src net.minecraft.world.item.BowItem
-src net.minecraft.world.level.ServerExplosion
-src net.minecraft.world.entity.LivingEntity (hurtServer|invulnerableTime|isDamageSourceBlocked|applyItemBlocking|blockUsingItem|knockback|getDamageAfterArmorAbsorb|getDamageAfterMagicAbsorb|checkTotemDeathProtection|travel|getJumpPower|jumpFromGround|onClimbable|causeFallDamage|calculateFallDamage|getAttackStrengthScale|lastHurt|isBlocking|getItemBlockingWith|canDisableShield|disableShield) 18
-src net.minecraft.client.Minecraft (startAttack|startUseItem|continueAttack|handleKeybinds|missTime|rightClickDelay|void\ssetScreen|pickBlock|static\sMinecraft\sgetInstance) 30
-src net.minecraft.world.entity.Entity (makeStuckInBlock|isInWall|getFluidHeight|void\sturn|setYRot|setXRot|calculateViewVector|getEyePosition|isSprinting|getDefaultGravity|getGravity) 10
-src net.minecraft.world.inventory.AbstractContainerMenu (doClick|void\sclicked|ContainerInput|ClickType|QUICK_MOVE|SWAP) 15
-src net.minecraft.client.gui.Gui (setScreen|Screen\sscreen|getScreen) 10
-grep (class EndCrystal|class AbstractArrow|class ThrownTrident|class ThrownEnderpearl|class PrimedTnt|class FireworkRocketEntity|enum ClickType|enum ContainerInput|class BedBlock)
-grep (getDefaultGravity|getGravity\(\)|DEFAULT_GRAVITY|getInertia|getWaterInertia|0\.99F|0\.6F) net/minecraft/world/entity/projectile
+src net.minecraft.world.entity.LivingEntity (getJumpPower|jumpFromGround|travel|0\.91F|0\.98F|getFrictionInfluencedSpeed|handleRelativeFrictionAndCalculateMovement|SPRINTING_MODIFIER|0\.2F) 10
+src net.minecraft.world.food.FoodData
+src net.minecraft.world.entity.player.Player (getCurrentItemAttackStrengthDelay|getAttackStrengthScale|resetAttackStrengthTicker|attackStrengthTicker) 6
+grep (class\sEndCrystal|class\sAbstractArrow|class\sThrownTrident|class\sThrownEnderpearl|class\sPrimedTnt|class\sFireworkRocketEntity|enum\sContainerInput|class\sBedBlock)
+grep (PICKUP|QUICK_MOVE|SWAP|CLONE|THROW|QUICK_CRAFT|PICKUP_ALL)\( net/minecraft/world/inventory/ContainerInput

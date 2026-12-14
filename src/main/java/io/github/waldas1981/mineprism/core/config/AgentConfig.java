@@ -1,0 +1,252 @@
+package io.github.waldas1981.mineprism.core.config;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.util.Locale;
+import java.util.Properties;
+
+/**
+ * All user-configurable agent settings with safe defaults, validation (clamping) and plain
+ * {@code .properties} persistence. Mutable on purpose: the control screen edits it on the client thread.
+ */
+public final class AgentConfig {
+	public enum TargetMode {
+		NEAREST_PLAYER, LOWEST_HEALTH_PLAYER, CROSSHAIR_PLAYER, NAMED_PLAYER,
+		/** Players and hostile/neutral mobs. Useful for practice against mobs and for automated tests. */
+		NEAREST_LIVING
+	}
+
+	public enum KitMode {
+		AUTO, SWORD, AXE_SHIELD, MACE, CRYSTAL, ANCHOR, RANGED, POTION, SURVIVAL, MIXED
+	}
+
+	public enum Strategy {
+		AGGRESSIVE, BALANCED, DEFENSIVE
+	}
+
+	public enum TotemPolicy {
+		ALWAYS_OFFHAND, WHEN_LOW, NEVER
+	}
+
+	// Targeting
+	public TargetMode targetMode = TargetMode.NEAREST_PLAYER;
+	public String targetName = "";
+	public boolean respectTeams = true;
+	public double maxEngageRange = 32.0;
+	public double maxChaseRange = 48.0;
+
+	// Strategy
+	public KitMode kitMode = KitMode.AUTO;
+	public Strategy strategy = Strategy.BALANCED;
+	public double healThreshold = 0.45; // fraction of max health (absorption counted)
+	public double retreatThreshold = 0.30;
+	public TotemPolicy totemPolicy = TotemPolicy.WHEN_LOW;
+
+	// Melee technique
+	public double minAttackCharge = 0.92; // attack strength scale required before swinging
+	public boolean useCrits = true;
+	public boolean useSprintHits = true;
+	public boolean useStrafing = true;
+	public double maxAttacksPerSecond = 8.0;
+
+	// Human-like behaviour
+	public double aimMaxSpeed = 28.0;
+	public double aimMaxAccel = 9.0;
+	public double aimGain = 0.45;
+	public double aimNoise = 0.35;
+	public int reactionTicksMin = 2;
+	public int reactionTicksMax = 5;
+	public double mistakeChance = 0.03; // probability of a deliberately sub-optimal (but safe) choice
+	public long seed = 0L; // 0 = new random seed every start
+
+	// Permissions / limits
+	public boolean allowBlockPlacement = true;
+	public boolean allowBlockBreaking = true;
+	public boolean allowWebs = true;
+	public boolean allowWater = true;
+	public boolean allowLava = false;
+	public boolean allowExplosives = false; // crystals, anchors, beds, TNT
+	public boolean allowPearls = true;
+	public boolean allowPotions = true;
+	public boolean allowInventoryMoves = true;
+	public int pathNodeBudget = 3000;
+
+	// Safety / lifecycle
+	public boolean multiplayerPermissionConfirmed = false;
+	public boolean pauseOnManualInput = true;
+	public boolean autoRespawn = false;
+	public boolean stopOnDeath = true;
+
+	// Diagnostics
+	public boolean showHud = true;
+	public boolean explainInChat = false;
+	public boolean verboseLog = false;
+
+	/** Clamp every numeric field into a sane range. */
+	public AgentConfig validate() {
+		maxEngageRange = clamp(maxEngageRange, 3, 128);
+		maxChaseRange = clamp(maxChaseRange, maxEngageRange, 256);
+		healThreshold = clamp(healThreshold, 0.05, 0.95);
+		retreatThreshold = clamp(retreatThreshold, 0.0, healThreshold);
+		minAttackCharge = clamp(minAttackCharge, 0.1, 1.0);
+		maxAttacksPerSecond = clamp(maxAttacksPerSecond, 1, 20);
+		aimMaxSpeed = clamp(aimMaxSpeed, 2, 180);
+		aimMaxAccel = clamp(aimMaxAccel, 0.5, 180);
+		aimGain = clamp(aimGain, 0.05, 1.0);
+		aimNoise = clamp(aimNoise, 0, 5);
+		reactionTicksMin = (int) clamp(reactionTicksMin, 0, 40);
+		reactionTicksMax = (int) clamp(reactionTicksMax, reactionTicksMin, 60);
+		mistakeChance = clamp(mistakeChance, 0, 0.5);
+		pathNodeBudget = (int) clamp(pathNodeBudget, 200, 20000);
+		if (targetName == null) targetName = "";
+		targetName = targetName.strip();
+		if (targetName.length() > 16) targetName = targetName.substring(0, 16);
+		return this;
+	}
+
+	public AgentConfig copy() {
+		AgentConfig c = new AgentConfig();
+		c.read(toProperties());
+		return c;
+	}
+
+	public Properties toProperties() {
+		Properties p = new Properties();
+		p.setProperty("targetMode", targetMode.name());
+		p.setProperty("targetName", targetName);
+		p.setProperty("respectTeams", Boolean.toString(respectTeams));
+		p.setProperty("maxEngageRange", Double.toString(maxEngageRange));
+		p.setProperty("maxChaseRange", Double.toString(maxChaseRange));
+		p.setProperty("kitMode", kitMode.name());
+		p.setProperty("strategy", strategy.name());
+		p.setProperty("healThreshold", Double.toString(healThreshold));
+		p.setProperty("retreatThreshold", Double.toString(retreatThreshold));
+		p.setProperty("totemPolicy", totemPolicy.name());
+		p.setProperty("minAttackCharge", Double.toString(minAttackCharge));
+		p.setProperty("useCrits", Boolean.toString(useCrits));
+		p.setProperty("useSprintHits", Boolean.toString(useSprintHits));
+		p.setProperty("useStrafing", Boolean.toString(useStrafing));
+		p.setProperty("maxAttacksPerSecond", Double.toString(maxAttacksPerSecond));
+		p.setProperty("aimMaxSpeed", Double.toString(aimMaxSpeed));
+		p.setProperty("aimMaxAccel", Double.toString(aimMaxAccel));
+		p.setProperty("aimGain", Double.toString(aimGain));
+		p.setProperty("aimNoise", Double.toString(aimNoise));
+		p.setProperty("reactionTicksMin", Integer.toString(reactionTicksMin));
+		p.setProperty("reactionTicksMax", Integer.toString(reactionTicksMax));
+		p.setProperty("mistakeChance", Double.toString(mistakeChance));
+		p.setProperty("seed", Long.toString(seed));
+		p.setProperty("allowBlockPlacement", Boolean.toString(allowBlockPlacement));
+		p.setProperty("allowBlockBreaking", Boolean.toString(allowBlockBreaking));
+		p.setProperty("allowWebs", Boolean.toString(allowWebs));
+		p.setProperty("allowWater", Boolean.toString(allowWater));
+		p.setProperty("allowLava", Boolean.toString(allowLava));
+		p.setProperty("allowExplosives", Boolean.toString(allowExplosives));
+		p.setProperty("allowPearls", Boolean.toString(allowPearls));
+		p.setProperty("allowPotions", Boolean.toString(allowPotions));
+		p.setProperty("allowInventoryMoves", Boolean.toString(allowInventoryMoves));
+		p.setProperty("pathNodeBudget", Integer.toString(pathNodeBudget));
+		p.setProperty("multiplayerPermissionConfirmed", Boolean.toString(multiplayerPermissionConfirmed));
+		p.setProperty("pauseOnManualInput", Boolean.toString(pauseOnManualInput));
+		p.setProperty("autoRespawn", Boolean.toString(autoRespawn));
+		p.setProperty("stopOnDeath", Boolean.toString(stopOnDeath));
+		p.setProperty("showHud", Boolean.toString(showHud));
+		p.setProperty("explainInChat", Boolean.toString(explainInChat));
+		p.setProperty("verboseLog", Boolean.toString(verboseLog));
+		return p;
+	}
+
+	/** Reads values present in {@code p}; missing or malformed values keep their current value. */
+	public AgentConfig read(Properties p) {
+		targetMode = enumOr(p, "targetMode", TargetMode.class, targetMode);
+		targetName = p.getProperty("targetName", targetName);
+		respectTeams = bool(p, "respectTeams", respectTeams);
+		maxEngageRange = dbl(p, "maxEngageRange", maxEngageRange);
+		maxChaseRange = dbl(p, "maxChaseRange", maxChaseRange);
+		kitMode = enumOr(p, "kitMode", KitMode.class, kitMode);
+		strategy = enumOr(p, "strategy", Strategy.class, strategy);
+		healThreshold = dbl(p, "healThreshold", healThreshold);
+		retreatThreshold = dbl(p, "retreatThreshold", retreatThreshold);
+		totemPolicy = enumOr(p, "totemPolicy", TotemPolicy.class, totemPolicy);
+		minAttackCharge = dbl(p, "minAttackCharge", minAttackCharge);
+		useCrits = bool(p, "useCrits", useCrits);
+		useSprintHits = bool(p, "useSprintHits", useSprintHits);
+		useStrafing = bool(p, "useStrafing", useStrafing);
+		maxAttacksPerSecond = dbl(p, "maxAttacksPerSecond", maxAttacksPerSecond);
+		aimMaxSpeed = dbl(p, "aimMaxSpeed", aimMaxSpeed);
+		aimMaxAccel = dbl(p, "aimMaxAccel", aimMaxAccel);
+		aimGain = dbl(p, "aimGain", aimGain);
+		aimNoise = dbl(p, "aimNoise", aimNoise);
+		reactionTicksMin = (int) dbl(p, "reactionTicksMin", reactionTicksMin);
+		reactionTicksMax = (int) dbl(p, "reactionTicksMax", reactionTicksMax);
+		mistakeChance = dbl(p, "mistakeChance", mistakeChance);
+		try {
+			seed = Long.parseLong(p.getProperty("seed", Long.toString(seed)).trim());
+		} catch (NumberFormatException ignored) {
+			// keep current
+		}
+		allowBlockPlacement = bool(p, "allowBlockPlacement", allowBlockPlacement);
+		allowBlockBreaking = bool(p, "allowBlockBreaking", allowBlockBreaking);
+		allowWebs = bool(p, "allowWebs", allowWebs);
+		allowWater = bool(p, "allowWater", allowWater);
+		allowLava = bool(p, "allowLava", allowLava);
+		allowExplosives = bool(p, "allowExplosives", allowExplosives);
+		allowPearls = bool(p, "allowPearls", allowPearls);
+		allowPotions = bool(p, "allowPotions", allowPotions);
+		allowInventoryMoves = bool(p, "allowInventoryMoves", allowInventoryMoves);
+		pathNodeBudget = (int) dbl(p, "pathNodeBudget", pathNodeBudget);
+		multiplayerPermissionConfirmed = bool(p, "multiplayerPermissionConfirmed", multiplayerPermissionConfirmed);
+		pauseOnManualInput = bool(p, "pauseOnManualInput", pauseOnManualInput);
+		autoRespawn = bool(p, "autoRespawn", autoRespawn);
+		stopOnDeath = bool(p, "stopOnDeath", stopOnDeath);
+		showHud = bool(p, "showHud", showHud);
+		explainInChat = bool(p, "explainInChat", explainInChat);
+		verboseLog = bool(p, "verboseLog", verboseLog);
+		return validate();
+	}
+
+	public void save(Writer w) throws IOException {
+		toProperties().store(w, "MinePrism Ulti agent configuration");
+	}
+
+	public static AgentConfig load(Reader r) throws IOException {
+		Properties p = new Properties();
+		p.load(r);
+		return new AgentConfig().read(p);
+	}
+
+	private static double clamp(double v, double lo, double hi) {
+		if (Double.isNaN(v)) return lo;
+		return v < lo ? lo : (v > hi ? hi : v);
+	}
+
+	private static boolean bool(Properties p, String k, boolean def) {
+		String v = p.getProperty(k);
+		if (v == null) return def;
+		v = v.trim().toLowerCase(Locale.ROOT);
+		if (v.equals("true")) return true;
+		if (v.equals("false")) return false;
+		return def;
+	}
+
+	private static double dbl(Properties p, String k, double def) {
+		String v = p.getProperty(k);
+		if (v == null) return def;
+		try {
+			double d = Double.parseDouble(v.trim());
+			return Double.isFinite(d) ? d : def;
+		} catch (NumberFormatException e) {
+			return def;
+		}
+	}
+
+	private static <E extends Enum<E>> E enumOr(Properties p, String k, Class<E> type, E def) {
+		String v = p.getProperty(k);
+		if (v == null) return def;
+		try {
+			return Enum.valueOf(type, v.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			return def;
+		}
+	}
+}

@@ -1,0 +1,77 @@
+package io.github.waldas1981.mineprism.core.diag;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Bounded, structured log of agent decisions. Each entry records the tick, a category, the observed facts
+ * that drove the decision, the chosen plan, its expected benefit and (later) the outcome.
+ *
+ * <p>Entries contain only game-state facts produced by the agent itself (no file paths, account names,
+ * server addresses or chat), so they are safe to show in game or write to the log file.
+ */
+public final class DecisionLog {
+	public enum Kind {
+		GOAL, ACTION, OUTCOME, FAILURE, RECOVERY, INVENTORY, SAFETY, INFO
+	}
+
+	public record Entry(long tick, Kind kind, String summary, String facts, double expectedBenefit) {
+		public String format() {
+			StringBuilder sb = new StringBuilder();
+			sb.append('[').append(tick).append("] ").append(kind).append(": ").append(summary);
+			if (!Double.isNaN(expectedBenefit)) sb.append(String.format(" (score %.2f)", expectedBenefit));
+			if (facts != null && !facts.isEmpty()) sb.append(" | ").append(facts);
+			return sb.toString();
+		}
+	}
+
+	private final int capacity;
+	private final Deque<Entry> entries = new ArrayDeque<>();
+	private Consumer<Entry> sink = e -> {
+	};
+	private String lastSummary = "";
+	private long lastTick = Long.MIN_VALUE;
+
+	public DecisionLog(int capacity) {
+		this.capacity = Math.max(8, capacity);
+	}
+
+	/** Optional external sink (e.g. the mod logger when verbose logging is enabled). */
+	public void setSink(Consumer<Entry> sink) {
+		this.sink = sink == null ? e -> {
+		} : sink;
+	}
+
+	public synchronized void add(long tick, Kind kind, String summary, String facts, double expectedBenefit) {
+		// Collapse identical consecutive entries within 20 ticks to keep the log readable.
+		if (summary.equals(lastSummary) && tick - lastTick < 20) return;
+		lastSummary = summary;
+		lastTick = tick;
+		Entry e = new Entry(tick, kind, summary, facts, expectedBenefit);
+		entries.addLast(e);
+		while (entries.size() > capacity) entries.removeFirst();
+		sink.accept(e);
+	}
+
+	public void add(long tick, Kind kind, String summary) {
+		add(tick, kind, summary, "", Double.NaN);
+	}
+
+	public synchronized List<Entry> recent(int n) {
+		List<Entry> all = new ArrayList<>(entries);
+		return all.subList(Math.max(0, all.size() - n), all.size());
+	}
+
+	public synchronized int size() {
+		return entries.size();
+	}
+
+	public synchronized void clear() {
+		entries.clear();
+		lastSummary = "";
+		lastTick = Long.MIN_VALUE;
+	}
+}
