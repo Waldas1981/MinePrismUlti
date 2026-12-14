@@ -69,13 +69,25 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
-      - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
-      - name: Run client game tests in a production-like 26.3 client (XVFB)
+      - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
+      - name: Prepare run directory (EULA, graphics backend)
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          echo 'preferredGraphicsBackend:"vulkan"' > run/options.txt
+      # runClientGameTest is created by fabricApi.configureTests and, unlike the production run task,
+      # loads the gametest source set. A successful exit alone is not trusted: the test prints a
+      # final PASSED marker that must appear in the log.
+      - name: Run client game tests in a real 26.3 client (XVFB)
         run: |
           set -o pipefail
-          ./gradlew runProductionClientGameTest --stacktrace 2>&1 | tee gametest.log || {
-            grep -E -B2 -A8 "AssertionError|Exception|FAILED|What went wrong" gametest.log | head -300 > errors.txt || true
+          xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log || {
+            grep -E -B2 -A8 "AssertionError|Exception|FAILED|What went wrong|MinePrism gametest" gametest.log | head -300 > errors.txt || true
             python3 scripts/annotate_tail.py "client gametest" errors.txt 300
+            exit 1
+          }
+          grep -q "MINEPRISM_GAMETEST_PASSED" gametest.log || {
+            echo "::error::client game test did not reach its PASSED marker (test entrypoint not run?)"
             exit 1
           }
       - name: Publish game-test report
@@ -88,5 +100,7 @@ jobs:
         if: always()
         with:
           name: gametest-screenshots
-          path: build/run/**/screenshots/
+          path: |
+            run/screenshots/
+            build/run/**/screenshots/
           if-no-files-found: ignore

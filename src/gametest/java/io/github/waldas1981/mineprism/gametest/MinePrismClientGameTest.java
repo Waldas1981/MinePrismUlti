@@ -28,12 +28,18 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 		if (!condition) throw new AssertionError(message);
 	}
 
+	/** Progress marker; CI requires the final PASSED marker so a test that never ran cannot pass silently. */
+	private static void step(String message) {
+		System.out.println("[MinePrism gametest] " + message);
+	}
+
 	private static AgentController ctl() {
 		return MinePrismClient.controller();
 	}
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		step("1 key mapping: begin");
 		// 1. The key mapping is registered, visible in Controls and bound to '[' by default.
 		context.runOnClient(mc -> {
 			KeyMapping key = MinePrismClient.openKey();
@@ -48,6 +54,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("difficulty easy");
 			sp.getServer().runCommand("gamemode survival @a");
 
+			step("2 panel opens: begin");
 			// 2. Pressing '[' opens the control panel.
 			context.getInput().pressKey(InputConstants.KEY_LBRACKET);
 			context.waitForScreen(ControlScreen.class);
@@ -55,6 +62,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTick();
 
+			step("3 engage husk: begin");
 			// 3. Engage a stationary husk (does not burn in daylight) with a sword and land at least one hit.
 			sp.getServer().runCommand("give @a minecraft:diamond_sword");
 			sp.getServer().runCommand(
@@ -72,8 +80,11 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			});
 			context.waitFor(mc -> ctl().agent().attacksIssued() > 0, 600);
 			context.waitFor(mc -> huskHealth(mc) < 20f, 200);
+			context.runOnClient(mc -> step("3 husk health now " + huskHealth(mc) + ", attacks issued "
+					+ ctl().agent().attacksIssued()));
 			context.takeScreenshot("mineprism_engaging");
 
+			step("4 stop releases inputs: begin");
 			// 4. Stop releases every input immediately.
 			context.runOnClient(mc -> {
 				ctl().stop("game test");
@@ -82,6 +93,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				check(!mc.options.keyUse.isDown(), "use key still held after stop");
 			});
 
+			step("5 screen pause: begin");
 			// 5. A foreign screen makes the running agent hold still without stopping.
 			context.runOnClient(mc -> check(ctl().start(mc) == null, "restart failed"));
 			context.getInput().pressKey(options -> options.keyInventory);
@@ -93,6 +105,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTicks(2);
 
+			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
 			context.waitFor(mc -> ctl().agent().state() == Agent.State.STOPPED, 100);
@@ -102,8 +115,10 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 		}
 
+		step("7 left world: begin");
 		// 7. Leaving the world leaves the agent stopped.
 		context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.STOPPED, "agent not stopped after leaving"));
+		step("MINEPRISM_GAMETEST_PASSED all 7 scenarios");
 	}
 
 	private static float huskHealth(Minecraft mc) {

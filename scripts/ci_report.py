@@ -11,7 +11,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 kind, log, out = sys.argv[1:4]
-lines = open(log, errors="replace").read().splitlines() if os.path.exists(log) else [f"(no {log})"]
+lines = [l[:400] for l in open(log, errors="replace").read().splitlines()] if os.path.exists(log) else [f"(no {log})"]
 rep = []
 if kind == "build":
     total = fail = err = skip = 0
@@ -33,12 +33,12 @@ if kind == "build":
     rep.append("---- gradle log tail ----")
     rep += lines[-80:]
 else:
-    pat = re.compile(r"MinePrism|GameTest|gametest|AssertionError|Exception|screenshot|FAILED|BUILD|Took|Loading Minecraft|mineprism", re.I)
+    pat = re.compile(r"MinePrism gametest|GLX|backend|MinePrism|GameTest|gametest|AssertionError|Exception|screenshot|FAILED|BUILD|Took|Loading Minecraft|mineprism", re.I)
     sel = [l for l in lines if pat.search(l)]
     rep.append(f"relevant lines: {len(sel)} of {len(lines)}")
     rep += sel[-400:]
     rep.append("---- screenshots ----")
-    rep += sorted(glob.glob("build/run/**/*.png", recursive=True)) or ["(none found)"]
+    rep += sorted(glob.glob("build/run/**/*.png", recursive=True) + glob.glob("run/screenshots/*.png")) or ["(none found)"]
     rep.append("---- log tail ----")
     rep += lines[-60:]
 open(out, "w").write("\n".join(rep) + "\n")
