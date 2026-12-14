@@ -29,7 +29,7 @@ Evidence: [test-report.md](test-report.md).
 | Requirement | Status | Notes |
 |---|---|---|
 | Key `[` opens the panel, visible in Controls | **G** | scenarios 1–2 |
-| Rebinding the panel key is honoured (`consumeClick` on the mapping, no hard-coded key) | see scenario 2a in the test report | `MinePrismClient` |
+| Rebinding the panel key is honoured (`consumeClick` on the mapping, no hard-coded key) | **G** scenario 2a (press injected at `KeyMapping.click`; physical keyboard path not covered) | `MinePrismClient` |
 | Start / Pause / Resume / Stop | **G** (pause via manual input, resume via controller) + U | scenarios 3–5b |
 | Stop releases inputs immediately | **G** + U | scenario 4 |
 | Target modes (nearest, lowest HP, crosshair, named, nearest living) | NEAREST_LIVING **G**; others I | `TargetSelector` |
@@ -104,14 +104,14 @@ Evidence: [test-report.md](test-report.md).
 |---|---|
 | Target/face/hit vector/reach/collision/replaceability/line of sight; eye inside a block | U (`PlacementTest`) |
 | Use only when the real crosshair ray hits the planned face / fluid source (client re-check) | U (core gate) + C (`ActionApplier`) |
-| Buckets go through `useItem` after a passing `useItemOn` (vanilla behaviour) | C; exercised by scenarios 9 and 11 |
+| Buckets go through `useItem` after a passing `useItemOn` (vanilla behaviour) | C + **G** (scenarios 9 and 11) |
 | Short-lived record of placed sources, verified by block state **and** item count | U |
-| Pick up own water/lava; recovered only when the bucket is full and the source is gone | U; real client: water scenario 9, lava scenario 11 |
-| Water clutch within real bucket reach, once per fall | U; scenario 9 |
-| Water escape from cobwebs | **Not possible in vanilla 26.3**: the cobweb is `forceSolidOn`, so fluids cannot replace it (read from 26.3 code). Used only where the live block state accepts fluids (U with a hypothetical rule set); otherwise shears/sword: U + scenario 8 |
+| Pick up own water/lava; recovered only when the bucket is full and the source is gone | U; real client: **G** water scenario 9, lava scenario 11 |
+| Water clutch within real bucket reach, once per fall | U; **G** scenario 9 |
+| Water escape from cobwebs | **Not possible in vanilla 26.3**: the cobweb is `forceSolidOn`, so fluids cannot replace it (read from 26.3 code). Used only where the live block state accepts fluids (U with a hypothetical rule set); otherwise shears/sword: U + **G** scenario 8 |
 | Extinguish fire with water | U (planning) + I |
-| No water use where it evaporates (26.3 `WATER_EVAPORATES` attribute + dimension fallback) | U; scenario 12 (Nether clutch skipped, bucket kept) |
-| Offensive lava: 2.8–5.5 m, outside its own flow reach (3 / 7 blocks), never on own path, retrieved after `lavaRetrieveTicks` | U; scenario 11 |
+| No water use where it evaporates (26.3 `WATER_EVAPORATES` attribute + dimension fallback) | U; **G** scenario 12 (Nether clutch skipped, bucket kept) |
+| Offensive lava: 2.8–5.5 m, outside its own flow reach (3 / 7 blocks), never on own path, retrieved after `lavaRetrieveTicks` | U; **G** scenario 11 |
 | Offensive cobwebs at the predicted step, chaining limits, never on own route | U; not run in the real client (needs a moving opponent) |
 | Water–lava interactions | P: no water placed next to lava for extinguishing; obsidian/cobblestone generation not used deliberately |
 
@@ -119,7 +119,7 @@ Evidence: [test-report.md](test-report.md).
 
 | Requirement | Status |
 |---|---|
-| Splash healing aimed at own feet with movement compensation (constants confirmed from 26.3 code: power 0.5, −20° offset, gravity 0.05) | U (lands within 1 block, still and retreating); scenario 10 |
+| Splash healing aimed at own feet with movement compensation (constants confirmed from 26.3 code: power 0.5, −20° offset, gravity 0.05) | U (lands within 1 block, still and retreating); **G** scenario 10 (8.0 → 16.8 HP) |
 | Drink/eat until finished, verify the effect, no needless refresh, pre-fight buffs | U + I |
 | Create space before healing | U/I (moves away from the opponent while healing) |
 | Shield pressure: detect blocking, random delay, axe hit, verify disable, sword follow-up, bait guard, 5 s cooldown | U (`ShieldBreaker`); **not run in the real client**: no shield-using opponent exists in a singleplayer test |
@@ -131,14 +131,14 @@ Evidence: [test-report.md](test-report.md).
 | Requirement | Status |
 |---|---|
 | Configurable hotbar layout, reserved slots, optional sorting only when no opponent within 12 blocks | U |
-| Shears preferred for cobwebs (role `SHEARS`) | U + scenario 8 |
+| Shears preferred for cobwebs (role `SHEARS`) | U + **G** scenario 8 |
 
 ## Testing
 
 | Requirement | Status |
 |---|---|
-| Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation, placement, tactics, config | **78 passing** (local + CI, real JUnit in CI) |
+| Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation, placement, tactics, config | **79 passing** (local + CI, real JUnit in CI) |
 | Benchmarks (decision latency, inventory planning) | U (`BenchmarkTest`, numbers in the test report) |
 | Reproducible seeds | U |
-| Integration scenarios | 9 in a real client (see test report for the latest run) |
+| Integration scenarios | 16 in a real 26.3 client, all passing in CI run 49390535737 (see test report 3d) |
 | Break attempts | Partial: decoy names, desync, invalid config, unloaded chunks, budget exhaustion, invulnerability frames, screen/death (unit level) |

@@ -3,7 +3,7 @@ name: Jar export
 # Manual helper: builds the mod jar and publishes it (gzip + AES-256, key wrapped with probe/probe-pubkey.pem)
 # as check runs on the commit, so it can be retrieved through the GitHub REST API in environments where the
 # artifact storage host is not reachable. Normal users should download the "mineprism-ulti-jar" artifact
-# from the Build workflow or a GitHub release instead.
+# from the Build workflow or a GitHub release instead. (Last used for v1.1.0.)
 on:
   workflow_dispatch:
   push:

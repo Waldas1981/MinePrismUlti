@@ -6,7 +6,7 @@ inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ra
 (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 78 passing unit
+> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 79 passing unit
 > tests (including benchmarks), and a real 26.3 client game test runs in CI (see [docs/test-report.md](docs/test-report.md)
 > for exactly what was and was not verified). Nobody has play-tested it against human opponents.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
@@ -78,7 +78,7 @@ its own water and lava again when that's safe.
 You need JDK 25 and network access to the Fabric and Mojang Maven repositories.
 
 ```sh
-./gradlew build                 # compiles, runs the 78 core unit tests and benchmarks, builds build/libs/mineprism-ulti-1.1.0.jar
+./gradlew build                 # compiles, runs the 79 core unit tests and benchmarks, builds build/libs/mineprism-ulti-1.1.0.jar
 ./gradlew runClientGameTest     # opens a real 26.3 client and runs the end-to-end game test (needs a display or xvfb-run)
 scripts/local-core-test.sh      # core-only unit tests without Gradle (needs ecj + junit jars, see the script)
 ```

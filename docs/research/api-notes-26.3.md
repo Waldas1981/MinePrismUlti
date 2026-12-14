@@ -91,7 +91,8 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
 * Arrow / trident tick: `pos += v`; then `v ×= 0.99` (air) or water inertia (arrow 0.6, trident 0.99); then
   `v.y −= 0.05` (`getDefaultGravity`).
 * Powers: bow `3·p`, crossbow arrow 3.15 / firework 1.6, trident 2.5 (≥10 ticks of use), ender pearl 1.5,
-  snowball/egg/potions 1.5 / splash potion 0.5 [hyp: potion power from memory].
+  snowball/egg 1.5, splash/lingering potion **0.5 with a −20° pitch offset** [code, probe round 4:
+  `spawnProjectileFromRotation(..., -20F, 0.5F, 1.0F)`]. Thrown potion gravity 0.05, splash radius 4.0 [code, probe round 3].
 * Thrown items (`ThrowableProjectile`): inertia 0.99; gravity 0.03 [hyp: source not found in probe].
 * Arrow base damage 2.0 (Power modifies it); impact damage `ceil(speed × baseDamage)`; crit arrows add `rand(0 .. damage/2 + 1)`. [code]
 
@@ -100,6 +101,22 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
 * Jump power 0.42; sprint modifier +30 % movement speed (ADD_MULTIPLIED_TOTAL); horizontal air drag 0.91,
   vertical 0.98; ground friction `slipperiness × 0.91`; ground acceleration scaled by `0.21600002 / f³`.
 * Cobweb: `makeStuckInBlock` with multiplier (0.25, 0.05, 0.25), Weaving (0.5, 0.25, 0.5).
+* Cobweb block properties: `forceSolidOn`, not replaceable, so **fluids cannot flow into or be placed into a
+  cobweb**. Placed water does not clear webs in vanilla 26.3 [code, probe round 4].
+
+## Fluids and buckets (1.1.0) — [code, probe rounds 3–4]
+
+* Empty bucket: view raycast with `ClipContext.Fluid.SOURCE_ONLY`, so it only picks up sources.
+  Filled bucket: block raycast (fluids ignored). It places into `hit.relative(face)` unless the hit block is
+  a liquid container, and doesn't override `useOn`, so the item is used through `useItem`.
+* `FluidState.isSource()`, `BlockState.canBeReplaced(Fluid)` exist. `Minecraft.getFps()` exists.
+* Water evaporates where the environment attribute `EnvironmentAttributes.WATER_EVAPORATES` is true (the
+  Nether): the bucket is emptied without placing water.
+* Shield disable: the attacking weapon's `disable_blocking_for_seconds` component (default 0) sets the duration;
+  ticks = round(seconds × scale × 20). The axe's value was **not** read from code (wiki: 5 s); the agent
+  verifies the disable by observation instead of assuming it.
+* Key bindings: `KeyMapping.setKey` + `KeyMapping.resetMapping()` is how vanilla's Controls screen rebinds;
+  `KeyMapping.click(key)` increments the click count that `consumeClick()` reads.
 * Powder snow: multiplier (0.9, 1.5, 0.9); solid only for entities wearing leather boots (from above, not
   descending) or after a fall > 2.5 blocks.
 
