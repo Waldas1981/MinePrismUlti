@@ -70,6 +70,7 @@ grep -q MINEPRISM_GAMETEST_PASSED gametest.log
 | 49351295963 | `29ce6a7` | **passed**, marker present | All 7 scenarios passed |
 | 49352941278 | `bc18227` | **passed**, marker present | 8 scenarios: added 5b (manual input pauses) and made 7 leave the world while the agent is RUNNING |
 | 49359288623 | `f076681` (v1.0.1) | **passed**, marker present | 9 scenarios: added 5c (mouse look). Log: `5c reason shown: manual input detected (mouse look)`. Jar sha256 `a60a97819fe7735042ecb6b595d5181c13811bbc9c6cfe079a0b96cae3cfdeda` |
+| 49362198993 | `c454b67` (v1.0.2) | **passed**, marker present | 10 scenarios: added 5a (attack button already held at resume is ignored, a fresh click pauses, idle takes over again) and 5b now checks the automatic take-over (no take-over while a key is held, none before the idle delay, take-over after it). 55 JUnit tests. Jar sha256 `55b7d8707cd7ccd9054f07a37b87107f718ae17e1590b78e489fdb4025290ceb` |
 
 Log excerpt from run 49352941278:
 ```
@@ -119,6 +120,16 @@ game test never moves a real mouse, so it missed this.
   and a decaying sum of un-commanded rotation must exceed 20°.
 - The pause reason names the input, e.g. "manual input detected (forward key)".
 - Game-test scenario 5c covers it and passed in run 49359288623. Not yet confirmed on your real client.
+
+## 3c. v1.0.2: "manual input detected (attack button)" without clicking
+
+**User report:** after pressing Start the agent paused with "attack button" although the user wasn't
+clicking. The click on the panel's Start/Resume button closes the screen while the mouse button is
+still down, and the game then sees the attack key as held.
+
+**Fix:** keys already down at start, resume or screen close are ignored until they are released. The
+new automatic take-over (resume after `autoResumeSeconds`, default 5, of no input) uses the same
+rule. Game-test scenarios 5a and 5b passed in run 49362198993. Not yet confirmed on your client.
 
 ## 4. Not tested (blocked or out of scope)
 
