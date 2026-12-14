@@ -48,6 +48,10 @@ public final class AgentController {
 	private float mouseAccum;
 	private static final int MOUSE_GRACE_TICKS = 20;
 	private static final float MOUSE_PAUSE_DEGREES = 20f;
+	/** Tick at which a manual-input pause ends by itself (-1 = no automatic take-over pending). */
+	private long autoResumeAt = -1;
+	private float idleYaw = Float.NaN, idlePitch = Float.NaN;
+	private int idleSlot = -1;
 	private double avgTickMicros;
 	private String lastError = "";
 
@@ -115,21 +119,25 @@ public final class AgentController {
 		if (seed == 0) seed = 1;
 		agent.start(tick, seed);
 		resetMouseDetection();
+		autoResumeAt = -1;
 		saveConfig();
 		return null;
 	}
 
 	public void pause(String reason) {
+		autoResumeAt = -1;
 		agent.pause(tick, reason);
 		applier.release(Minecraft.getInstance());
 	}
 
 	public void resume() {
+		autoResumeAt = -1;
 		agent.resume(tick);
 		resetMouseDetection();
 	}
 
 	public void stop(String reason) {
+		autoResumeAt = -1;
 		agent.stop(tick, reason);
 		applier.release(Minecraft.getInstance());
 	}
@@ -197,6 +205,7 @@ public final class AgentController {
 		}
 		if (mc.isPaused()) {
 			// Singleplayer pause menu: nothing ticks; keep inputs released.
+			if (autoResumeAt >= 0) autoResumeAt = tick + autoResumeDelayTicks();
 			applier.release(mc);
 			return;
 		}
@@ -204,7 +213,24 @@ public final class AgentController {
 			String why = manualInput(mc);
 			if (why != null) {
 				pause("manual input detected (" + why + ")");
+				if (config.autoResumeSeconds > 0) {
+					autoResumeAt = tick + autoResumeDelayTicks();
+					idleYaw = mc.player.getYRot();
+					idlePitch = mc.player.getXRot();
+					idleSlot = mc.player.getInventory().getSelectedSlot();
+				}
 				return;
+			}
+		}
+		if (st == Agent.State.PAUSED && autoResumeAt >= 0) {
+			String active = playerActive(mc);
+			if (active != null || config.autoResumeSeconds <= 0) {
+				autoResumeAt = config.autoResumeSeconds <= 0 ? -1 : tick + autoResumeDelayTicks();
+			} else if (tick >= autoResumeAt) {
+				log.add(tick, DecisionLog.Kind.INFO, "taking over again",
+						"no manual input for " + config.autoResumeSeconds + " s", Double.NaN);
+				resume();
+				st = agent.state();
 			}
 		}
 		if (!mc.hasSingleplayerServer() && !config.multiplayerPermissionConfirmed) {
@@ -233,6 +259,42 @@ public final class AgentController {
 		}
 		double us = (System.nanoTime() - t0) / 1000.0;
 		avgTickMicros = avgTickMicros == 0 ? us : avgTickMicros * 0.95 + us * 0.05;
+	}
+
+	private int autoResumeDelayTicks() {
+		return Math.max(1, config.autoResumeSeconds) * 20;
+	}
+
+	/** Ticks until the agent takes over again after a manual-input pause, or -1 if none is pending. */
+	public int autoResumeTicksLeft() {
+		return autoResumeAt < 0 || agent.state() != Agent.State.PAUSED ? -1 : (int) Math.max(0, autoResumeAt - tick);
+	}
+
+	/**
+	 * While paused after manual input: what the player is doing right now, or null when idle. Any gameplay key,
+	 * mouse button, hotbar change, open screen or real view turning (more than 2 degrees per tick, so sensor
+	 * jitter does not count) restarts the take-over countdown.
+	 */
+	private String playerActive(Minecraft mc) {
+		var o = mc.options;
+		// Sprint and sneak are left out on purpose: with the vanilla "toggle" options they report down permanently.
+		if (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()) {
+			return "movement key";
+		}
+		if (o.keyAttack.isDown() || o.keyUse.isDown() || o.keyPickItem.isDown()) return "mouse button";
+		if (mc.gui.screen() != null) return "screen open";
+		if (mc.player.isDeadOrDying()) return "dead";
+		int slot = mc.player.getInventory().getSelectedSlot();
+		float yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
+		boolean turned = !Float.isNaN(idleYaw)
+				&& (Math.abs(wrapDegrees(yaw - idleYaw)) > 2f || Math.abs(pitch - idlePitch) > 2f);
+		boolean slotChanged = idleSlot >= 0 && slot != idleSlot;
+		idleYaw = yaw;
+		idlePitch = pitch;
+		idleSlot = slot;
+		if (slotChanged) return "hotbar";
+		if (turned) return "mouse look";
+		return null;
 	}
 
 	private void resetMouseDetection() {

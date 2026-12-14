@@ -111,22 +111,32 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTicks(2);
 
-			step("5b manual input pauses: begin");
-			// 5b. Touching a movement key pauses the agent (pauseOnManualInput) and hands control back.
+			step("5b manual input pauses, then takes over again: begin");
+			// 5b. Holding a movement key pauses the agent and hands control back. While the player keeps
+			// giving input the countdown restarts; once idle for autoResumeSeconds the agent takes over.
 			context.runOnClient(mc -> {
 				ctl().config().pauseOnManualInput = true;
+				ctl().config().autoResumeSeconds = 2; // 40 ticks, shorter than the 5 s default to keep the test fast
 				ctl().applyConfig();
 			});
 			context.getInput().holdKey(options -> options.keyUp);
 			context.waitFor(mc -> ctl().agent().state() == Agent.State.PAUSED, 40);
 			context.runOnClient(mc -> check(!(mc.player.input instanceof AgentInput),
 					"agent input still installed while paused"));
+			context.waitTicks(60); // still holding the key: must stay paused past the 40-tick delay
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.PAUSED,
+					"took over while the player was still pressing a key"));
 			context.getInput().releaseKey(options -> options.keyUp);
-			context.waitTicks(2);
+			context.waitTicks(25);
 			context.runOnClient(mc -> {
+				check(ctl().agent().state() == Agent.State.PAUSED, "took over before the idle delay");
+				check(ctl().autoResumeTicksLeft() > 0, "no take-over countdown pending");
+			});
+			context.waitFor(mc -> ctl().agent().state() == Agent.State.RUNNING, 60);
+			context.runOnClient(mc -> {
+				step("5b took over again after idle");
 				ctl().config().pauseOnManualInput = false;
 				ctl().applyConfig();
-				ctl().resume();
 			});
 			context.waitTicks(2);
 			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING,
@@ -138,6 +148,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> {
 				ctl().config().pauseOnManualInput = true;
 				ctl().config().pauseOnMouseLook = false;
+				ctl().config().autoResumeSeconds = 0; // this scenario checks the pause itself
 				ctl().applyConfig();
 			});
 			for (int i = 0; i < 10; i++) {

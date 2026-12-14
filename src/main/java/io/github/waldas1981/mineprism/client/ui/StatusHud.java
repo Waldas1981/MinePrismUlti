@@ -31,7 +31,11 @@ public final class StatusHud {
 			EntityView t = s.entity(ag.targetId());
 			if (t != null) l3 = String.format("%s %.1fm hp≈%.0f", t.name(), t.pos().distanceTo(s.self().pos()), t.effectiveHealth());
 		}
-		if (ag.state() == Agent.State.PAUSED) l2 = "paused: " + ag.stateReason();
+		if (ag.state() == Agent.State.PAUSED) {
+			l2 = "paused: " + ag.stateReason();
+			int left = controller.autoResumeTicksLeft();
+			if (left >= 0) l2 += " · taking over in " + ((left + 19) / 20) + "s";
+		}
 		int w = Math.max(font.width(l1), Math.max(font.width(l2), font.width(l3))) + 6;
 		int h = (l3.isEmpty() ? 2 : 3) * (font.lineHeight + 1) + 4;
 		g.fill(2, 2, 2 + w, 2 + h, 0x80000000);

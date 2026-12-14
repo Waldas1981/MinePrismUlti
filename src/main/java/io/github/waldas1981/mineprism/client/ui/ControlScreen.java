@@ -252,6 +252,8 @@ public final class ControlScreen extends Screen {
 				v -> cfg().pathNodeBudget = (int) v, "%.0f");
 		toggle(l, "option.mineprism.pauseOnManualInput", cfg().pauseOnManualInput, v -> cfg().pauseOnManualInput = v);
 		toggle(l, "option.mineprism.pauseOnMouseLook", cfg().pauseOnMouseLook, v -> cfg().pauseOnMouseLook = v);
+		slider(l, "option.mineprism.autoResumeSeconds", 0, 30, 1, cfg().autoResumeSeconds,
+				v -> cfg().autoResumeSeconds = (int) Math.round(v), "%.0f");
 		toggle(l, "option.mineprism.stopOnDeath", cfg().stopOnDeath, v -> cfg().stopOnDeath = v);
 		toggle(l, "option.mineprism.autoRespawn", cfg().autoRespawn, v -> cfg().autoRespawn = v);
 		l.row();

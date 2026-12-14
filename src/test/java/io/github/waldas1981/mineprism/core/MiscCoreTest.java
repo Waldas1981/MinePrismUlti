@@ -98,4 +98,19 @@ public class MiscCoreTest {
 		assertEquals(AgentConfig.KitMode.AUTO, bad.kitMode);
 		assertEquals(0, bad.reactionTicksMin);
 	}
+
+	@Test
+	public void autoResumeDefaultsToFiveSecondsAndIsClamped() {
+		AgentConfig c = new AgentConfig();
+		org.junit.Assert.assertEquals(5, c.autoResumeSeconds);
+		c.autoResumeSeconds = 500;
+		c.validate();
+		org.junit.Assert.assertEquals(60, c.autoResumeSeconds);
+		c.autoResumeSeconds = -3;
+		c.validate();
+		org.junit.Assert.assertEquals(0, c.autoResumeSeconds);
+		java.util.Properties p = new AgentConfig().toProperties();
+		p.setProperty("autoResumeSeconds", "12");
+		org.junit.Assert.assertEquals(12, new AgentConfig().read(p).autoResumeSeconds);
+	}
 }

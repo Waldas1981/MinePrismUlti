@@ -46,6 +46,7 @@
  "option.mineprism.pathNodeBudget": "Path search budget",
  "option.mineprism.pauseOnManualInput": "Pause on manual keys (WASD, jump, attack)",
  "option.mineprism.pauseOnMouseLook": "Also pause on mouse look",
+ "option.mineprism.autoResumeSeconds": "Take over again after idle (s, 0 = off)",
  "option.mineprism.stopOnDeath": "Stop on death",
  "option.mineprism.autoRespawn": "Auto respawn",
  "option.mineprism.multiplayerPermissionConfirmed": "This server allows automated PvP clients (required on multiplayer)",

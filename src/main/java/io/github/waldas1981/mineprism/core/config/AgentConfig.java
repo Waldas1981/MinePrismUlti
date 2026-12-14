@@ -77,6 +77,8 @@ public final class AgentConfig {
 	public boolean pauseOnManualInput = true;
 	/** Also pause when the view is turned by the mouse (sustained, not small bumps). Off by default. */
 	public boolean pauseOnMouseLook = false;
+	/** After a manual-input pause, take over again once the player has been idle this long (0 = never). */
+	public int autoResumeSeconds = 5;
 	public boolean autoRespawn = false;
 	public boolean stopOnDeath = true;
 
@@ -101,6 +103,7 @@ public final class AgentConfig {
 		reactionTicksMax = (int) clamp(reactionTicksMax, reactionTicksMin, 60);
 		mistakeChance = clamp(mistakeChance, 0, 0.5);
 		pathNodeBudget = (int) clamp(pathNodeBudget, 200, 20000);
+		autoResumeSeconds = (int) clamp(autoResumeSeconds, 0, 60);
 		if (targetName == null) targetName = "";
 		targetName = targetName.strip();
 		if (targetName.length() > 16) targetName = targetName.substring(0, 16);
@@ -151,6 +154,7 @@ public final class AgentConfig {
 		p.setProperty("multiplayerPermissionConfirmed", Boolean.toString(multiplayerPermissionConfirmed));
 		p.setProperty("pauseOnManualInput", Boolean.toString(pauseOnManualInput));
 		p.setProperty("pauseOnMouseLook", Boolean.toString(pauseOnMouseLook));
+		p.setProperty("autoResumeSeconds", Integer.toString(autoResumeSeconds));
 		p.setProperty("autoRespawn", Boolean.toString(autoRespawn));
 		p.setProperty("stopOnDeath", Boolean.toString(stopOnDeath));
 		p.setProperty("showHud", Boolean.toString(showHud));
@@ -201,6 +205,7 @@ public final class AgentConfig {
 		multiplayerPermissionConfirmed = bool(p, "multiplayerPermissionConfirmed", multiplayerPermissionConfirmed);
 		pauseOnManualInput = bool(p, "pauseOnManualInput", pauseOnManualInput);
 		pauseOnMouseLook = bool(p, "pauseOnMouseLook", pauseOnMouseLook);
+		autoResumeSeconds = (int) dbl(p, "autoResumeSeconds", autoResumeSeconds);
 		autoRespawn = bool(p, "autoRespawn", autoRespawn);
 		stopOnDeath = bool(p, "stopOnDeath", stopOnDeath);
 		showHud = bool(p, "showHud", showHud);
