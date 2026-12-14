@@ -48,7 +48,7 @@ def post(payload):
 def encrypt(data: bytes, pubkey: str) -> str:
     with tempfile.TemporaryDirectory() as d:
         key = os.path.join(d, "k.txt")
-        subprocess.run(["openssl", "rand", "-hex", "32", "-out", key], check=True)
+        subprocess.run(["openssl", "rand", "-hex", "-out", key, "32"], check=True)
         plain = os.path.join(d, "p.gz")
         with open(plain, "wb") as f:
             f.write(gzip.compress(data, 9))
@@ -85,4 +85,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as ex:  # make the reason visible as an annotation
+        import traceback
+        tb = traceback.format_exc().replace("%", "%25").replace("\n", "%0A")
+        print(f"::error title=publish_check::{ex!r}%0A{tb}")
+        raise
