@@ -39,6 +39,7 @@ Evidence: [test-report.md](test-report.md).
 | Respawn handling | manual respawn after death **G**; auto-respawn option I | |
 | Disconnect / leave world | **G** (world closed under a RUNNING agent: STOPPED, inputs released) | scenario 7 |
 | World/dimension change → pause, rescan | I | `AgentController.onLevelChange` (detected by level identity each tick) |
+| Auto take-over after 5 s idle (v1.0.2) | U (config) + game test 5b (see test report) | `AgentController.playerActive` |
 | Manual input → pause | **G** (forward key; mouse look off by default ignores view changes; with it on, jitter ignored and sustained turning pauses) | scenarios 5b, 5c |
 | Multiplayer permission gate | I | |
 | Exception → stop + release | I | |

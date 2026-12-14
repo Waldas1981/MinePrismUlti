@@ -5,7 +5,7 @@ agent that can fight in PvP by itself: it picks targets and goals, aims, moves, 
 inventory and uses consumables, ranged weapons and (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 54 passing unit
+> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 55 passing unit
 > tests, and a real 26.3 client game test runs in CI (see [docs/test-report.md](docs/test-report.md)
 > for exactly what was and was not verified). Nobody has play-tested it against human opponents.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
@@ -14,10 +14,10 @@ from an in-game panel opened with **`[`**.
 
 1. Install **Fabric Loader ≥ 0.19.3** (tested with 0.19.5) for **Minecraft 26.3**, running on **Java 25**.
 2. Put **Fabric API 0.169.4+26.3** (or a newer 26.3 build) in `.minecraft/mods`.
-3. Put `mineprism-ulti-1.0.1.jar` in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
+3. Put `mineprism-ulti-1.0.2.jar` in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
    artifact of a successful *Build* workflow run, from a GitHub release (if one has been published),
    or by building it yourself (see below). Use the plain jar, **not** `-sources.jar`.
-4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-1.0.1.jar.sha256` (optional).
+4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-1.0.2.jar.sha256` (optional).
 
 ## Use
 
@@ -41,6 +41,10 @@ Safety behaviour:
 - Pressing a movement, jump or attack key pauses the agent (*Pause on manual keys*, on by default).
   The HUD says which key it was. Optionally, sustained mouse look can pause it too (*Also pause on
   mouse look*, off by default; small bumps and the cursor jump after closing a screen are ignored).
+  After such a pause the agent **takes over again once you've been idle for 5 seconds** (any key,
+  mouse button, hotbar change, open screen or mouse look restarts the countdown, shown on the HUD).
+  Change or disable it with *Take over again after idle* on the Limits tab (0 = off). Pressing
+  Pause yourself never auto-resumes.
 - Opening any screen makes the agent hold still.
 - On death it stops (*Stop on death*, on by default). Disconnecting or quitting stops it. A world or
   dimension change pauses it.
@@ -54,7 +58,7 @@ Settings are saved to `config/mineprism-ulti.properties`.
 You need JDK 25 and network access to the Fabric and Mojang Maven repositories.
 
 ```sh
-./gradlew build                 # compiles, runs the 54 core unit tests, builds build/libs/mineprism-ulti-1.0.1.jar
+./gradlew build                 # compiles, runs the 55 core unit tests, builds build/libs/mineprism-ulti-1.0.2.jar
 ./gradlew runClientGameTest     # opens a real 26.3 client and runs the end-to-end game test (needs a display or xvfb-run)
 scripts/local-core-test.sh      # core-only unit tests without Gradle (needs ecj + junit jars, see the script)
 ```
