@@ -1,4 +1,24 @@
-# --- round 5 (v1.1.0): key rebinding at runtime in 26.3
-src net.minecraft.client.KeyMapping
-src net.minecraft.client.Options (setKey|resetMapping) 6
-grep (resetMapping|setKey) net/minecraft/client/gui/screens/options/controls
+# --- round 6 (v1.2.0): technique research against the 26.3 code
+list (WindCharge|Enderpearl|EnderPearl|Spear|Kinetic|PiercingWeapon|MaceItem|EndCrystalItem|RespawnAnchor|BlocksAttacks|WebBlock)
+grep (canSmashAttack|getAttackDamageBonus|SMASH|heavySmash|knockback|fallDistance) MaceItem
+grep (DENSITY|BREACH|WIND_BURST|LUNGE|SMASH_DAMAGE_PER_FALLEN_BLOCK|ARMOR_EFFECTIVENESS) enchantment/Enchantments.java
+grep (explode|KNOCKBACK|RADIUS|EXPLOSION_POWER|ExplosionDamageCalculator|ignoreFallDamage|currentImpulse) windcharge
+grep (fallDistance|isMobilityRestricted|isSprinting\(\)|onClimbable|criticalAttack|canCriticalAttack) world/entity/player/Player.java
+grep (makeStuckInBlock|resetFallDistance|stuckSpeedMultiplier) world/entity/Entity.java
+grep (entityInside|makeStuckInBlock|Weaving|WEAVING) WebBlock
+grep (canHoldAnyFluid|canHoldSpecificFluid|canPassThrough|blocksMotion|canMaybePassThrough) material/FlowingFluid.java
+grep (blocksMotion|forceSolidOn|legacySolid|calculateSolid) block/state/BlockBehaviour.java
+grep (SHIELD|blockDelay|BlocksAttacks\(|disableCooldown|disable_blocking|DISABLE_BLOCKING|disableBlockingFor) world/item/Items.java
+grep (blockDelaySeconds|disableCooldownScale|DEFAULT|bypassedBy|blockSound|disable) item/component/BlocksAttacks.java
+grep (disableBlockingForSeconds|DISABLES_BLOCKING|disableBlocking) world/item/
+grep (hurt|teleport|5\.0F|resetFallDistance|setDeltaMovement|ENDERMITE|DamageTypes) EnderPearl
+grep (RESPAWN_ANCHOR_WORKS|canSetSpawn|explode|isRespawnFuel|getScaledChargeLevel|MAX_CHARGES) RespawnAnchorBlock
+grep (BED_RULE|explode|canSetSpawn) world/level/block/BedBlock.java
+grep (getEntities|isEmpty|OBSIDIAN|BEDROCK|clearFire|AABB) EndCrystalItem
+grep (detectEquipmentUpdates|collectEquipmentChanges|getAttributes\(\)\.addTransientAttributeModifiers|handleEquipmentChanges) world/entity/LivingEntity.java
+grep (handleSetCarriedItem|handleInteract|setSelectedSlot|resetLastActionTime|doTick|attack\() server/network/ServerGamePacketListenerImpl.java
+grep (getEnchantedDamage|modifyDamage|ATTACK_DAMAGE|getWeaponItem|baseDamage|postHurtEnemy|doPostAttackEffects) world/entity/player/Player.java
+grep (LUNGE|lunge|KineticWeapon|kinetic_weapon|PiercingWeapon|piercing_weapon|SPEAR) world/item/Items.java
+grep (class|canAttack|cobweb|COBWEB|ClipContext|attackRange|minReach|maxReach) item/component/PiercingWeapon.java
+grep (class|dismount|knockback|damage|speed|delay|contact) item/component/KineticWeapon.java
+grep (blue_ice|BLUE_ICE|friction|0\.989) world/level/block/Blocks.java
