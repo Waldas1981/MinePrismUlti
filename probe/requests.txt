@@ -28,9 +28,9 @@ src net.minecraft.world.item.CrossbowItem
 src net.minecraft.world.item.BowItem
 src net.minecraft.world.level.ServerExplosion
 src net.minecraft.world.entity.LivingEntity (hurtServer|invulnerableTime|isDamageSourceBlocked|applyItemBlocking|blockUsingItem|knockback|getDamageAfterArmorAbsorb|getDamageAfterMagicAbsorb|checkTotemDeathProtection|travel|getJumpPower|jumpFromGround|onClimbable|causeFallDamage|calculateFallDamage|getAttackStrengthScale|lastHurt|isBlocking|getItemBlockingWith|canDisableShield|disableShield) 18
-src net.minecraft.client.Minecraft (startAttack|startUseItem|continueAttack|handleKeybinds|missTime|rightClickDelay|void setScreen|pickBlock|public static Minecraft getInstance) 30
-src net.minecraft.world.entity.Entity (makeStuckInBlock|isInWall|getFluidHeight|public void turn|setYRot|setXRot|calculateViewVector|getEyePosition|isSprinting|getDefaultGravity|getGravity) 10
-src net.minecraft.world.inventory.AbstractContainerMenu (doClick|public void clicked|ContainerInput|ClickType|QUICK_MOVE|SWAP) 15
-src net.minecraft.client.gui.Gui (setScreen|public Screen screen|getScreen) 10
+src net.minecraft.client.Minecraft (startAttack|startUseItem|continueAttack|handleKeybinds|missTime|rightClickDelay|void\ssetScreen|pickBlock|static\sMinecraft\sgetInstance) 30
+src net.minecraft.world.entity.Entity (makeStuckInBlock|isInWall|getFluidHeight|void\sturn|setYRot|setXRot|calculateViewVector|getEyePosition|isSprinting|getDefaultGravity|getGravity) 10
+src net.minecraft.world.inventory.AbstractContainerMenu (doClick|void\sclicked|ContainerInput|ClickType|QUICK_MOVE|SWAP) 15
+src net.minecraft.client.gui.Gui (setScreen|Screen\sscreen|getScreen) 10
 grep (class EndCrystal|class AbstractArrow|class ThrownTrident|class ThrownEnderpearl|class PrimedTnt|class FireworkRocketEntity|enum ClickType|enum ContainerInput|class BedBlock)
 grep (getDefaultGravity|getGravity\(\)|DEFAULT_GRAVITY|getInertia|getWaterInertia|0\.99F|0\.6F) net/minecraft/world/entity/projectile
