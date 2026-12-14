@@ -205,10 +205,9 @@ doesn't stall the game there. They don't predict FPS on a real GPU.
 
 ### Findings from the 26.3 game code (read in CI, see `docs/research/api-notes-26.3.md`)
 
-- **Cobwebs are solid for fluids** (`forceSolidOn`, not replaceable), so placed water does **not** remove a
-  cobweb in vanilla 26.3. The brief asked for water-based web escape. It's implemented, but only fires when the
-  live block state lets fluids replace the web (modded or changed rules). In vanilla the agent cuts the web,
-  shears before sword, or walks out (scenario 8).
+- **Cobwebs are solid for fluids** (`forceSolidOn`, not replaceable), so a bucket cannot place water *into* a
+  web. **Corrected in 1.2.0 (see 3e):** this finding was incomplete. Flowing water entering from a neighbouring
+  cell *does* wash a web away (the cobweb is tagged `WASHED_AWAY_BY_FLUIDS`). Since 1.2.0 the agent uses that.
 - **Splash potion throw:** power 0.5, pitch offset −20°, gravity 0.05, splash radius 4. `SplashAim` uses these
   values.
 - **Shield disable:** the weapon's `disable_blocking_for_seconds` component sets the duration. Its default is
@@ -226,6 +225,73 @@ doesn't stall the game there. They don't predict FPS on a real GPU.
 - Extinguishing fire with water, and countering lava with water: decision level only.
 - **Blocked pickup** in game: the unit test covers an obstructed source. The real client wasn't tested.
 - Latency and ping: everything ran in singleplayer, so no network delay.
+
+## 3e. Unreleased (1.2.0 work): cobwebs, hostile fluids, mace, metrics
+
+Version 1.2.0 isn't released yet. Everything here was measured on the working branch.
+
+### Unit tests (92)
+
+CI *Build* run 49416459106 (`055866a`): `JUnit: tests=92 failures=0 errors=0 skipped=0`. Sandbox shim:
+`OK (92 tests, 0 failures)`. New since 1.1.0:
+- cobweb escape ranking and water-flow escape;
+- stolen water;
+- the FluidWatch freshness/pool rules;
+- mace smash-or-clutch, Density and Breach;
+- the technique catalogue validator (code, test and gametest references must exist);
+- `ActionMetrics` (also end to end through the agent: no reaction before `reactionTicksMin`);
+- `ConfigHistory` rollback and undo;
+- the match-record JSON.
+
+**Benchmarks** (`agent.tick`, scripted fight, 20,000 ticks, CI runner):
+
+| Run | Commit | p50 | p95 | p99 | max | > 2 ms |
+|---|---|---|---|---|---|---|
+| 49411943434 | `6a8d4e1` (before FluidWatch) | 0.027 | 0.070 | 0.112 | 2.910 | 2 |
+| 49415350434 | `707ed48` | 0.018 | 0.064 | 0.103 | 5.846 | 2 |
+| 49416459106 | `055866a` | 0.027 | 0.095 | 0.136 | 6.212 | 3 |
+
+All values are in ms. The same code gives p95 0.064 or 0.095 ms on different runners, so runner noise is bigger
+than the FluidWatch cost here. In the sandbox, p95 rose from about 0.034 to 0.044–0.055 ms when FluidWatch was
+added (it scans a radius of 5 every 5 ticks). In the real client the scan took 0.2–0.6 ms when it ran
+(`last scan` in the profile line).
+
+### Real client (CI run 49416459106, `055866a`): `MINEPRISM_GAMETEST_PASSED all 18 scenarios`
+
+| # | Scenario | Result from the log |
+|---|---|---|
+| 8 | Stuck in a web with a water bucket and shears | Decision `water_flow` (estimates: water ~8 t, shears ~9 t, step out ~33 t). Web washed away **13 ticks** after the start, then the water was picked up again (`recovered=1`) |
+| 8b | Same, without water | Shears; web cut after **16 ticks**. The log line lists all options and why (sword costs 2 durability per web) |
+| 13 | Stuck in a web, walled on three sides, only an **empty** bucket. Opponent water appears 2 blocks away in a closed basin it can't flow out of | Hostile water drained (verified: source gone, filled bucket gained), then used to wash the web away. **26 ticks** from the water appearing to the web being gone |
+| — | Profile over scenario 13 (metrics reset each time the agent starts) | perceive p95 0.15 ms, decide p95 0.96 ms (max 7.8), apply p95 0.33 ms, tick interval p50 50.0 / p95 61.4 ms, 105 FPS, **failed actions 0/3**, **reaction: web 8 ticks, hostile fluid 3 ticks** |
+
+All 1.1.0 scenarios still pass in the same run: water clutch at 20.0 HP, splash heal 8.0 → 16.8 HP, lava placed
+and retrieved, and no Nether clutch.
+
+Reaction times count from the first tick the trigger is seen to the first action that answers it. They include
+the humanlike reaction delay and aim travel, so they aren't compute time. Before 1.2.0 added the delay, the web
+reaction was **0 ticks** in run 49414218373 when the camera already faced the web. That isn't humanlike, so it
+was changed.
+
+**Bugs found on the way:**
+- *Scenario 8 race.* The test asserted before the agent had verified the removal on its next tick. The test now
+  waits 3 ticks.
+- *Scenario 13 (first version).* The opponent water could flow toward the web by itself, and the pickup aim
+  could only see the source over a wall edge. Pickup aim now samples a grid of points inside the source. It
+  prefers points whose neighbours also hit (robust to aim noise), and keeps the 0.12-block face margin of the
+  click gate. The test now uses a closed basin.
+- *Catalogue validator.* It rejected free-text gametest references. The Python validator now applies the same
+  rule as the Java one.
+
+### Not tested yet in 1.2.0
+
+- **Mace** smash-or-clutch: unit tests only. There is no real-client scenario with a mace fall yet.
+- **Breach**: the armour-reduction model isn't verified against the game code.
+- **Match log file writing** and the **Roll back settings** button: they compile in CI but haven't been run in a
+  client. The core logic (`MatchRecord`, `ConfigHistory`) is unit-tested.
+- **Hostile lava draining, multiple hostile sources, blocked reach, misleading movement**: unit level or not
+  covered at all.
+- Moving opponents, multiplayer latency and anti-cheat: still not tested (see section 4).
 
 ## 4. Not tested (blocked or out of scope)
 

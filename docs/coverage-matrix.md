@@ -108,7 +108,11 @@ Evidence: [test-report.md](test-report.md).
 | Short-lived record of placed sources, verified by block state **and** item count | U |
 | Pick up own water/lava; recovered only when the bucket is full and the source is gone | U; real client: **G** water scenario 9, lava scenario 11 |
 | Water clutch within real bucket reach, once per fall | U; **G** scenario 9 |
-| Water escape from cobwebs | **Not possible in vanilla 26.3**: the cobweb is `forceSolidOn`, so fluids cannot replace it (read from 26.3 code). Used only where the live block state accepts fluids (U with a hypothetical rule set); otherwise shears/sword: U + **G** scenario 8 |
+| Water escape from cobwebs (corrected in 1.2.0) | Water is placed **next to or above** the web, and the flow washes it away (`WASHED_AWAY_BY_FLUIDS`). A bucket cannot place water into the web cell itself. Verified by the web disappearing, then the water is picked up again: U + **G** scenario 8 (CI run 49416459106: washed after 13 ticks). 1.1.0 wrongly said this was impossible |
+| Cobweb fallbacks ranked by estimated ticks (shears, sword with durability cost, step out, pearl only under threat), reason logged | U + **G** scenario 8b (shears, 16 ticks, all options in the log line) |
+| Humanlike reaction before the first escape action (sampled `reactionTicksMin..Max`) | U (`actionMetricsMeasureFailureRateAndReactionLatency`); **G** profile line: web reaction 8 ticks |
+| Detect opponent water/lava (fresh, foreign, not a pool) and drain it with an empty bucket; verified by source gone **and** filled bucket | U (`fluidWatchFlagsOnlyFreshForeignSources`); **G** scenario 13 |
+| Use the stolen water to escape a web when there is no water bucket | U (`stolenWaterWashesTheWebStuckWithOnlyAnEmptyBucket`); **G** scenario 13 (26 ticks from the water appearing to the web being gone) |
 | Extinguish fire with water | U (planning) + I |
 | No water use where it evaporates (26.3 `WATER_EVAPORATES` attribute + dimension fallback) | U; **G** scenario 12 (Nether clutch skipped, bucket kept) |
 | Offensive lava: 2.8–5.5 m, outside its own flow reach (3 / 7 blocks), never on own path, retrieved after `lavaRetrieveTicks` | U; **G** scenario 11 |
@@ -137,8 +141,11 @@ Evidence: [test-report.md](test-report.md).
 
 | Requirement | Status |
 |---|---|
-| Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation, placement, tactics, config | **79 passing** (local + CI, real JUnit in CI) |
+| Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation, placement, tactics, config, catalogue, metrics, rollback | **92 passing** (local shim + real JUnit in CI run 49416459106) |
+| Reaction latency and failed-action rate (`ActionMetrics`), shown in the Diagnostics profile line | U + **G** (values in the gametest profile line) |
+| Opt-in local match log (JSONL, background thread, rotation) + offline report script | U (record format); the file writer is C only. Nothing adjusts settings automatically from the log |
+| Keep the previous config, roll back (undoable), reset to defaults | U (`ConfigHistory`); the button is C only |
 | Benchmarks (decision latency, inventory planning) | U (`BenchmarkTest`, numbers in the test report) |
 | Reproducible seeds | U |
-| Integration scenarios | 16 in a real 26.3 client, all passing in CI run 49390535737 (see test report 3d) |
+| Integration scenarios | 18 in a real 26.3 client, all passing in CI run 49416459106 (see test report 3e) |
 | Break attempts | Partial: decoy names, desync, invalid config, unloaded chunks, budget exhaustion, invulnerability frames, screen/death (unit level) |
