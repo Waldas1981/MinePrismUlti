@@ -111,6 +111,27 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTicks(2);
 
+			step("5b manual input pauses: begin");
+			// 5b. Touching a movement key pauses the agent (pauseOnManualInput) and hands control back.
+			context.runOnClient(mc -> {
+				ctl().config().pauseOnManualInput = true;
+				ctl().applyConfig();
+			});
+			context.getInput().holdKey(options -> options.keyUp);
+			context.waitFor(mc -> ctl().agent().state() == Agent.State.PAUSED, 40);
+			context.runOnClient(mc -> check(!(mc.player.input instanceof AgentInput),
+					"agent input still installed while paused"));
+			context.getInput().releaseKey(options -> options.keyUp);
+			context.waitTicks(2);
+			context.runOnClient(mc -> {
+				ctl().config().pauseOnManualInput = false;
+				ctl().applyConfig();
+				ctl().resume();
+			});
+			context.waitTicks(2);
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING,
+					"resume failed: " + ctl().agent().stateReason()));
+
 			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
@@ -119,12 +140,22 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> mc.player.respawn());
 			context.waitFor(mc -> mc.player != null && mc.player.isAlive(), 200);
 			context.setScreen(() -> null);
+			context.waitTicks(2);
+
+			// Restart so the world closes under a RUNNING agent (scenario 7).
+			context.runOnClient(mc -> check(ctl().start(mc) == null, "restart after respawn failed"));
+			context.waitTicks(2);
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING, "not running before leaving"));
 		}
 
 		step("7 left world: begin");
 		// 7. Leaving the world leaves the agent stopped.
-		context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.STOPPED, "agent not stopped after leaving"));
-		step("MINEPRISM_GAMETEST_PASSED all 7 scenarios");
+		context.waitTicks(2);
+		context.runOnClient(mc -> {
+			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
+			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
+		});
+		step("MINEPRISM_GAMETEST_PASSED all 8 scenarios");
 	}
 
 	private static float huskHealth(Minecraft mc) {
