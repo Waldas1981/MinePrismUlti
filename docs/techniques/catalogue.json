@@ -1673,7 +1673,7 @@
     "probe:9",
     "probe:7"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [
@@ -1685,7 +1685,9 @@
      "core.PlacementTest#closedLoopWebEscapeWithWaterAndRecovery",
      "core.PlacementTest#emptyBucketNetherLavaAndModdedServersAreExplainedNotAttempted"
     ],
-    "gametests": []
+    "gametests": [
+     "MinePrismClientGameTest step 8 (CI run 49414218373: web washed away after 8 ticks, water picked up again)"
+    ]
    },
    "ambiguous": false,
    "meanings": [],
@@ -1712,7 +1714,7 @@
    "sources": [
     "https://minecraft.wiki/w/Cobweb"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [
@@ -1723,7 +1725,9 @@
      "core.PlacementTest#withoutWaterTheWebIsCutWithShearsAndTheReasonIsLogged",
      "core.PlacementTest#cobwebEscapeRankingIsWaterFirstAndPearlOnlyUnderThreat"
     ],
-    "gametests": []
+    "gametests": [
+     "MinePrismClientGameTest step 8b (CI run 49414218373: shears cut the web after 11 ticks, reason logged)"
+    ]
    },
    "ambiguous": false,
    "meanings": [],
@@ -1986,7 +1990,7 @@
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
     "probe:9"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [
@@ -1997,7 +2001,9 @@
      "core.PlacementTest#fluidWatchFlagsOnlyFreshForeignSources",
      "core.PlacementTest#stolenWaterWashesTheWebStuckWithOnlyAnEmptyBucket"
     ],
-    "gametests": []
+    "gametests": [
+     "MinePrismClientGameTest step 13 (CI run 49414218373: opponent water drained at 0,99,-2, verified, web washed after 36 ticks)"
+    ]
    },
    "ambiguous": false,
    "meanings": [],

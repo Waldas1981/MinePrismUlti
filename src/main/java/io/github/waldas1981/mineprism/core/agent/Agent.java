@@ -227,8 +227,12 @@ public final class Agent {
 		log.add(tick, DecisionLog.Kind.SAFETY, "stopped: " + reason);
 	}
 
+	private long webStuckSince = Long.MIN_VALUE;
+	private int webReactDelay;
+
 	private void resetTransient(long tick) {
 		this.tick = tick;
+		webStuckSince = Long.MIN_VALUE;
 		targetId = -1;
 		tracker = null;
 		targetLostSince = -1;
@@ -426,8 +430,21 @@ public final class Agent {
 		ControlIntent.Builder b = ControlIntent.builder();
 		Vec3d aimPoint = null;
 		ItemRole hold = null;
-		PlacementTactics.Plan reflex = reflexPlan(snap, target, g, sit);
-		if (reflex != null) {
+		// Humanlike reaction to getting stuck in a web: nothing new happens for a sampled reaction time
+		// (reactionTicksMin..Max) after the first stuck tick, even when the camera already faces the web.
+		if (self.inWeb()) {
+			if (webStuckSince == Long.MIN_VALUE) {
+				webStuckSince = tick;
+				webReactDelay = rnd.rangeInt(config.reactionTicksMin, config.reactionTicksMax);
+			}
+		} else {
+			webStuckSince = Long.MIN_VALUE;
+		}
+		boolean noticingWeb = g == Goal.RECOVER && self.inWeb() && tick - webStuckSince < webReactDelay;
+		PlacementTactics.Plan reflex = noticingWeb ? null : reflexPlan(snap, target, g, sit);
+		if (noticingWeb) {
+			b.label("recover: stuck in a web (reaction " + webReactDelay + " t)");
+		} else if (reflex != null) {
 			plan = reflex;
 			aimPoint = reflex.aim();
 			hold = reflex.hold();

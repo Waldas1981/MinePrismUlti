@@ -337,7 +337,8 @@ public class TacticsTest {
 		}
 		assertEquals(1, a.metrics().samples("web"));
 		double med = a.metrics().medianTicks("web");
-		assertTrue("reaction " + med + " ticks", med >= 0 && med <= 20);
+		// Humanlike: never before the configured minimum reaction time, and not much later than the maximum plus aim travel.
+		assertTrue("reaction " + med + " ticks", med >= c.reactionTicksMin && med <= c.reactionTicksMax + 15);
 		assertTrue(a.metrics().actions() >= 1);
 	}
 }
