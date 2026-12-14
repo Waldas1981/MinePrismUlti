@@ -69,6 +69,7 @@ grep -q MINEPRISM_GAMETEST_PASSED gametest.log
 | 49350392195 | `ee2701b` | **failed** at scenario 3 | Scenarios 1–2 passed. Scenario 3 asserted input installation synchronously after `start()`, but the controller installs it on the next tick. This was a test bug, not a mod bug. |
 | 49351295963 | `29ce6a7` | **passed**, marker present | All 7 scenarios passed |
 | 49352941278 | `bc18227` | **passed**, marker present | 8 scenarios: added 5b (manual input pauses) and made 7 leave the world while the agent is RUNNING |
+| 49359288623 | `f076681` (v1.0.1) | **passed**, marker present | 9 scenarios: added 5c (mouse look). Log: `5c reason shown: manual input detected (mouse look)`. Jar sha256 `a60a97819fe7735042ecb6b595d5181c13811bbc9c6cfe079a0b96cae3cfdeda` |
 
 Log excerpt from run 49352941278:
 ```
@@ -95,7 +96,7 @@ BUILD SUCCESSFUL in 1m 21s
 | 3 | Agent starts in singleplayer (target mode NEAREST_LIVING, seed 12345), installs its input, and lands a real melee hit with a diamond sword on a NoAI husk 4 blocks away (20 → 13.11 HP after 1 attack) | yes (screenshot `0001_mineprism_engaging.png`) |
 | 4 | `stop()` gives STOPPED, keyboard input restored, use key not held | yes |
 | 5 | Opening the inventory: agent stays RUNNING but its label says it's waiting for the screen | yes |
-| 5c | (v1.0.1) View turned 15°/tick with mouse-look detection off: stays RUNNING. With it on: 1°/tick jitter stays RUNNING, 12°/tick pauses with reason "mouse look" | see v1.0.1 section |
+| 5c | (v1.0.1) View turned 15°/tick with mouse-look detection off: stays RUNNING. With it on: 1°/tick jitter stays RUNNING, 12°/tick pauses with reason "mouse look" | yes (run 49359288623) |
 | 5b | Holding the forward key: agent goes PAUSED and gives input back; after release and `resume()` it is RUNNING again | yes |
 | 6 | `/kill`: agent STOPPED, input released; respawn works | yes |
 | 7 | Agent restarted after respawn, then the world is closed while it is RUNNING: agent STOPPED, use key not held | yes |
@@ -117,7 +118,7 @@ game test never moves a real mouse, so it missed this.
 - When it's on, there is a 20-tick grace period after start, resume, closing a screen or respawn,
   and a decaying sum of un-commanded rotation must exceed 20°.
 - The pause reason names the input, e.g. "manual input detected (forward key)".
-- Game-test scenario 5c covers it. The CI result is recorded in the run table above once available.
+- Game-test scenario 5c covers it and passed in run 49359288623. Not yet confirmed on your real client.
 
 ## 4. Not tested (blocked or out of scope)
 
