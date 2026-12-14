@@ -118,6 +118,14 @@ public final class PlacementTactics {
 		List<String> out = new ArrayList<>();
 		WorldView w = snap.world();
 		for (PlacedSources.Event e : events) {
+			// The use did not happen or was rejected (nothing was placed, the item was not spent): the 5 s
+			// cooldown meant for a placed source should not block a new attempt.
+			if (e.status() == PlacedSources.Status.FAILED && e.entry().kind == Kind.LAVA) {
+				lavaCooldownUntil = Math.min(lavaCooldownUntil, tick + 20);
+			}
+			if (e.status() == PlacedSources.Status.FAILED && e.entry().kind == Kind.COBWEB) {
+				webCooldownUntil = Math.min(webCooldownUntil, tick + 20);
+			}
 			if (e.status() == PlacedSources.Status.FAILED && e.entry().kind == Kind.WATER
 					&& e.entry().purpose.startsWith("cobweb")) {
 				waterForWebsBlockedUntil = tick + 60;

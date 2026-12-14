@@ -1119,11 +1119,19 @@ public final class Agent {
 		Vec3d dir = Angles.direction(r.yaw(), r.pitch());
 		if (b.useOnBlock != null) {
 			PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, false);
-			if (h == null || !h.pos().equals(b.useOnBlock) || h.face() != b.useOnFace) b.useOnBlock = null;
+			if (h == null || !h.pos().equals(b.useOnBlock) || h.face() != b.useOnFace
+					|| !PlacementEngine.insideFace(h.pos(), h.face(), s.eye().add(dir.normalize().scale(h.distance())),
+							PlacementEngine.FACE_MARGIN)) {
+				b.useOnBlock = null;
+			}
 		}
 		if (b.useOnFluid != null) {
 			PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, true);
-			if (h == null || !h.pos().equals(b.useOnFluid)) b.useOnFluid = null;
+			if (h == null || !h.pos().equals(b.useOnFluid) || (h.distance() > 0
+					&& !PlacementEngine.insideFace(h.pos(), h.face(), s.eye().add(dir.normalize().scale(h.distance())),
+							PlacementEngine.FACE_MARGIN))) {
+				b.useOnFluid = null;
+			}
 		}
 		if (b.useOnBlock == null && b.useOnFluid == null) return;
 		lastPlaceTick = tick;

@@ -171,7 +171,11 @@ public final class ActionApplier {
 		BlockPos bp = new BlockPos(pos.x(), pos.y(), pos.z());
 		BlockHitResult view = viewRay(mc, p, p.blockInteractionRange());
 		// Only interact with the block the crosshair is actually on (as a player would).
-		if (view.getType() != HitResult.Type.BLOCK || !view.getBlockPos().equals(bp)) return;
+		if (view.getType() != HitResult.Type.BLOCK || !view.getBlockPos().equals(bp)) {
+			lastResult = "use on " + str(bp) + " skipped: crosshair on "
+					+ (view.getType() == HitResult.Type.BLOCK ? str(view.getBlockPos()) + " " + view.getDirection() : "nothing");
+			return;
+		}
 		ItemStack held = p.getItemInHand(InteractionHand.MAIN_HAND);
 		InteractionResult r = mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, view);
 		if (r instanceof InteractionResult.Success s && s.swingSource() == InteractionResult.SwingSource.PREDICTED) {

@@ -190,6 +190,25 @@ public final class PlacementEngine {
 	}
 
 	/** First block hit by a ray along the view direction, or null within {@code reach}. */
+	/**
+	 * Whether {@code point} (on the given face of the cell {@code p}) lies at least {@code margin} inside the face
+	 * edges. The client re-checks the crosshair with the game's own ray a moment later and from a slightly
+	 * different eye (sneak transitions, float rounding); a hit at the very edge of a face can land on the
+	 * neighbouring block there, so placements are only clicked well inside the planned face.
+	 */
+	public static boolean insideFace(Pos p, int face, Vec3d point, double margin) {
+		double fx = point.x() - p.x(), fy = point.y() - p.y(), fz = point.z() - p.z();
+		double lo = margin, hi = 1 - margin;
+		return switch (face) {
+			case DOWN, UP -> fx >= lo && fx <= hi && fz >= lo && fz <= hi;
+			case NORTH, SOUTH -> fx >= lo && fx <= hi && fy >= lo && fy <= hi;
+			default -> fy >= lo && fy <= hi && fz >= lo && fz <= hi;
+		};
+	}
+
+	/** Required distance of a clicked point from the edges of the planned face, in blocks. */
+	public static final double FACE_MARGIN = 0.12;
+
 	public static RayHit viewRay(WorldView w, Vec3d eye, Vec3d dir, double reach, boolean sourceFluids) {
 		return raycast(w, eye, eye.add(dir.normalize().scale(reach)), sourceFluids);
 	}

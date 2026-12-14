@@ -325,4 +325,17 @@ public class PlacementTest {
 		}
 		assertTrue("web cut", cut);
 	}
+
+	/** Regression (real client, scenario 11): a click at the very edge of a face missed into the neighbour block. */
+	@Test
+	public void clicksOnlyWellInsideThePlannedFace() {
+		Pos floor = new Pos(0, 99, 4);
+		assertTrue(PlacementEngine.insideFace(floor, PlacementEngine.UP, new Vec3d(0.5, 100, 4.5), PlacementEngine.FACE_MARGIN));
+		assertFalse("edge hit (z=4.93) is refused", PlacementEngine.insideFace(floor, PlacementEngine.UP,
+				new Vec3d(0.5, 100, 4.93), PlacementEngine.FACE_MARGIN));
+		assertFalse(PlacementEngine.insideFace(floor, PlacementEngine.UP, new Vec3d(0.05, 100, 4.5), PlacementEngine.FACE_MARGIN));
+		Pos wall = new Pos(2, 64, 0);
+		assertTrue(PlacementEngine.insideFace(wall, PlacementEngine.WEST, new Vec3d(2, 64.5, 0.5), PlacementEngine.FACE_MARGIN));
+		assertFalse(PlacementEngine.insideFace(wall, PlacementEngine.WEST, new Vec3d(2, 64.97, 0.5), PlacementEngine.FACE_MARGIN));
+	}
 }
