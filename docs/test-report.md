@@ -46,10 +46,11 @@ game test compiled against Minecraft 26.3 + Fabric API 0.169.4+26.3. The only di
 deprecation warnings (`Block#builtInRegistryHolder`, `Holder#is(Holder)`). Every later run is
 also green.
 
-**Jar:** `build/libs/mineprism-ulti-1.0.0.jar`, 202,305 bytes as uploaded in the
-`mineprism-ulti-jar` artifact (zipped with its `.sha256`),
-sha256 `122ab0d3e7192c921c20dcda23eb4cf42f4305ecdc0cb2b4deb0ee02bd92106b`. The artifacts expire
-2027-03-14.
+**Jar:** `build/libs/mineprism-ulti-1.0.0.jar`, 220,358 bytes,
+sha256 `122ab0d3e7192c921c20dcda23eb4cf42f4305ecdc0cb2b4deb0ee02bd92106b`. The build is reproducible:
+every CI run since `c8ad9d1` produced the same hash, including the *Jar export* run 49354951265 that
+delivered the copy in `jar/`. The `mineprism-ulti-jar` artifact (a zip of the jar plus its
+`.sha256`, 202,305 bytes) expires 2027-03-14.
 
 ## 3. Integration: client game test in a real 26.3 client
 
