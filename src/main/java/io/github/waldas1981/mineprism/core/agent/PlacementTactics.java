@@ -142,7 +142,7 @@ public final class PlacementTactics {
 				return false;
 			});
 			if (!watchedWebs.isEmpty() && tick > watchWebsUntil) {
-				out.add("!water did not remove the cobweb within 2 s; falling back to cutting/walking");
+				out.add("!water did not remove the cobweb within 2.5 s; falling back to cutting/walking");
 				watchedWebs.clear();
 				waterForWebsBlockedUntil = tick + 100;
 			}
@@ -157,40 +157,100 @@ public final class PlacementTactics {
 	// ------------------------------------------------------------------ defensive water
 
 	/**
-	 * Water escape from cobwebs: put water where it flows into the web(s) the player is stuck in (into the web
-	 * cell, directly above it, or beside it on solid ground). This only works where the live block state accepts
-	 * fluids ({@link WorldView#fluidCanReplace}). <b>In vanilla 26.3 it does not</b>: {@code Blocks.COBWEB} is
-	 * {@code forceSolidOn}, and {@code canBeReplaced(state, fluid)} is {@code replaceable || !isSolid()}, so the
-	 * agent skips the water attempt there and cuts the web (sword/shears) or walks out instead. Never where water
-	 * evaporates (the Nether).
+	 * Water escape from cobwebs (26.3 mechanics, API probe round 9):
+	 * <ul>
+	 * <li>A bucket cannot put water <em>into</em> a web: {@code Blocks.COBWEB} is {@code forceSolidOn}, and
+	 * {@code canBeReplaced(state, fluid)} is {@code replaceable || !isSolid()}.</li>
+	 * <li>But <em>flowing</em> water destroys webs: {@code FlowingFluid#canHoldAnyFluid} accepts blocks tagged
+	 * {@code washed_away_by_fluids}, which includes {@code cobweb}; {@code WaterFluid#beforeDestroyingBlock} drops
+	 * the string. So the source goes into the air cell above the top web (it flows down the whole column), or
+	 * beside a web on solid ground (water only spreads sideways where it cannot fall).</li>
+	 * </ul>
+	 * Checks: allowed by config, water does not evaporate here (Nether), a water bucket, no pending placement,
+	 * reach and line of sight to a support face (PlacementEngine), no lava next to the target cell (water + lava
+	 * makes stone that could box the player in), not recently failed (protected regions, rejected uses). The
+	 * result is verified ({@link #verify}: the web block must disappear within 2.5 s) and the source is picked up
+	 * again by {@link #retrieve}. When this returns null, {@link #webWaterReason()} says why.
 	 */
 	public Plan webEscape(Snapshot snap, long tick) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
-		if (!s.inWeb() || !config.allowWater || !config.waterEscapesWebs || waterEvaporates(snap)) return null;
-		if (tick < waterForWebsBlockedUntil || !has(s, ItemRole.WATER_BUCKET) || sources.pendingAny()) return null;
+		webWaterReason = null;
+		if (!s.inWeb()) return reason("not in a web");
+		if (!config.allowWater || !config.waterEscapesWebs) return reason("water disabled in config");
+		if (waterEvaporates(snap)) return reason("water evaporates here (" + s.dimension() + ")");
+		if (!has(s, ItemRole.WATER_BUCKET)) {
+			return reason(has(s, ItemRole.EMPTY_BUCKET) ? "bucket is empty" : "no water bucket");
+		}
+		if (tick < waterForWebsBlockedUntil) return reason("water failed recently (retry in " + (waterForWebsBlockedUntil - tick) + "t)");
+		if (sources.pendingAny()) return reason("waiting for an earlier placement to resolve");
 		List<Pos> webs = new ArrayList<>();
-		for (Pos c : cells(s.box())) if (isWeb(w, c) && w.fluidCanReplace(c.x(), c.y(), c.z(), true)) webs.add(c);
-		if (webs.isEmpty()) return null; // no web here that water could clear
+		for (Pos c : cells(s.box())) {
+			if (isWeb(w, c) && (w.fluidWashesAway(c.x(), c.y(), c.z()) || w.fluidCanReplace(c.x(), c.y(), c.z(), true))) webs.add(c);
+		}
+		if (webs.isEmpty()) return reason("these webs are not washed away by water here");
 		Set<Pos> cand = new LinkedHashSet<>();
 		Pos top = webs.get(0);
 		for (Pos p : webs) if (p.y() > top.y()) top = p;
 		cand.add(top.offset(0, 1, 0)); // above the top web: flows down through every web in the column
-		for (Pos p : webs) cand.add(p); // into the web cell itself (works only if the web counts as replaceable)
+		for (Pos p : webs) {
+			if (w.fluidCanReplace(p.x(), p.y(), p.z(), true)) cand.add(p); // only on rule sets where webs take fluid
+		}
 		for (Pos p : webs) {
 			for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
 				Pos n = p.offset(d[0], 0, d[1]);
 				if (w.isStandable(n.x(), n.y() - 1, n.z())) cand.add(n); // spreads sideways only on ground
 			}
 		}
+		int lavaRejected = 0;
+		for (java.util.Iterator<Pos> it = cand.iterator(); it.hasNext();) {
+			Pos c = it.next();
+			if (lavaAround(w, c)) {
+				it.remove();
+				lavaRejected++;
+			}
+		}
+		if (cand.isEmpty()) return reason("lava next to every water cell");
 		Plan plan = place(snap, new ArrayList<>(cand), true, true, ItemRole.WATER_BUCKET, Kind.WATER,
 				"cobweb escape", 400, "escape cobweb: water");
-		if (plan != null) {
-			watchedWebs.clear();
-			watchedWebs.addAll(webs);
-			watchWebsUntil = tick + 50;
+		if (plan == null) {
+			return reason("no reachable face with line of sight for " + cand.size() + " water cell(s)"
+					+ (lavaRejected > 0 ? ", " + lavaRejected + " skipped for lava" : ""));
 		}
+		watchedWebs.clear();
+		watchedWebs.addAll(webs);
+		watchWebsUntil = tick + 50;
 		return plan;
+	}
+
+	private String webWaterReason;
+
+	/** True while a water placement for a cobweb is pending or its effect on the webs is being watched. */
+	public boolean webWaterInFlight() {
+		return !watchedWebs.isEmpty() || sources.pending("cobweb");
+	}
+
+	/** Drops the web watch set up by a {@link #webEscape} plan that the agent decided not to execute. */
+	public void cancelWebWatch() {
+		watchedWebs.clear();
+	}
+
+
+	/** Why the last {@link #webEscape} call returned null (null if it produced a plan). */
+	public String webWaterReason() {
+		return webWaterReason;
+	}
+
+	private Plan reason(String why) {
+		webWaterReason = why;
+		return null;
+	}
+
+	static boolean lavaAround(WorldView w, Pos c) {
+		for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 1, 0}, {0, 0, 0}}) {
+			if (w.traitsAt(c.x() + d[0], c.y() + d[1], c.z() + d[2]).lava()) return true;
+		}
+		return false;
 	}
 
 	/** Extinguish: water at the feet while burning (not in lava, not in the Nether). */

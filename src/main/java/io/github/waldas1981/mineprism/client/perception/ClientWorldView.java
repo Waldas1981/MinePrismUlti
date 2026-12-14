@@ -108,6 +108,13 @@ public final class ClientWorldView implements WorldView {
 	}
 
 	@Override
+	public boolean fluidWashesAway(int x, int y, int z) {
+		if (level == null) return false;
+		// FlowingFluid#canHoldAnyFluid (26.3): fluid containers excepted, flow destroys exactly the tagged blocks.
+		return level.getBlockState(new BlockPos(x, y, z)).is(BlockTags.WASHED_AWAY_BY_FLUIDS);
+	}
+
+	@Override
 	public boolean fluidSource(int x, int y, int z) {
 		if (level == null) return false;
 		FluidState f = level.getFluidState(new BlockPos(x, y, z));

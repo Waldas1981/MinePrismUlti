@@ -61,8 +61,18 @@ public final class Fixtures {
 			return this;
 		}
 
-		/** Vanilla 26.3: cobwebs are solid for fluids. Tests of hypothetical rule sets may switch this on. */
+		/** Vanilla 26.3: a bucket cannot put water INTO a cobweb (forceSolidOn). Hypothetical rule sets may switch this on. */
 		public boolean websFluidReplaceable = false;
+		/** Vanilla 26.3: flowing water DOES wash cobwebs away (tag washed_away_by_fluids). Switch off to model servers that change it. */
+		public boolean websWashedAway = true;
+
+		@Override
+		public boolean fluidWashesAway(int x, int y, int z) {
+			BlockTraits t = blocks.get(new Pos(x, y, z));
+			if (t == null) return false;
+			if (t.id().equals("minecraft:cobweb")) return websWashedAway;
+			return io.github.waldas1981.mineprism.core.blocks.BlockKnowledge.washedAwayByFluids(t.id());
+		}
 
 		@Override
 		public boolean fluidCanReplace(int x, int y, int z, boolean water) {

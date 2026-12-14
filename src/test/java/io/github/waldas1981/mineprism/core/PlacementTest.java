@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import io.github.waldas1981.mineprism.core.agent.Agent;
+import io.github.waldas1981.mineprism.core.agent.CobwebEscape;
 import io.github.waldas1981.mineprism.core.agent.ControlIntent;
 import io.github.waldas1981.mineprism.core.agent.PlacementTactics;
 import io.github.waldas1981.mineprism.core.blocks.BlockTraits;
@@ -129,7 +130,6 @@ public class PlacementTest {
 	@Test
 	public void webEscapePutsWaterAboveTheWebAndNeverInTheNether() {
 		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
-		w.websFluidReplaceable = true; // rule set where fluids clear webs (NOT vanilla 26.3, see vanilla test)
 		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
 		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.WATER_BUCKET);
 		sb.inWeb = true;
@@ -221,7 +221,6 @@ public class PlacementTest {
 		Agent a = new Agent(c, log);
 		a.start(0, 42);
 		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
-		w.websFluidReplaceable = true; // rule set where fluids clear webs (NOT vanilla 26.3, see vanilla test)
 		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
 		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6))
 				.slot(3, Fixtures.WATER_BUCKET);
@@ -296,34 +295,126 @@ public class PlacementTest {
 	 * Vanilla 26.3: cobwebs are solid for fluids (Blocks.COBWEB forceSolidOn), so water cannot clear them. The
 	 * agent must not waste the bucket; it cuts the web with shears (preferred) or a sword instead.
 	 */
-	@Test
-	public void vanillaWebIsCutNotWateredAndShearsArePreferred() {
-		AgentConfig c = new AgentConfig();
-		c.targetMode = AgentConfig.TargetMode.NEAREST_PLAYER;
-		Agent a = new Agent(c, new DecisionLog(64));
-		a.start(0, 7);
-		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
-		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
-		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6)).slot(3, Fixtures.WATER_BUCKET)
-				.slot(5, ItemDescriptor.builder("minecraft:shears").count(1, 1).build());
-		sb.inWeb = true;
-		assertEquals(null, tactics(c).webEscape(Fixtures.snapshot(1, sb.build(), w), 1));
-		boolean cut = false;
-		for (int t = 1; t < 40 && !cut; t++) {
-			ControlIntent i = a.tick(Fixtures.snapshot(t, sb.build(), w, Fixtures.player(2, "E", new Vec3d(0.5, 64, 9.5), 20)));
-			assertTrue("must not try water on a vanilla web", i.useOnBlock() == null);
+	/** Runs the agent until it attacks a block (or 60 ticks pass), applying rotations and hotbar selections. */
+	private static Pos runUntilCut(Agent a, Fixtures.SelfBuilder sb, Fixtures.FakeWorld w, EntityView enemy) {
+		for (int t = 1; t < 60; t++) {
+			ControlIntent i = enemy == null ? a.tick(Fixtures.snapshot(t, sb.build(), w))
+					: a.tick(Fixtures.snapshot(t, sb.build(), w, enemy));
+			assertTrue("no water use expected", i.useOnBlock() == null);
 			if (i.rotation() != null) {
 				sb.yaw = i.rotation().yaw();
 				sb.pitch = i.rotation().pitch();
 			}
 			if (i.inventoryOp() instanceof InventoryOp.Select s) sb.selected = s.hotbar();
-			if (i.attackBlock() != null) {
-				assertEquals(new Pos(0, 64, 0), i.attackBlock());
-				assertEquals("shears preferred over the sword", 5, sb.selected);
-				cut = true;
-			}
+			if (i.attackBlock() != null) return i.attackBlock();
 		}
-		assertTrue("web cut", cut);
+		return null;
+	}
+
+	private static boolean logged(DecisionLog log, String text) {
+		for (DecisionLog.Entry e : log.recent(512)) if ((e.summary() + " " + e.facts()).contains(text)) return true;
+		return false;
+	}
+
+	@Test
+	public void withoutWaterTheWebIsCutWithShearsAndTheReasonIsLogged() {
+		AgentConfig c = new AgentConfig();
+		c.targetMode = AgentConfig.TargetMode.NEAREST_PLAYER;
+		DecisionLog log = new DecisionLog(512);
+		Agent a = new Agent(c, log);
+		a.start(0, 7);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
+		// Surrounded by stone at head height so stepping out is impossible: tools are the only way.
+		for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) w.set(d[0], 64, d[1], Fixtures.FakeWorld.STONE);
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6))
+				.slot(5, ItemDescriptor.builder("minecraft:shears").count(1, 1).build());
+		sb.inWeb = true;
+		PlacementTactics pt = tactics(c);
+		assertEquals(null, pt.webEscape(Fixtures.snapshot(1, sb.build(), w), 1));
+		assertEquals("no water bucket", pt.webWaterReason());
+		assertEquals(new Pos(0, 64, 0), runUntilCut(a, sb, w, Fixtures.player(2, "E", new Vec3d(0.5, 64, 9.5), 20)));
+		assertEquals("shears preferred over the sword", 5, sb.selected);
+		assertTrue(logged(log, "cobweb escape: shears"));
+		assertTrue("the decision says why water was not used", logged(log, "water: no water bucket"));
+		assertTrue("and why the sword lost", logged(log, "sword ~9t (costs 2 durability per web)"));
+	}
+
+	@Test
+	public void emptyBucketNetherLavaAndModdedServersAreExplainedNotAttempted() {
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(3, Fixtures.BUCKET);
+		sb.inWeb = true;
+		sb.pitch = 80;
+		PlacementTactics pt = tactics(new AgentConfig());
+		assertEquals(null, pt.webEscape(Fixtures.snapshot(1, sb.build(), w), 1));
+		assertEquals("bucket is empty", pt.webWaterReason());
+
+		sb.slot(3, Fixtures.WATER_BUCKET);
+		sb.dimension = "minecraft:the_nether";
+		assertEquals(null, pt.webEscape(Fixtures.snapshot(1, sb.build(), w), 1));
+		assertTrue(pt.webWaterReason(), pt.webWaterReason().startsWith("water evaporates here"));
+		sb.dimension = "minecraft:overworld";
+
+		w.websWashedAway = false; // a server/data pack that removed cobweb from washed_away_by_fluids
+		assertEquals(null, pt.webEscape(Fixtures.snapshot(1, sb.build(), w), 1));
+		assertEquals("these webs are not washed away by water here", pt.webWaterReason());
+		w.websWashedAway = true;
+
+		// Lava beside every candidate cell: water + lava makes stone around the player, so no water.
+		w.source(0, 66, 0, Fixtures.FakeWorld.LAVA);
+		for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) w.source(d[0] * 2, 64, d[1] * 2, Fixtures.FakeWorld.LAVA);
+		assertEquals(null, pt.webEscape(Fixtures.snapshot(1, sb.build(), w), 1));
+		assertEquals("lava next to every water cell", pt.webWaterReason());
+	}
+
+	@Test
+	public void cobwebEscapeRankingIsWaterFirstAndPearlOnlyUnderThreat() {
+		// Water available: wins against grounded shears (8 vs 9 ticks) and against a sword.
+		CobwebEscape.Choice c = CobwebEscape.choose(new CobwebEscape.Inputs(1, true, true, true, true, 1.0, true, null,
+				Double.NaN, true, true, true));
+		assertEquals(CobwebEscape.Option.WATER_FLOW, c.option());
+		assertEquals(CobwebEscape.Option.SHEARS, c.ranked().get(1).option());
+		// No water, airborne (mining 5x slower), a free side 0.8 blocks away: walking out is faster than cutting.
+		c = CobwebEscape.choose(new CobwebEscape.Inputs(1, false, true, false, true, 1.0, false, "no water bucket", 0.8,
+				true, true, false));
+		assertEquals(CobwebEscape.Option.STEP_OUT, c.option());
+		assertTrue(c.explain(), c.explain().contains("pearl: kept for emergencies"));
+		// Grounded, sword only: the sword beats a 32-tick walk.
+		c = CobwebEscape.choose(new CobwebEscape.Inputs(1, true, true, false, true, 1.0, false, "x", 0.8, false, false,
+				false));
+		assertEquals(CobwebEscape.Option.SWORD, c.option());
+		// Nearly broken sword is not used; block breaking off; boxed in; threat close: the pearl.
+		c = CobwebEscape.choose(new CobwebEscape.Inputs(2, false, false, true, true, 0.01, false, "x", Double.NaN, true,
+				true, true));
+		assertEquals(CobwebEscape.Option.PEARL, c.option());
+		assertTrue(c.explain().contains("cutting: block breaking disabled"));
+		// Nothing at all.
+		c = CobwebEscape.choose(new CobwebEscape.Inputs(1, true, false, false, false, 1, false, "x", Double.NaN, false,
+				false, true));
+		assertEquals(CobwebEscape.Option.NONE, c.option());
+	}
+
+	@Test
+	public void stepOutFindsTheNearestFreeSideAndAvoidsEdgesAndWebs() {
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
+		w.set(0, 65, 0, Fixtures.FakeWorld.WEB);
+		w.set(-1, 64, 0, Fixtures.FakeWorld.WEB); // west webbed
+		w.set(0, 64, 1, Fixtures.FakeWorld.STONE); // south blocked
+		w.set(1, 63, 0, BlockTraits.AIR); // east is a hole: no stepping off an edge
+		w.set(1, 62, 0, BlockTraits.AIR);
+		w.set(1, 61, 0, BlockTraits.AIR);
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder();
+		sb.pos = new Vec3d(0.4, 64, 0.5);
+		CobwebEscape.StepOut o = CobwebEscape.stepOut(w, sb.build().box());
+		assertNotNull(o);
+		assertEquals(0, o.direction().x(), 1e-9);
+		assertEquals(-1, o.direction().z(), 1e-9); // north is the only free side
+		assertEquals(0.8, o.distance(), 0.01);
+		w.set(0, 64, -1, Fixtures.FakeWorld.STONE);
+		assertEquals(null, CobwebEscape.stepOut(w, sb.build().box()));
 	}
 
 	/** Regression (real client, scenario 11): a click at the very edge of a face missed into the neighbour block. */

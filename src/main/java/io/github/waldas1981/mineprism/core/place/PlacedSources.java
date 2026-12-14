@@ -218,6 +218,12 @@ public final class PlacedSources {
 		return n;
 	}
 
+	/** True if an entry whose purpose starts with the prefix is still awaiting confirmation. */
+	public boolean pending(String purposePrefix) {
+		for (Entry e : entries) if (e.status == Status.PENDING && e.purpose.startsWith(purposePrefix)) return true;
+		return false;
+	}
+
 	public boolean pendingAny() {
 		for (Entry e : entries) if (e.status == Status.PENDING || e.status == Status.RECOVERING) return true;
 		return false;

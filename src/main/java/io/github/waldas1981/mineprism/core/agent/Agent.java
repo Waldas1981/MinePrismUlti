@@ -424,7 +424,7 @@ public final class Agent {
 				if (target != null) aimPoint = target.eye();
 			}
 			case RECOVER -> {
-				Object[] r = recover(snap, b);
+				Object[] r = recover(snap, target, b);
 				aimPoint = (Vec3d) r[0];
 				hold = (ItemRole) r[1];
 			}
@@ -1083,11 +1083,25 @@ public final class Agent {
 	 * against fire; (2) taking our own water/lava back when no immediate threat; (3) opportunistic offence —
 	 * cobweb at the opponent's feet (also as a combo breaker), lava at the opponent's feet.
 	 */
+	private CobwebEscape.Option lastWebChoice;
+	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
+
 	private PlacementTactics.Plan reflexPlan(Snapshot snap, EntityView t, Goal g, Situation sit) {
 		SelfView s = snap.self();
 		if (tick - lastPlaceTick < 5) return null; // vanilla right-click delay is 4 ticks
 		PlacementTactics.Plan p = null;
-		if (g == Goal.RECOVER) p = placement.webEscape(snap, tick);
+		if (g == Goal.RECOVER) {
+			p = placement.webEscape(snap, tick);
+			if (p != null) {
+				// Water-first, unless a fallback is clearly faster (e.g. already at the web's edge).
+				CobwebEscape.Choice c = CobwebEscape.choose(webInputs(snap, t, true, CobwebEscape.stepOut(snap.world(), s.box())));
+				logWebChoice(c);
+				if (c.option() != CobwebEscape.Option.WATER_FLOW) {
+					placement.cancelWebWatch();
+					p = null;
+				}
+			}
+		}
 		if (p == null && s.onFire() && g != Goal.HEAL) p = placement.extinguish(snap, tick);
 		if (p != null) return p;
 		boolean threat = t != null && sit.distance() < 2.5 && sit.targetAttackingUs();
@@ -1173,23 +1187,9 @@ public final class Agent {
 		b.jump = st.jump() || (s.horizontalCollision() && s.onGround());
 		b.sprint = b.forward && s.food() > 6;
 		// Ender pearl away from the threat when allowed and the threat is close.
-		if (config.allowPearls && hasRole(s, ItemRole.ENDER_PEARL) && s.cooldown("minecraft:ender_pearl") <= 0
-				&& t.pos().distanceTo(s.pos()) < 6 && tick - lastUseOnceTick > 40) {
-			Vec3d away = s.pos().sub(t.pos()).horizontal().normalize();
-			double yaw = Math.toDegrees(Math.atan2(-away.x(), away.z()));
-			Pos landing = Pos.of(s.pos().add(away.scale(18)));
-			double ground = snap.world().groundBelow(landing.x() + 0.5, s.pos().y() + 6, landing.z() + 0.5, 16);
-			BlockTraits lt = Double.isNaN(ground) ? BlockTraits.AIR
-					: snap.world().traitsAt(landing.x(), (int) Math.floor(ground) - 1, landing.z());
-			if (!Double.isNaN(ground) && !lt.hazardous() && s.pos().y() - ground < 6) {
-				b.rotation = new Rotation(yaw, -25.0);
-				if (Math.abs(Angles.wrap(yaw - s.yaw())) < 8 && Math.abs(s.pitch() + 25) < 6) {
-					b.useOnce = true;
-					log.add(tick, DecisionLog.Kind.ACTION, "pearl away from threat", "landing≈" + landing, Double.NaN);
-				}
-				b.label("escape: pearl");
-				return new Object[] {null, ItemRole.ENDER_PEARL};
-			}
+		if (t.pos().distanceTo(s.pos()) < 6) {
+			Object[] r = pearlAway(snap, t, b, "pearl away from threat");
+			if (r != null) return r;
 		}
 		b.label(String.format("escape (%.1fm from %s)", t.pos().distanceTo(s.pos()), t.name()));
 		return new Object[] {s.eye().add(dir.scale(6)), bestMeleeRole(s)};
@@ -1218,7 +1218,99 @@ public final class Agent {
 		return aimPoint;
 	}
 
-	private Object[] recover(Snapshot snap, ControlIntent.Builder b) {
+	/** Inputs for {@link CobwebEscape} from the current snapshot. */
+	private CobwebEscape.Inputs webInputs(Snapshot snap, EntityView t, boolean waterPlan, CobwebEscape.StepOut out) {
+		SelfView s = snap.self();
+		double swordDur = 1;
+		for (int i = 0; i <= 40; i++) {
+			ItemDescriptor d = s.slot(i);
+			if (ItemClassifier.roles(d).contains(ItemRole.SWORD)) swordDur = Math.min(swordDur, d.durabilityFraction());
+		}
+		boolean threat = t != null && t.pos().distanceTo(s.pos()) < 6;
+		return new CobwebEscape.Inputs(Math.max(1, CobwebEscape.webCells(snap.world(), s.box()).size()), s.onGround(),
+				config.allowBlockBreaking, hasRole(s, ItemRole.SHEARS), hasRole(s, ItemRole.SWORD), swordDur, waterPlan,
+				placement.webWaterReason(), out == null ? Double.NaN : out.distance(), config.allowPearls,
+				hasRole(s, ItemRole.ENDER_PEARL) && s.cooldown("minecraft:ender_pearl") <= 0, threat);
+	}
+
+	private void logWebChoice(CobwebEscape.Choice c) {
+		if (c.option() == lastWebChoice && tick - lastWebChoiceLog < 60) return;
+		lastWebChoice = c.option();
+		lastWebChoiceLog = tick;
+		log.add(tick, DecisionLog.Kind.ACTION, "cobweb escape: " + c.option().name().toLowerCase(java.util.Locale.ROOT),
+				c.explain(), c.etaTicks());
+	}
+
+	/**
+	 * Executes the best non-water cobweb escape (shears, sword, stepping out, pearl under threat). Returns null
+	 * when nothing works so the generic leave-hazard walk takes over.
+	 */
+	private Object[] webFallback(Snapshot snap, EntityView t, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (placement.webWaterInFlight()) {
+			b.label("recover: waiting for the water to wash the web away");
+			return new Object[] {null, null};
+		}
+		CobwebEscape.StepOut out = CobwebEscape.stepOut(w, s.box());
+		CobwebEscape.Choice c = CobwebEscape.choose(webInputs(snap, t, false, out));
+		logWebChoice(c);
+		switch (c.option()) {
+			case SHEARS, SWORD -> {
+				List<Pos> webs = CobwebEscape.webCells(w, s.box());
+				if (webs.isEmpty()) return null;
+				Pos web = webs.get(0);
+				for (Pos p : webs) if (p.y() < web.y()) web = p; // feet first: the body is free soonest
+				ItemRole tool = c.option() == CobwebEscape.Option.SHEARS ? ItemRole.SHEARS : ItemRole.SWORD;
+				b.attackBlock = web;
+				b.label("recover: cut cobweb (" + tool.name().toLowerCase(java.util.Locale.ROOT) + ")");
+				return new Object[] {new Vec3d(web.x() + 0.5, web.y() + 0.5, web.z() + 0.5), tool};
+			}
+			case PEARL -> {
+				Object[] r = pearlAway(snap, t, b, "pearl out of cobweb");
+				if (r != null) return r;
+				if (out == null) return null;
+				Movement.steer(b, s.yaw(), out.direction());
+				b.label("recover: step out of cobweb (pearl landing unsafe)");
+				return new Object[] {s.eye().add(out.direction().scale(4)), null};
+			}
+			case STEP_OUT -> {
+				Movement.steer(b, s.yaw(), out.direction());
+				b.jump = false; // jumping in a web wastes time (vertical speed x0.05)
+				b.sprint = false;
+				b.label(String.format("recover: step out of cobweb (%.2f blocks)", out.distance()));
+				return new Object[] {s.eye().add(out.direction().scale(4)), null};
+			}
+			default -> {
+				return null;
+			}
+		}
+	}
+
+	/** Ender pearl thrown away from the threat onto safe ground within 6 blocks of height; null if not possible. */
+	private Object[] pearlAway(Snapshot snap, EntityView t, ControlIntent.Builder b, String why) {
+		SelfView s = snap.self();
+		if (t == null || !config.allowPearls || !hasRole(s, ItemRole.ENDER_PEARL) || s.cooldown("minecraft:ender_pearl") > 0
+				|| tick - lastUseOnceTick <= 40) {
+			return null;
+		}
+		Vec3d away = s.pos().sub(t.pos()).horizontal().normalize();
+		double yaw = Math.toDegrees(Math.atan2(-away.x(), away.z()));
+		Pos landing = Pos.of(s.pos().add(away.scale(18)));
+		double ground = snap.world().groundBelow(landing.x() + 0.5, s.pos().y() + 6, landing.z() + 0.5, 16);
+		BlockTraits lt = Double.isNaN(ground) ? BlockTraits.AIR
+				: snap.world().traitsAt(landing.x(), (int) Math.floor(ground) - 1, landing.z());
+		if (Double.isNaN(ground) || lt.hazardous() || s.pos().y() - ground >= 6) return null;
+		b.rotation = new Rotation(yaw, -25.0);
+		if (Math.abs(Angles.wrap(yaw - s.yaw())) < 8 && Math.abs(s.pitch() + 25) < 6) {
+			b.useOnce = true;
+			log.add(tick, DecisionLog.Kind.ACTION, why, "landing≈" + landing, Double.NaN);
+		}
+		b.label("escape: pearl");
+		return new Object[] {null, ItemRole.ENDER_PEARL};
+	}
+
+	private Object[] recover(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
 		// Water-bucket clutch.
@@ -1251,17 +1343,10 @@ public final class Agent {
 			return new Object[] {null, ItemRole.WATER_BUCKET};
 		}
 		// (Picking the clutch water back up is handled by the verified recovery reflex, see PlacementTactics.)
-		// Cobweb: cut it with a sword if allowed, otherwise walk out.
+		// Cobweb, when the water reflex did not run (see reflexPlan): ranked fallbacks with a logged reason.
 		if (s.inWeb()) {
-			Pos feet = Pos.of(s.pos());
-			Pos web = w.traitsAt(feet.x(), feet.y(), feet.z()).id().equals("minecraft:cobweb") ? feet : feet.offset(0, 1, 0);
-			// Shears or a sword cut a web in 0.4 s (minecraft.wiki/w/Cobweb); shears do not cost sword durability.
-			ItemRole tool = hasRole(s, ItemRole.SHEARS) ? ItemRole.SHEARS : hasRole(s, ItemRole.SWORD) ? ItemRole.SWORD : null;
-			if (config.allowBlockBreaking && tool != null) {
-				b.attackBlock = web;
-				b.label("recover: cut cobweb (" + tool.name().toLowerCase() + ")");
-				return new Object[] {new Vec3d(web.x() + 0.5, web.y() + 0.5, web.z() + 0.5), tool};
-			}
+			Object[] r = webFallback(snap, t, b);
+			if (r != null) return r;
 		}
 		// Leave lava/fire/damaging blocks: walk to the nearest safe standing spot.
 		Pos start = Pos.of(s.pos());

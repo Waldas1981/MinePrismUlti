@@ -108,6 +108,20 @@ public final class BlockKnowledge {
 				slow, dmg, m.blastResistance(), negateFall, bouncy, m.replaceable(), breaksInstantly, unknown);
 	}
 
+	/**
+	 * Offline fallback for the 26.3 block tag {@code minecraft:washed_away_by_fluids} (VanillaBlockTagsProvider,
+	 * read via API probe round 9): the combat-relevant members only. The client uses the live tag instead, which
+	 * also reflects data packs.
+	 */
+	public static boolean washedAwayByFluids(String id) {
+		return switch (id) {
+			case "minecraft:cobweb", "minecraft:snow", "minecraft:fire", "minecraft:soul_fire", "minecraft:torch",
+					"minecraft:wall_torch", "minecraft:redstone_wire", "minecraft:rail", "minecraft:end_rod",
+					"minecraft:tripwire", "minecraft:lever" -> true;
+			default -> false;
+		};
+	}
+
 	/** Additional pathing cost for having the feet in a block with these traits (∞ = forbidden). */
 	public static double pathCost(BlockTraits t, boolean allowWater, boolean allowWebs) {
 		if (t.lava() || t.fire()) return Double.POSITIVE_INFINITY;

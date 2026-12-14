@@ -46,11 +46,23 @@ public interface WorldView extends PathWorld {
 	}
 
 	/**
-	 * True if a fluid may be placed into / flow into the (non-air, non-fluid) block at the position, i.e. vanilla
-	 * {@code BlockState.canBeReplaced(Fluid)}. In vanilla 26.3 this is false for cobwebs ({@code forceSolidOn}),
-	 * so water cannot clear them. Default: unknown → false (conservative).
+	 * True if a bucket may put a fluid <em>into</em> the (non-air, non-fluid) block at the position, i.e. vanilla
+	 * {@code BlockState.canBeReplaced(Fluid)} as checked by {@code BucketItem#emptyContents}. In vanilla 26.3 this is
+	 * false for cobwebs ({@code forceSolidOn} makes them "solid"), so a bucket aimed into a web places the water in
+	 * the neighbouring cell instead. Default: unknown → false (conservative).
 	 */
 	default boolean fluidCanReplace(int x, int y, int z, boolean water) {
 		return false;
+	}
+
+	/**
+	 * True if <em>flowing</em> fluid destroys the block at the position when it spreads into it: vanilla
+	 * {@code FlowingFluid#canHoldAnyFluid}, which in 26.3 is {@code state.is(BlockTags.WASHED_AWAY_BY_FLUIDS)}
+	 * (or a fluid container). Cobwebs are in that tag (API probe round 9), so water placed above or beside a web
+	 * flows in and removes it, dropping string. Default: the curated list in {@link
+	 * io.github.waldas1981.mineprism.core.blocks.BlockKnowledge#washedAwayByFluids}.
+	 */
+	default boolean fluidWashesAway(int x, int y, int z) {
+		return io.github.waldas1981.mineprism.core.blocks.BlockKnowledge.washedAwayByFluids(traitsAt(x, y, z).id());
 	}
 }

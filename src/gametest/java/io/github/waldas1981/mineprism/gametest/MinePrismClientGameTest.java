@@ -261,8 +261,10 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			arena(sp, context);
 
 			step("8 cobweb with water bucket and shears: begin");
-			// 8. Vanilla 26.3 cobwebs are solid for fluids (Blocks.COBWEB forceSolidOn), so water cannot clear them.
-			// The agent must keep its water bucket and cut the web instead (shears preferred over the sword).
+			// 8. Vanilla 26.3: a bucket cannot put water INTO a web (Blocks.COBWEB is forceSolidOn), but flowing water
+			// destroys blocks tagged washed_away_by_fluids, which includes cobweb. Water-first: the agent places the
+			// source above the web, verifies that the web block is gone, then picks the source back up. Shears are in
+			// the inventory as the fallback; the decision log must show water was chosen and why.
 			sp.getServer().runCommand("give @a minecraft:water_bucket");
 			sp.getServer().runCommand("give @a minecraft:shears");
 			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
@@ -271,13 +273,45 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			long[] t0 = new long[1];
 			context.runOnClient(mc -> {
 				check(mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), "setup: no cobweb");
+				check(mc.level.getBlockState(new BlockPos(0, 100, 0)).is(net.minecraft.tags.BlockTags.WASHED_AWAY_BY_FLUIDS),
+						"setup: cobweb is not in washed_away_by_fluids in this version");
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 200);
+			long[] freed = new long[1];
+			context.runOnClient(mc -> {
+				freed[0] = ctl().tick() - t0[0];
+				check(ctl().agent().placementTactics().websRemovedByWater() >= 1 || logContains("removed by water"),
+						"web was not removed by water (last label: " + ctl().agent().lastLabel() + ", log: " + lastLog(6) + ")");
+				step("8 cobweb washed away by water after " + freed[0] + " ticks; decision: " + logLine("cobweb escape:"));
+			});
+			context.waitFor(mc -> mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1 && waterSourcesNear(mc) == 0, 200);
+			context.runOnClient(mc -> {
+				step("8 water picked up again after " + (ctl().tick() - t0[0]) + " ticks; recovered="
+						+ ctl().agent().sources().recoveredCount());
+				ctl().stop("scenario done");
+			});
+
+			step("8b cobweb without water: shears, reason logged: begin");
+			// 8b. No water bucket: the agent ranks shears (8 ticks grounded, no durability cost) over the sword and over
+			// walking out (~33 ticks at web speed) and logs why water was not used.
+			arena(sp, context);
+			sp.getServer().runCommand("give @a minecraft:iron_sword");
+			sp.getServer().runCommand("give @a minecraft:shears");
+			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
 				check(ctl().start(mc) == null, "start failed");
 				t0[0] = ctl().tick();
 			});
 			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 200);
 			context.runOnClient(mc -> {
-				check(mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1, "water bucket was used on a vanilla cobweb");
-				step("8 cobweb cut after " + (ctl().tick() - t0[0]) + " ticks, water bucket kept, label: " + ctl().agent().lastLabel());
+				String decision = logLine("cobweb escape:");
+				check(decision.contains("shears"), "expected shears, decision: " + decision);
+				check(decision.contains("water: no water bucket"), "reason for not using water missing: " + decision);
+				step("8b cobweb cut after " + (ctl().tick() - t0[0]) + " ticks; decision: " + decision);
 				ctl().stop("scenario done");
 			});
 
@@ -451,7 +485,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 16 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 17 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */
@@ -464,6 +498,28 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 		sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
 		sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
 		context.waitTicks(10);
+	}
+
+	private static boolean logContains(String text) {
+		return !logLine(text).isEmpty();
+	}
+
+	/** Newest decision-log line containing the text (summary and facts), or "". */
+	private static String logLine(String text) {
+		var recent = ctl().log().recent(400);
+		for (int i = recent.size() - 1; i >= 0; i--) {
+			var e = recent.get(i);
+			String line = e.summary() + (e.facts() == null || e.facts().isEmpty() ? "" : " | " + e.facts());
+			if (line.contains(text)) return line;
+		}
+		return "";
+	}
+
+	private static String lastLog(int n) {
+		var recent = ctl().log().recent(n);
+		StringBuilder b = new StringBuilder();
+		for (var e : recent) b.append(e.summary()).append("; ");
+		return b.toString();
 	}
 
 	private static int waterSourcesNear(Minecraft mc) {
