@@ -388,8 +388,11 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 
 			step("12 Nether: no water clutch: begin");
 			// 12. Where water evaporates (26.3 environment attribute, the Nether) the clutch would only empty the bucket.
+			// fill only works in loaded chunks: force-load the area first and give the server time to generate it.
+			sp.getServer().runCommand("execute in minecraft:the_nether run forceload add -16 -16 15 15");
+			context.waitTicks(60);
 			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 99 -4 4 99 4 minecraft:netherrack");
-			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 100 -4 4 112 4 minecraft:air");
+			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 100 -4 4 115 4 minecraft:air");
 			sp.getServer().runCommand("clear @a");
 			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
 			sp.getServer().runCommand("give @a minecraft:water_bucket");
@@ -400,7 +403,12 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			sp.getServer().runCommand("execute in minecraft:the_nether run tp @a 0.5 108 0.5 0 0");
 			context.waitFor(mc -> mc.player.getY() > 105, 100);
-			context.waitFor(mc -> mc.player.getY() < 102 && mc.player.onGround(), 120);
+			long[] fallStart = new long[1];
+			context.runOnClient(mc -> fallStart[0] = ctl().tick());
+			context.waitFor(mc -> (mc.player.getY() < 102 && mc.player.onGround()) || ctl().tick() - fallStart[0] > 120, 200);
+			context.runOnClient(mc -> check(mc.player.getY() < 102 && mc.player.onGround(), "Nether fall did not land on the arena floor: y="
+					+ mc.player.getY() + " onGround=" + mc.player.onGround() + " block below="
+					+ mc.level.getBlockState(mc.player.blockPosition().below()).getBlock()));
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
 				check(mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1, "water bucket emptied in the Nether");
@@ -410,6 +418,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				step("12 Nether fall: bucket kept, health " + mc.player.getHealth());
 				ctl().stop("scenario done");
 			});
+			sp.getServer().runCommand("execute in minecraft:the_nether run forceload remove all");
 			sp.getServer().runCommand("execute in minecraft:overworld run tp @a 0.5 100 0.5 0 0");
 			context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.OVERWORLD, 200);
 			context.waitTicks(20);
