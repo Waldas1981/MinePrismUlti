@@ -29,17 +29,17 @@ Evidence: [test-report.md](test-report.md).
 | Requirement | Status | Notes |
 |---|---|---|
 | Key `[` opens the panel, visible in Controls | **G** | scenarios 1–2 |
-| Start / Pause / Resume / Stop | Start, Stop **G**; Pause/Resume U + C | |
+| Start / Pause / Resume / Stop | **G** (pause via manual input, resume via controller) + U | scenarios 3–5b |
 | Stop releases inputs immediately | **G** + U | scenario 4 |
 | Target modes (nearest, lowest HP, crosshair, named, nearest living) | NEAREST_LIVING **G**; others I | `TargetSelector` |
 | Kit auto-detect + manual | U (detection) + I | `KitDetector` |
 | Strategy, humanlike settings, limits, diagnostics, status HUD | C (UI); settings used by the core (U) | `ControlScreen` (5 tabs), `StatusHud` |
 | Menus open → hold still | **G** + U | scenario 5 |
 | Death → stop | **G** + U | scenario 6 |
-| Respawn handling (auto-respawn option) | I | |
-| Disconnect / leave world | weak **G**: the agent was already stopped (by death) when the world closed; stopping a *running* agent on disconnect is I | scenario 7, `onDisconnect` |
+| Respawn handling | manual respawn after death **G**; auto-respawn option I | |
+| Disconnect / leave world | **G** (world closed under a RUNNING agent: STOPPED, inputs released) | scenario 7 |
 | World/dimension change → pause, rescan | I | `AgentController.onLevelChange` (detected by level identity each tick) |
-| Manual input → pause | I | |
+| Manual input → pause | **G** (forward key) | scenario 5b; mouse-look detection is I |
 | Multiplayer permission gate | I | |
 | Exception → stop + release | I | |
 
@@ -97,5 +97,5 @@ Evidence: [test-report.md](test-report.md).
 |---|---|
 | Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation | **54 passing** (local + CI) |
 | Reproducible seeds | U |
-| Integration scenarios | 7 passing in a real client |
+| Integration scenarios | 8 passing in a real client |
 | Break attempts | Partial: decoy names, desync, invalid config, unloaded chunks, budget exhaustion, invulnerability frames, screen/death (unit level) |

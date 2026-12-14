@@ -20,7 +20,7 @@ scripts/local-core-test.sh       # sandbox (after sourcing a toolchain env provi
 
 **Outcomes**
 - Sandbox: `JUnit version 4.13.2 … Time: 0.268  OK (54 tests)`, exit code 0.
-- CI, *Build* run 49351295963 (commit `29ce6a7`) `build-report` check run:
+- CI, *Build* runs 49351295963 (`29ce6a7`) and 49352941278 (`bc18227`), `build-report` check run:
   `JUnit: tests=54 failures=0 errors=0 skipped=0`.
 
 | Class | Tests | What it checks (break attempts in *italics*) |
@@ -67,8 +67,9 @@ grep -q MINEPRISM_GAMETEST_PASSED gametest.log
 | 49348552761 | `c8ad9d1` | job green, but **invalid** | Used `runProductionClientGameTest`. The gametest mod was not loaded, so no test ran and the client simply exited. A pass marker was added so this can't happen silently again. |
 | 49350392195 | `ee2701b` | **failed** at scenario 3 | Scenarios 1–2 passed. Scenario 3 asserted input installation synchronously after `start()`, but the controller installs it on the next tick. This was a test bug, not a mod bug. |
 | 49351295963 | `29ce6a7` | **passed**, marker present | All 7 scenarios passed |
+| 49352941278 | `bc18227` | **passed**, marker present | 8 scenarios: added 5b (manual input pauses) and made 7 leave the world while the agent is RUNNING |
 
-Log excerpt from run 49351295963:
+Log excerpt from run 49352941278:
 ```
 Loading Minecraft 26.3 with Fabric Loader 0.19.5
   - mineprism 1.0.0 / - mineprism-gametest
@@ -79,10 +80,11 @@ Using graphics backend Vulkan, using drivers: 1.4.318 llvmpipe Mesa 25.2.8
 [MinePrism gametest] 3 husk health now 13.1119995, attacks issued 1
 [MinePrism gametest] 4 stop releases inputs: begin
 [MinePrism gametest] 5 screen pause: begin
+[MinePrism gametest] 5b manual input pauses: begin
 [MinePrism gametest] 6 death stops agent: begin
 [MinePrism gametest] 7 left world: begin
-[MinePrism gametest] MINEPRISM_GAMETEST_PASSED all 7 scenarios
-BUILD SUCCESSFUL in 1m 15s
+[MinePrism gametest] MINEPRISM_GAMETEST_PASSED all 8 scenarios
+BUILD SUCCESSFUL in 1m 21s
 ```
 
 | # | Scenario | Verified |
@@ -92,10 +94,11 @@ BUILD SUCCESSFUL in 1m 15s
 | 3 | Agent starts in singleplayer (target mode NEAREST_LIVING, seed 12345), installs its input, and lands a real melee hit with a diamond sword on a NoAI husk 4 blocks away (20 → 13.11 HP after 1 attack) | yes (screenshot `0001_mineprism_engaging.png`) |
 | 4 | `stop()` gives STOPPED, keyboard input restored, use key not held | yes |
 | 5 | Opening the inventory: agent stays RUNNING but its label says it's waiting for the screen | yes |
+| 5b | Holding the forward key: agent goes PAUSED and gives input back; after release and `resume()` it is RUNNING again | yes |
 | 6 | `/kill`: agent STOPPED, input released; respawn works | yes |
-| 7 | Leaving the world: agent stays STOPPED | yes, but weak: it was already stopped by scenario 6. Disconnecting while RUNNING was not tested. |
+| 7 | Agent restarted after respawn, then the world is closed while it is RUNNING: agent STOPPED, use key not held | yes |
 
-Screenshots are in the `gametest-screenshots` artifact of run 49351295963. I could not download
+Screenshots are in the `gametest-screenshots` artifact of runs 49351295963 and 49352941278. I could not download
 the artifacts into the sandbox (the blob host is blocked), so **I have not looked at the
 screenshots myself**. The run report confirms only that they exist.
 
