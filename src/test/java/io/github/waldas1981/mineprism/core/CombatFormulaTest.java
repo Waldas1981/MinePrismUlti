@@ -58,6 +58,10 @@ public class CombatFormulaTest {
 		assertEquals(22, MeleeRules.maceBonus(8, false), 1e-9);
 		assertEquals(24, MeleeRules.maceBonus(10, false), 1e-9);
 		assertEquals(0, MeleeRules.maceBonus(10, true), 1e-9);
+		// Density: +0.5 x level per fallen block, only when a smash happens.
+		assertEquals(16 + 0.5 * 5 * 5, MeleeRules.maceBonus(5, false, 5), 1e-9);
+		assertEquals(0, MeleeRules.maceBonus(1.5, false, 5), 1e-9);
+		assertEquals(24, MeleeRules.maceBonus(10, false, 0), 1e-9);
 	}
 
 	@Test

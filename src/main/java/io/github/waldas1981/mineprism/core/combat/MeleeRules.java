@@ -88,6 +88,16 @@ public final class MeleeRules {
 		return 22.0 + fallDistance - 8.0;
 	}
 
+	/**
+	 * Mace smash bonus including Density: +0.5 x level per block fallen (26.3 enchantment definition
+	 * {@code minecraft:density}, smash_damage_per_fallen_block; API probe round 7). Zero when no smash happens.
+	 */
+	public static double maceBonus(double fallDistance, boolean gliding, int densityLevel) {
+		double base = maceBonus(fallDistance, gliding);
+		if (base == 0 || densityLevel <= 0) return base;
+		return base + 0.5 * densityLevel * fallDistance;
+	}
+
 	/** Sharpness bonus (vanilla enchantment definition: 1 + 0.5 per level above the first; 0 at level 0). */
 	public static double sharpnessBonus(int level) {
 		return level <= 0 ? 0 : 0.5 * level + 0.5;

@@ -4,6 +4,7 @@ import io.github.waldas1981.mineprism.core.aim.AimController;
 import io.github.waldas1981.mineprism.core.aim.AimController.Rotation;
 import io.github.waldas1981.mineprism.core.blocks.BlockTraits;
 import io.github.waldas1981.mineprism.core.combat.Ballistics;
+import io.github.waldas1981.mineprism.core.combat.MaceSafety;
 import io.github.waldas1981.mineprism.core.combat.MeleeRules;
 import io.github.waldas1981.mineprism.core.config.AgentConfig;
 import io.github.waldas1981.mineprism.core.config.AgentConfig.KitMode;
@@ -285,7 +286,10 @@ public final class Agent {
 		this.tick = snap.tick();
 		if (state != State.RUNNING) return ControlIntent.NEUTRAL;
 		SelfView self = snap.self();
-		if (self.onGround() || self.inWater()) placedClutchWater = false; // a new fall may clutch again
+		if (self.onGround() || self.inWater()) {
+			placedClutchWater = false; // a new fall may clutch again
+			lastMaceSmash = null;
+		}
 
 		// Lifecycle safety.
 		if (self.spectator()) {
@@ -513,6 +517,16 @@ public final class Agent {
 		boolean hazard = s.inLava() || feetHazard(snap) || s.inWeb(); // traps are escaped even without an opponent
 		boolean fall = !s.onGround() && s.fallDistance() > 5 && s.velocity().y() < -0.6
 				&& !s.inWater() && !s.gliding() && (config.allowWater && hasRole(s, ItemRole.WATER_BUCKET));
+		// Mace: a smash that connects cancels the fall damage, so clutching would throw the hit away. Clutch only
+		// when the smash is not going to reach the target (a miss takes the whole fall damage).
+		MaceSafety.Assessment mace = maceAssessment(snap, t);
+		lastMace = mace;
+		if (fall && mace != null && mace.smashLikely()) {
+			fall = false;
+			maceDecision(true, mace);
+		} else if (fall && mace != null) {
+			maceDecision(false, mace);
+		}
 		boolean ranged = (hasRole(s, ItemRole.BOW) || hasRole(s, ItemRole.CROSSBOW)) && hasRole(s, ItemRole.ARROW);
 		double strength = MeleeRules.strength(s.attackTicker(), s.attackSpeed());
 		boolean ready = strength >= config.minAttackCharge;
@@ -566,6 +580,39 @@ public final class Agent {
 	}
 
 	// ------------------------------------------------------------------ tactics
+
+	private MaceSafety.Assessment lastMace;
+	private Boolean lastMaceSmash;
+
+	/** The latest mace fall assessment (null when not falling with a mace toward a target). */
+	public MaceSafety.Assessment lastMaceAssessment() {
+		return lastMace;
+	}
+
+	/** Falling with a mace (in hand or in the hotbar for the mace kit) toward a target: will the smash connect? */
+	private MaceSafety.Assessment maceAssessment(Snapshot snap, EntityView t) {
+		SelfView s = snap.self();
+		if (t == null || s.onGround() || s.gliding() || s.inWater() || s.velocity().y() >= 0) return null;
+		boolean maceInHand = ItemClassifier.roles(s.mainHand()).contains(ItemRole.MACE);
+		if (!maceInHand && !(kit == KitMode.MACE && hasRole(s, ItemRole.MACE))) return null;
+		double ground = snap.world().groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 64);
+		int n = MaceSafety.ticksToLand(s.pos().y(), s.velocity().y(), Double.isNaN(ground) ? s.pos().y() - 64 : ground, 200);
+		Vec3d at = tracker != null ? tracker.predict(Math.min(n, 40)) : null;
+		Box box = at == null ? t.box() : t.box().move(at.sub(t.pos()));
+		int density = 0;
+		for (int i = 0; i <= 40; i++) {
+			if (ItemClassifier.roles(s.slot(i)).contains(ItemRole.MACE)) density = Math.max(density, s.slot(i).enchant("minecraft:density"));
+		}
+		return MaceSafety.assess(s.pos(), s.velocity(), s.eye().y() - s.pos().y(), s.fallDistance(), ground, box,
+				s.entityReach(), density);
+	}
+
+	private void maceDecision(boolean smash, MaceSafety.Assessment a) {
+		if (lastMaceSmash != null && lastMaceSmash == smash) return;
+		lastMaceSmash = smash;
+		log.add(tick, DecisionLog.Kind.ACTION, smash ? "mace: go for the smash, no clutch" : "mace: smash will miss, clutch",
+				a.describe(), smash ? a.smashBonus() : -a.fallDamage());
+	}
 
 	private ItemRole bestMeleeRole(SelfView s) {
 		if (kit == KitMode.MACE && hasRole(s, ItemRole.MACE)) return ItemRole.MACE;
@@ -760,6 +807,8 @@ public final class Agent {
 	private Object[] chase(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		if (t == null) return new Object[] {null, null};
+		// Falling with a mace onto a reachable target: steer and strike like in ENGAGE (the hit cancels the fall).
+		if (lastMace != null && lastMace.smashLikely()) return engage(snap, t, b);
 		double dist = t.pos().distanceTo(s.pos());
 		boolean visible = snap.world().lineOfSight(s.eye(), t.eye());
 

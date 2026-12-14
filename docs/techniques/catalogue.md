@@ -10,9 +10,9 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 |---|---|
 | catalogued | 10 |
 | researched | 22 |
-| mechanic-verified | 10 |
+| mechanic-verified | 8 |
 | implemented | 7 |
-| tested-unit | 18 |
+| tested-unit | 20 |
 | tested-client | 4 |
 | **total** | **71** |
 
@@ -51,8 +51,8 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 |---|---|---|---|
 | Stun-slam | researched | wiki / medium | Disable the shield with an axe, then hit with a mace smash during the stun. |
 | Mace smash | tested-unit | code / high | Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage. |
-| Density / Breach mace | mechanic-verified | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — The damage model does not include Density or Breach yet. |
-| Mace fall safety | mechanic-verified | code / high | Before a high smash, check the landing: a miss takes the whole fall damage. — Planned for 1.2. |
+| Density / Breach mace | tested-unit | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified. |
+| Mace fall safety | tested-unit | code / high | While falling with a mace, predict landing time and the opponent's position: smash if it will connect (the hit cancels fall damage), otherwise water-clutch because a miss takes the full fall damage. — Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour. |
 | Claim: Wind Burst launch heights | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Exact heights per level not measured. |
 
 ## crystal-anchor

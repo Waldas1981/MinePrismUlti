@@ -868,16 +868,20 @@
    "sources": [
     "probe:7"
    ],
-   "status": "mechanic-verified",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeRules#maceBonus"
+    ],
+    "tests": [
+     "core.CombatFormulaTest#maceBonusPiecewise"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "The damage model does not include Density or Breach yet."
+   "notes": "Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified."
   },
   {
    "id": "mace-fall-safety",
@@ -887,7 +891,7 @@
    "kits": [
     "mace"
    ],
-   "summary": "Before a high smash, check the landing: a miss takes the whole fall damage.",
+   "summary": "While falling with a mace, predict landing time and the opponent's position: smash if it will connect (the hit cancels fall damage), otherwise water-clutch because a miss takes the full fall damage.",
    "prerequisites": [],
    "steps": [],
    "timing": "",
@@ -901,16 +905,22 @@
     "probe:7",
     "https://minecraft.wiki/w/Mace"
    ],
-   "status": "mechanic-verified",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MaceSafety#assess",
+     "core.agent.Agent#maceAssessment"
+    ],
+    "tests": [
+     "core.TacticsTest#maceSmashReplacesTheClutchOnlyWhenTheTargetIsReachable",
+     "core.TacticsTest#maceSafetyFallModel"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Planned for 1.2."
+   "notes": "Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour."
   },
   {
    "id": "wind-charge-launch",

@@ -235,4 +235,71 @@ public class TacticsTest {
 		assertTrue("no clutch in the Nether: the water would evaporate and empty the bucket",
 				!clutches("minecraft:the_nether"));
 	}
+
+	/** Falls from y=80 with a mace in hand and a water bucket; returns {clutched, attacked} and fills the log. */
+	private static boolean[] maceFall(Vec3d enemyPos, DecisionLog log) {
+		AgentConfig c = new AgentConfig();
+		c.targetMode = AgentConfig.TargetMode.NEAREST_PLAYER;
+		Agent a = new Agent(c, log);
+		a.start(0, 13);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		ItemDescriptor mace = ItemDescriptor.builder("minecraft:mace").count(1, 1).durability(0, 500).weapon(6, 0.6)
+				.enchants(java.util.Map.of("minecraft:density", 3)).build();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, mace).slot(1, Fixtures.WATER_BUCKET);
+		sb.onGround = false;
+		sb.attackTicker = 100;
+		boolean clutched = false, attacked = false;
+		double y = 80, vy = 0;
+		for (int t = 1; t <= 80 && y > 64; t++) {
+			sb.pos = new Vec3d(0.5, y, 0.5);
+			sb.fallDistance = 80 - y;
+			sb.vel = new Vec3d(0, vy, 0);
+			EntityView enemy = Fixtures.player(2, "Enemy", enemyPos, 20);
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w, enemy));
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+			if (in.inventoryOp() instanceof InventoryOp.Select sel) sb.selected = sel.hotbar();
+			ItemDescriptor held = sb.inv.get(sb.selected);
+			if (in.useOnce() && held.id().equals("minecraft:water_bucket")) clutched = true;
+			if (in.attackEntity() == 2 && held.id().equals("minecraft:mace")) attacked = true;
+			y = Math.max(64, y + vy);
+			vy = (vy - 0.08) * 0.98;
+		}
+		return new boolean[] {clutched, attacked};
+	}
+
+	@Test
+	public void maceSmashReplacesTheClutchOnlyWhenTheTargetIsReachable() {
+		DecisionLog log = new DecisionLog(256);
+		boolean[] r = maceFall(new Vec3d(0.5, 64, 1.6), log);
+		assertTrue("the smash should be attempted", r[1]);
+		assertFalse("no water clutch when the smash connects (it cancels the fall damage)", r[0]);
+		assertTrue(log.recent(256).stream().anyMatch(e -> e.summary().equals("mace: go for the smash, no clutch")));
+
+		log = new DecisionLog(256);
+		r = maceFall(new Vec3d(12.5, 64, 12.5), log);
+		assertTrue("an unreachable target means a miss: clutch", r[0]);
+		assertTrue(log.recent(256).stream().anyMatch(e -> e.summary().equals("mace: smash will miss, clutch")
+				&& e.facts().contains("out of reach")));
+	}
+
+	@Test
+	public void maceSafetyFallModel() {
+		// From rest, vanilla gravity/drag: 16 blocks takes 21 ticks (y sum of (v-0.08)*0.98 steps).
+		int n = io.github.waldas1981.mineprism.core.combat.MaceSafety.ticksToLand(80, 0, 64, 200);
+		assertTrue("ticks " + n, n >= 20 && n <= 23);
+		assertEquals(0, io.github.waldas1981.mineprism.core.combat.MaceSafety.fallDamage(3), 1e-9);
+		assertEquals(13, io.github.waldas1981.mineprism.core.combat.MaceSafety.fallDamage(16), 1e-9);
+		Box target = Box.ofCenterFeet(new Vec3d(0.5, 64, 1.6), 0.6, 1.8);
+		var ok = io.github.waldas1981.mineprism.core.combat.MaceSafety.assess(new Vec3d(0.5, 72, 0.5), new Vec3d(0, -1, 0),
+				1.62, 8, 64, target, 3.0, 0);
+		assertTrue(ok.describe(), ok.smashLikely());
+		assertEquals(16, ok.landingFall(), 1e-9);
+		var far = io.github.waldas1981.mineprism.core.combat.MaceSafety.assess(new Vec3d(0.5, 72, 0.5), new Vec3d(0, -1, 0),
+				1.62, 8, 64, Box.ofCenterFeet(new Vec3d(10.5, 64, 10.5), 0.6, 1.8), 3.0, 0);
+		assertFalse(far.describe(), far.smashLikely());
+		assertTrue(far.missDistance() > 5);
+	}
 }
