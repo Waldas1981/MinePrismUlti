@@ -76,6 +76,12 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				c.seed = 12345L;
 				String err = ctl().start(mc);
 				check(err == null, "start failed: " + err);
+			});
+			// The input is installed by the controller on the next client tick, not synchronously by start().
+			context.waitTicks(2);
+			context.runOnClient(mc -> {
+				check(ctl().agent().state() == Agent.State.RUNNING,
+						"agent not running: " + ctl().agent().stateReason());
 				check(mc.player.input instanceof AgentInput, "agent input not installed");
 			});
 			context.waitFor(mc -> ctl().agent().attacksIssued() > 0, 600);
