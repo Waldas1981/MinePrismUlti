@@ -111,6 +111,32 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTicks(2);
 
+			step("5a attack button held at resume is ignored: begin");
+			// 5a. Reproduces a user report: the click on our own Start/Resume button reached the game as
+			// "attack held" and paused the agent immediately. Keys already down at start/resume must be ignored
+			// until released; a fresh press must pause; idling must hand control back.
+			context.getInput().holdKey(options -> options.keyAttack);
+			context.waitTick();
+			context.runOnClient(mc -> {
+				ctl().config().pauseOnManualInput = true;
+				ctl().config().autoResumeSeconds = 2;
+				ctl().applyConfig();
+				ctl().pause("test");
+				ctl().resume();
+			});
+			context.waitTicks(10);
+			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING,
+					"held-over attack button paused the agent: " + ctl().agent().stateReason()));
+			context.getInput().releaseKey(options -> options.keyAttack);
+			context.waitTicks(3);
+			context.getInput().holdKey(options -> options.keyAttack);
+			context.waitFor(mc -> ctl().agent().state() == Agent.State.PAUSED, 20);
+			context.runOnClient(mc -> check(ctl().agent().stateReason().contains("attack button"),
+					"wrong reason: " + ctl().agent().stateReason()));
+			context.getInput().releaseKey(options -> options.keyAttack);
+			context.waitFor(mc -> ctl().agent().state() == Agent.State.RUNNING, 80);
+			context.runOnClient(mc -> step("5a fresh click paused, idle took over again"));
+
 			step("5b manual input pauses, then takes over again: begin");
 			// 5b. Holding a movement key pauses the agent and hands control back. While the player keeps
 			// giving input the countdown restarts; once idle for autoResumeSeconds the agent takes over.
@@ -209,7 +235,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 9 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 10 scenarios");
 	}
 
 	private static float huskHealth(Minecraft mc) {

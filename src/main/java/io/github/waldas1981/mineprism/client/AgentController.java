@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
@@ -52,6 +53,11 @@ public final class AgentController {
 	private long autoResumeAt = -1;
 	private float idleYaw = Float.NaN, idlePitch = Float.NaN;
 	private int idleSlot = -1;
+	/**
+	 * Keys already held when the agent started/resumed or a screen closed (e.g. the mouse click on our own
+	 * Start button reaches the game as "attack held"). They only count as manual input after being released.
+	 */
+	private final boolean[] staleKeys = new boolean[8];
 	private double avgTickMicros;
 	private String lastError = "";
 
@@ -120,6 +126,7 @@ public final class AgentController {
 		agent.start(tick, seed);
 		resetMouseDetection();
 		autoResumeAt = -1;
+		markKeysStale(mc);
 		saveConfig();
 		return null;
 	}
@@ -134,6 +141,7 @@ public final class AgentController {
 		autoResumeAt = -1;
 		agent.resume(tick);
 		resetMouseDetection();
+		markKeysStale(Minecraft.getInstance());
 	}
 
 	public void stop(String reason) {
@@ -276,13 +284,18 @@ public final class AgentController {
 	 * jitter does not count) restarts the take-over countdown.
 	 */
 	private String playerActive(Minecraft mc) {
-		var o = mc.options;
 		// Sprint and sneak are left out on purpose: with the vanilla "toggle" options they report down permanently.
-		if (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()) {
-			return "movement key";
+		if (mc.gui.screen() != null) {
+			markKeysStale(mc);
+			return "screen open";
 		}
-		if (o.keyAttack.isDown() || o.keyUse.isDown() || o.keyPickItem.isDown()) return "mouse button";
-		if (mc.gui.screen() != null) return "screen open";
+		KeyMapping[] k = watchedKeys(mc);
+		for (int i = 0; i < 5; i++) {
+			if (freshlyDown(k, i)) return "movement key";
+		}
+		for (int i = 5; i < k.length; i++) {
+			if (freshlyDown(k, i)) return "mouse button";
+		}
 		if (mc.player.isDeadOrDying()) return "dead";
 		int slot = mc.player.getInventory().getSelectedSlot();
 		float yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
@@ -295,6 +308,26 @@ public final class AgentController {
 		if (slotChanged) return "hotbar";
 		if (turned) return "mouse look";
 		return null;
+	}
+
+	private static KeyMapping[] watchedKeys(Minecraft mc) {
+		var o = mc.options;
+		return new KeyMapping[] {o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyAttack, o.keyUse, o.keyPickItem};
+	}
+
+	private void markKeysStale(Minecraft mc) {
+		if (mc == null || mc.options == null) return;
+		KeyMapping[] k = watchedKeys(mc);
+		for (int i = 0; i < k.length; i++) staleKeys[i] = k[i].isDown();
+	}
+
+	/** True if key {@code i} is down and has been released at least once since it was marked stale. */
+	private boolean freshlyDown(KeyMapping[] k, int i) {
+		if (!k[i].isDown()) {
+			staleKeys[i] = false;
+			return false;
+		}
+		return !staleKeys[i];
 	}
 
 	private void resetMouseDetection() {
@@ -318,16 +351,15 @@ public final class AgentController {
 	 * not pause.
 	 */
 	private String manualInput(Minecraft mc) {
-		var o = mc.options;
-		if (o.keyUp.isDown()) return "forward key";
-		if (o.keyDown.isDown()) return "back key";
-		if (o.keyLeft.isDown()) return "left key";
-		if (o.keyRight.isDown()) return "right key";
-		if (o.keyJump.isDown()) return "jump key";
-		if (o.keyAttack.isDown()) return "attack button";
 		if (mc.gui.screen() != null || mc.player.isDeadOrDying()) {
 			resetMouseDetection();
+			markKeysStale(mc);
 			return null;
+		}
+		KeyMapping[] k = watchedKeys(mc);
+		String[] names = {"forward key", "back key", "left key", "right key", "jump key", "attack button"};
+		for (int i = 0; i < names.length; i++) {
+			if (freshlyDown(k, i)) return names[i];
 		}
 		if (!config.pauseOnMouseLook || Float.isNaN(lastSetYaw) || tick < mouseGraceUntil) {
 			mouseAccum = 0f;
