@@ -9,6 +9,11 @@ permissions:
   contents: read
   checks: write   # publishes short CI reports as check runs (readable via the REST API)
 
+# A newer push to the same branch cancels the older run instead of competing with it for Maven Central.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -21,10 +26,24 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Also save the dependency cache from working branches: without it every run downloads everything
+          # from Maven Central, which often answers HTTP 429.
+          cache-read-only: false
       - name: Build and unit-test
         run: |
           set -o pipefail
-          ./gradlew build --stacktrace 2>&1 | tee build.log || {
+          # Retry only dependency-download failures (HTTP 429 / "Could not GET"), never compile or test failures.
+          ok=0
+          for attempt in 1 2 3; do
+            if ./gradlew build --stacktrace 2>&1 | tee build.log; then ok=1; break; fi
+            if [ "$attempt" -lt 3 ] && grep -qE "status code 429|Could not GET|Could not HEAD" build.log \
+                && ! grep -qE "Compilation failed|There were failing tests|error: " build.log; then
+              echo "::warning::dependency download failed (attempt $attempt), retrying"; sleep $((attempt * 60)); continue
+            fi
+            break
+          done
+          [ "$ok" = 1 ] || {
             # Surface compiler/test errors as an annotation (raw logs are not always accessible).
             grep -E -A4 "error:|FAILED|Exception|What went wrong" build.log | head -300 > errors.txt || true
             python3 scripts/annotate_tail.py "gradle build" errors.txt 300
@@ -69,6 +88,10 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Also save the dependency cache from working branches: without it every run downloads everything
+          # from Maven Central, which often answers HTTP 429.
+          cache-read-only: false
       - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
       - name: Prepare run directory (EULA, graphics backend)
         run: |
@@ -81,7 +104,16 @@ jobs:
       - name: Run client game tests in a real 26.3 client (XVFB)
         run: |
           set -o pipefail
-          xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log || {
+          ok=0
+          for attempt in 1 2 3; do
+            if xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --stacktrace 2>&1 | tee gametest.log; then ok=1; break; fi
+            if [ "$attempt" -lt 3 ] && grep -qE "status code 429|Could not GET|Could not HEAD" gametest.log \
+                && ! grep -qE "MinePrism gametest|AssertionError" gametest.log; then
+              echo "::warning::dependency download failed (attempt $attempt), retrying"; sleep $((attempt * 60)); continue
+            fi
+            break
+          done
+          [ "$ok" = 1 ] || {
             grep -E -B2 -A8 "AssertionError|Exception|FAILED|What went wrong|MinePrism gametest" gametest.log | head -300 > errors.txt || true
             python3 scripts/annotate_tail.py "client gametest" errors.txt 300
             exit 1
