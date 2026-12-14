@@ -314,7 +314,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			arena(sp, context);
 			sp.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:strong_healing\"}]");
 			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
-			sp.getServer().runCommand("damage @a 12 minecraft:generic");
+			sp.getServer().runCommand("damage @p 12 minecraft:generic");
 			context.waitTicks(5);
 			float[] hp = new float[1];
 			context.runOnClient(mc -> {
