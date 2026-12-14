@@ -1,0 +1,95 @@
+plugins {
+	// Minecraft 26.x ships unobfuscated, so the non-remapping "fabric-loom" plugin is used
+	// (the same plugin id Fabric API's own build-logic applies for 26.3).
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Loom adds the Fabric, Mojang and Maven Central repositories automatically.
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// Required at runtime: key mappings, client tick/connection events, HUD API, client game tests.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// The pure-Java decision core (io.github.waldas1981.mineprism.core) is unit tested with JUnit 4
+	// so the same tests also run outside Gradle (see scripts/local-core-test.sh).
+	testImplementation "junit:junit:${project.junit_version}"
+	// Fabric API must also be on the production client game-test classpath.
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "mineprism-gametest"
+		// This is a client-only mod; there is nothing to test with server game tests.
+		enableGameTests = false
+		enableClientGameTests = true
+		// Accepting the Minecraft EULA is required to start the integrated server in tests.
+		eula = true
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+	it.options.compilerArgs.addAll(["-Xlint:deprecation", "-Xlint:unchecked"])
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+	// Sources jar is produced with the "-sources" classifier and must never be shipped as the mod.
+	withSourcesJar()
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+	from("LICENSE") {
+		rename { "${it}_${projectName}" }
+	}
+}
+
+test {
+	useJUnit()
+	testLogging {
+		events "failed"
+		exceptionFormat "full"
+	}
+}
+
+// Runs the client game tests in a real (production-like) Minecraft 26.3 client.
+// On Linux CI it uses XVFB as a virtual display.
+tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	jvmArgs.add("-Dfabric.client.gametest")
+	// Documented workaround for a network-synchronizer issue on GitHub Actions runners.
+	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
+	useXVFB = true
+}
+
+// Diagnostic helper used by .github/workflows/api-probe.yml.
+tasks.register("printCompileClasspath") {
+	def cp = sourceSets.main.compileClasspath
+	doLast {
+		cp.files.each { println "CP: ${it}" }
+	}
+}

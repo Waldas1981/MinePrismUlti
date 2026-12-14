@@ -1,0 +1,39 @@
+# Developer tool: dumps Minecraft 26.3 / Fabric API signatures and decompiled excerpts
+# requested in probe/requests.txt, encrypted with probe/probe-pubkey.pem, as check runs.
+name: API probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'probe/requests.txt'
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Resolve compile classpath
+        run: ./gradlew printCompileClasspath --stacktrace > cp.txt 2> cp-err.txt || (tail -50 cp-err.txt; exit 1)
+      - name: Decompile Minecraft (only when sources are requested)
+        run: |
+          if grep -qE '^(src|grep) ' probe/requests.txt; then
+            ./gradlew genSources --stacktrace > gen.txt 2>&1 || tail -80 gen.txt
+          fi
+          find ~/.gradle .gradle -name '*sources*.jar' 2>/dev/null > srcjars.txt || true
+          cat srcjars.txt | head -20
+      - name: Run probe
+        run: python3 scripts/api_probe.py probe/requests.txt cp.txt srcjars.txt probe-out.txt && wc -c probe-out.txt
+      - name: Publish (encrypted)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/publish_check.py probe probe-out.txt --encrypt probe/probe-pubkey.pem
