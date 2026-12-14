@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  checks: write   # publishes short CI reports as check runs (readable via the REST API)
 
 jobs:
   build:
@@ -44,6 +45,12 @@ jobs:
             ${{ steps.jar.outputs.path }}
             ${{ steps.jar.outputs.path }}.sha256
           if-no-files-found: error
+      - name: Publish build report
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci_report.py build build.log report.txt && python3 scripts/publish_check.py build-report report.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -71,9 +78,15 @@ jobs:
             python3 scripts/annotate_tail.py "client gametest" errors.txt 300
             exit 1
           }
+      - name: Publish game-test report
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci_report.py gametest gametest.log report.txt && python3 scripts/publish_check.py gametest-report report.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: gametest-screenshots
-          path: build/run/clientGameTest/screenshots
+          path: build/run/**/screenshots/
           if-no-files-found: ignore
