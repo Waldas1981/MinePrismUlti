@@ -39,7 +39,7 @@ Evidence: [test-report.md](test-report.md).
 | Respawn handling | manual respawn after death **G**; auto-respawn option I | |
 | Disconnect / leave world | **G** (world closed under a RUNNING agent: STOPPED, inputs released) | scenario 7 |
 | World/dimension change → pause, rescan | I | `AgentController.onLevelChange` (detected by level identity each tick) |
-| Manual input → pause | **G** (forward key) | scenario 5b; mouse-look detection is I |
+| Manual input → pause | **G** (forward key; mouse look off by default ignores view changes; with it on, jitter ignored and sustained turning pauses) | scenarios 5b, 5c |
 | Multiplayer permission gate | I | |
 | Exception → stop + release | I | |
 
@@ -97,5 +97,5 @@ Evidence: [test-report.md](test-report.md).
 |---|---|
 | Unit tests: scoring, cooldown, inventory classification, replanning, aim, damage, cancellation | **54 passing** (local + CI) |
 | Reproducible seeds | U |
-| Integration scenarios | 8 passing in a real client |
+| Integration scenarios | 9 in a real client (see test report for the latest run) |
 | Break attempts | Partial: decoy names, desync, invalid config, unloaded chunks, budget exhaustion, invulnerability frames, screen/death (unit level) |

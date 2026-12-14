@@ -95,6 +95,7 @@ BUILD SUCCESSFUL in 1m 21s
 | 3 | Agent starts in singleplayer (target mode NEAREST_LIVING, seed 12345), installs its input, and lands a real melee hit with a diamond sword on a NoAI husk 4 blocks away (20 → 13.11 HP after 1 attack) | yes (screenshot `0001_mineprism_engaging.png`) |
 | 4 | `stop()` gives STOPPED, keyboard input restored, use key not held | yes |
 | 5 | Opening the inventory: agent stays RUNNING but its label says it's waiting for the screen | yes |
+| 5c | (v1.0.1) View turned 15°/tick with mouse-look detection off: stays RUNNING. With it on: 1°/tick jitter stays RUNNING, 12°/tick pauses with reason "mouse look" | see v1.0.1 section |
 | 5b | Holding the forward key: agent goes PAUSED and gives input back; after release and `resume()` it is RUNNING again | yes |
 | 6 | `/kill`: agent STOPPED, input released; respawn works | yes |
 | 7 | Agent restarted after respawn, then the world is closed while it is RUNNING: agent STOPPED, use key not held | yes |
@@ -102,6 +103,21 @@ BUILD SUCCESSFUL in 1m 21s
 Screenshots are in the `gametest-screenshots` artifact of runs 49351295963 and 49352941278. I could not download
 the artifacts into the sandbox (the blob host is blocked), so **I have not looked at the
 screenshots myself**. The run report confirms only that they exist.
+
+## 3b. v1.0.1: false "manual input detected" pauses
+
+**User report (2026-12-14):** on a real client (OneClient 2.15.0, Minecraft 26.3) the agent kept
+pausing with "paused: manual input detected". The 1.0.0 detector paused on any view change of more
+than 1.5° per tick that the agent didn't make. A real mouse (small bumps, the cursor jump when the
+mouse is re-grabbed after closing a screen) or a server rotation correction triggers that. The CI
+game test never moves a real mouse, so it missed this.
+
+**Fix:**
+- Mouse-look detection is a separate option, off by default.
+- When it's on, there is a 20-tick grace period after start, resume, closing a screen or respawn,
+  and a decaying sum of un-commanded rotation must exceed 20°.
+- The pause reason names the input, e.g. "manual input detected (forward key)".
+- Game-test scenario 5c covers it. The CI result is recorded in the run table above once available.
 
 ## 4. Not tested (blocked or out of scope)
 

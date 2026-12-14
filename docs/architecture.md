@@ -116,7 +116,8 @@ suspicious properties get a **conservative** path cost, so the pathfinder avoids
 |---|---|
 | Stop button / error / disconnect / client stopping | `stop` → `ActionApplier.release` (keys up, keyboard input restored, using-item released, block breaking stopped) |
 | Any screen open (inventory, chat, pause, our panel) | Agent stays RUNNING but outputs `NEUTRAL` |
-| Manual key or mouse input | PAUSED (if `pauseOnManualInput`) |
+| Manual movement/jump/attack key | PAUSED (if `pauseOnManualInput`); reason names the key |
+| Sustained mouse look | PAUSED only if `pauseOnMouseLook` (off by default): 20-tick grace after start/resume/screens/respawn, decaying sum of un-commanded rotation must exceed 20° |
 | Death | STOPPED (if `stopOnDeath`), otherwise optional auto-respawn |
 | World or dimension change | PAUSED, caches cleared, block scan repeated |
 | Multiplayer without confirmation | refuses to start / stops |
