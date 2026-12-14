@@ -18,6 +18,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 
 CHUNK = 60000
@@ -34,8 +35,14 @@ def post(payload):
         },
         method="POST",
     )
-    with urllib.request.urlopen(req) as r:
-        return json.load(r)["id"]
+    try:
+        with urllib.request.urlopen(req) as r:
+            return json.load(r)["id"]
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")[:500].replace("\n", " ")
+        # Surface the reason as a workflow annotation (readable through the REST API).
+        print(f"::error title=publish_check::HTTP {e.code} {body}")
+        raise
 
 
 def encrypt(data: bytes, pubkey: str) -> str:
