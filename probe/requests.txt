@@ -1,21 +1,14 @@
-# --- round 2: item/projectile/explosion details
-javap net.minecraft.world.item.ItemInstance net.minecraft.core.component.DataComponentHolder net.minecraft.world.item.alchemy.PotionContents net.minecraft.world.item.enchantment.ItemEnchantments net.minecraft.world.food.FoodProperties net.minecraft.world.item.component.Consumable net.minecraft.world.item.equipment.Equippable net.minecraft.world.item.component.DeathProtection net.minecraft.world.item.ItemUseAnimation
-javap net.minecraft.client.gui.screens.inventory.AbstractContainerScreen net.minecraft.client.gui.screens.inventory.InventoryScreen net.minecraft.client.gui.screens.DeathScreen net.minecraft.world.inventory.ContainerInput net.minecraft.world.entity.boss.enderdragon.EndCrystal net.minecraft.world.level.ExplosionDamageCalculator net.minecraft.world.entity.projectile.Projectile net.minecraft.world.entity.projectile.arrow.AbstractArrow
-javap net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase net.minecraft.world.level.block.Blocks net.minecraft.world.item.Items net.minecraft.tags.ItemTags net.minecraft.tags.BlockTags net.minecraft.world.entity.EntityType net.minecraft.world.level.Level
-src net.minecraft.world.entity.projectile.arrow.AbstractArrow (void\stick|applyInertia|applyGravity|getDefaultGravity|setDeltaMovement|getWaterInertia|baseDamage|BASE_DAMAGE|getKnownSpeed|Math\.ceil|isCritArrow) 12
-src net.minecraft.world.entity.projectile.Projectile (shoot|shootFromRotation|getMovementToShoot|uncertainty|0\.0075) 12
-src net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableProjectile (tick|getDefaultGravity|applyGravity|0\.99F|0\.8F) 10
-src net.minecraft.world.entity.Entity (applyGravity|getGravity|getDefaultGravity) 8
-src net.minecraft.world.level.ExplosionDamageCalculator
-src net.minecraft.world.entity.boss.enderdragon.EndCrystal (hurtServer|explode|6\.0F|onDestroyedBy) 12
-src net.minecraft.world.item.EndCrystalItem
-src net.minecraft.world.level.block.BedBlock (useWithoutItem|canSetSpawn|explode|5\.0F|BED_RULE|bedRule) 15
-src net.minecraft.world.item.TridentItem (releaseUsing|getUseDuration|THROW_THRESHOLD|SHOOT_POWER|2\.5F|riptide) 10
-src net.minecraft.world.item.EnderpearlItem
-src net.minecraft.world.level.block.PowderSnowBlock (entityInside|makeStuckInBlock|canEntityWalkOnPowderSnow|getCollisionShape) 8
-src net.minecraft.world.level.block.WebBlock
-src net.minecraft.world.entity.LivingEntity (getJumpPower|jumpFromGround|travel|0\.91F|0\.98F|getFrictionInfluencedSpeed|handleRelativeFrictionAndCalculateMovement|SPRINTING_MODIFIER|0\.2F) 10
-src net.minecraft.world.food.FoodData
-src net.minecraft.world.entity.player.Player (getCurrentItemAttackStrengthDelay|getAttackStrengthScale|resetAttackStrengthTicker|attackStrengthTicker) 6
-grep (class\sEndCrystal|class\sAbstractArrow|class\sThrownTrident|class\sThrownEnderpearl|class\sPrimedTnt|class\sFireworkRocketEntity|enum\sContainerInput|class\sBedBlock)
-grep (PICKUP|QUICK_MOVE|SWAP|CLONE|THROW|QUICK_CRAFT|PICKUP_ALL)\( net/minecraft/world/inventory/ContainerInput
+# --- round 3 (v1.1.0): buckets, fluids, cobweb, splash potions, shields, fps
+javap net.minecraft.world.InteractionResult net.minecraft.world.level.material.FluidState net.minecraft.world.level.ClipContext$Fluid net.minecraft.world.item.BucketItem net.minecraft.client.Minecraft net.minecraft.world.level.block.WebBlock
+javap net.minecraft.world.entity.player.Player net.minecraft.world.item.ItemCooldowns net.minecraft.client.multiplayer.MultiPlayerGameMode
+src net.minecraft.world.item.BucketItem
+src net.minecraft.world.level.material.FlowingFluid (canHoldFluid|canHoldSpecificFluid|canSpreadTo|spreadToSides|isWaterHole|getSlopeDistance|getDropOff|canPassThrough|blocksMotion) 6
+src net.minecraft.world.level.material.WaterFluid (getDropOff|getSlopeFindDistance|canBeReplacedWith) 4
+src net.minecraft.world.level.material.LavaFluid (getDropOff|getSlopeFindDistance|getSpreadDelay|ULTRAWARM|ultraWarm|LAVA_|fizz|canBeReplacedWith) 4
+src net.minecraft.world.level.block.state.BlockBehaviour (canBeReplaced|forceSolidOn|isSolid|blocksMotion) 4
+grep (COBWEB\s*=|COBWEB,) net/minecraft/world/level/block/Blocks
+src net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion (onHit|applySplash|4\.0|16\.0|inflate|getDefaultGravity|distanceToSqr) 6
+grep (getDefaultGravity|shootFromRotation\(this, .*-20) net/minecraft/world/item/(SplashPotionItem|ThrowablePotionItem|LingeringPotionItem)
+grep (disableShield|blockedByItem|BLOCKS_ATTACKS|disableBlockingForSeconds|secondsToDisableBlocking) net/minecraft/world/(entity/LivingEntity|entity/player/Player|item/component/BlocksAttacks|item/AxeItem)
+grep (WATER_EVAPORATES|waterEvaporates|ultraWarm) net/minecraft/world/(item/BucketItem|level/dimension|attribute)
+grep (getFps|fpsString|public int getFps) net/minecraft/client/Minecraft
