@@ -347,8 +347,20 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				check(ctl().start(mc) == null, "start failed");
 				t0[0] = ctl().tick();
 			});
-			context.waitFor(mc -> ctl().agent().sources().confirmedCount() >= 1 && lavaSourcesNear(mc) >= 1, 200);
-			context.runOnClient(mc -> step("11 lava verified after " + (ctl().tick() - t0[0]) + " ticks"));
+			java.util.List<String> uses = new java.util.ArrayList<>();
+			context.waitFor(mc -> {
+				String r = ctl().lastAction();
+				if (r.startsWith("use") && (uses.isEmpty() || !uses.get(uses.size() - 1).equals(r)) && uses.size() < 12) uses.add(r);
+				return (ctl().agent().sources().confirmedCount() >= 1 && lavaSourcesNear(mc) >= 1) || ctl().tick() - t0[0] > 200;
+			}, 260);
+			context.runOnClient(mc -> {
+				if (ctl().agent().sources().confirmedCount() < 1 || lavaSourcesNear(mc) < 1) {
+					step("11 diagnostics: label=" + ctl().agent().lastLabel() + " held=" + mc.player.getMainHandItem() + " uses=" + uses);
+					for (var e : ctl().log().recent(25)) step("11 log " + e.format());
+					check(false, "lava was not placed and verified within 200 ticks");
+				}
+				step("11 lava verified after " + (ctl().tick() - t0[0]) + " ticks; uses " + uses);
+			});
 			context.waitFor(mc -> mc.player.getInventory().countItem(Items.LAVA_BUCKET) == 1 && lavaSourcesNear(mc) == 0, 400);
 			context.runOnClient(mc -> {
 				step("11 lava retrieved after " + (ctl().tick() - t0[0]) + " ticks; player health " + mc.player.getHealth()
