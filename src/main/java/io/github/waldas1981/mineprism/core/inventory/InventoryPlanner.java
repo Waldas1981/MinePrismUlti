@@ -14,7 +14,16 @@ import java.util.Set;
 public final class InventoryPlanner {
 	/** What the tactical layer currently wants. */
 	public record Needs(ItemRole offhand, List<ItemRole> hotbarPriority, boolean equipArmor, ItemRole holdNow,
-			boolean opponentBlocking, double minCharge) {
+			boolean opponentBlocking, double minCharge, ItemRole[] layout, boolean sortNow) {
+		public Needs(ItemRole offhand, List<ItemRole> hotbarPriority, boolean equipArmor, ItemRole holdNow,
+				boolean opponentBlocking, double minCharge) {
+			this(offhand, hotbarPriority, equipArmor, holdNow, opponentBlocking, minCharge, new ItemRole[9], false);
+		}
+
+		/** Layout role reserved for hotbar slot {@code i}, or null. */
+		public ItemRole reserved(int i) {
+			return layout == null || i < 0 || i >= layout.length ? null : layout[i];
+		}
 	}
 
 	private InventoryPlanner() {
@@ -51,7 +60,8 @@ public final class InventoryPlanner {
 			int slot = find(s, n.holdNow(), n.opponentBlocking(), n.minCharge());
 			if (slot >= 0 && slot <= 8 && slot != s.selectedSlot()) return Optional.of(new InventoryOp.Select(slot));
 			if (slot > 8 && slot != 40 && allowMoves) {
-				return Optional.of(new InventoryOp.Swap(slot, chooseHotbarTarget(s, n)));
+				int home = homeFor(s, n, n.holdNow());
+				return Optional.of(new InventoryOp.Swap(slot, home >= 0 ? home : chooseHotbarTarget(s, n)));
 			}
 		}
 		if (!allowMoves) return Optional.empty();
@@ -92,11 +102,50 @@ public final class InventoryPlanner {
 			if (hasInHotbar(s, role)) continue;
 			int slot = find(s, role, n.opponentBlocking(), n.minCharge());
 			if (slot > 8 && slot != 40) {
-				int target = chooseHotbarTarget(s, n);
+				int home = homeFor(s, n, role);
+				int target = home >= 0 ? home : chooseHotbarTarget(s, n);
 				if (target >= 0) return Optional.of(new InventoryOp.Swap(slot, target));
 			}
 		}
+
+		// 5. Optional sorting into the configured layout (only when the caller says it is safe).
+		if (n.sortNow()) {
+			for (int i = 0; i <= 8; i++) {
+				ItemRole r = n.reserved(i);
+				if (r == null || ItemClassifier.roles(s.slot(i)).contains(r)) continue;
+				int from = -1;
+				for (int j = 0; j <= 35; j++) {
+					if (j == i || !ItemClassifier.roles(s.slot(j)).contains(r)) continue;
+					// Never take an item out of a slot where it already satisfies that slot's own reservation.
+					if (j <= 8 && n.reserved(j) != null && ItemClassifier.roles(s.slot(j)).contains(n.reserved(j))) continue;
+					from = j;
+					if (j > 8) break; // prefer the main inventory, keeps the hotbar stable
+				}
+				if (from >= 0) return Optional.of(new InventoryOp.Swap(from, i));
+			}
+		}
 		return Optional.empty();
+	}
+
+	/**
+	 * The layout slot for {@code role} if moving something there does not evict an item the current needs rely on
+	 * (empty, or holding nothing from the priority list); otherwise -1.
+	 */
+	static int homeFor(SelfView s, Needs n, ItemRole role) {
+		int home = layoutSlot(n, role);
+		if (home < 0) return -1;
+		ItemDescriptor d = s.slot(home);
+		if (d.isEmpty()) return home;
+		Set<ItemRole> r = ItemClassifier.roles(d);
+		for (ItemRole p : n.hotbarPriority()) if (r.contains(p)) return -1;
+		return home;
+	}
+
+	/** Hotbar slot reserved for {@code role} by the layout, or -1. */
+	static int layoutSlot(Needs n, ItemRole role) {
+		if (role == null) return -1;
+		for (int i = 0; i <= 8; i++) if (n.reserved(i) == role) return i;
+		return -1;
 	}
 
 	static boolean hasInHotbar(SelfView s, ItemRole role) {
@@ -123,7 +172,10 @@ public final class InventoryPlanner {
 				for (int p = 0; p < prio.size(); p++) {
 					if (r.contains(prio.get(p))) value = Math.max(value, 100 - p);
 				}
+				// Reserved slots holding their reserved item are kept unless nothing else is available.
+				if (n.reserved(i) != null && r.contains(n.reserved(i))) value += 50;
 			}
+			if (n.reserved(i) != null && d.isEmpty()) value = -0.5; // empty reserved slot: second choice
 			if (value < bestValue) {
 				bestValue = value;
 				best = i;

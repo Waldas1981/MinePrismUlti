@@ -15,17 +15,19 @@ import io.github.waldas1981.mineprism.core.nav.Pos;
  * @param useOnBlock  block to use the held item on (crystal on obsidian, anchor charge), or null
  * @param useOnFace   face index (0=down,1=up,2=north,3=south,4=west,5=east) for {@code useOnBlock}
  * @param attackBlock block to start/continue breaking (cobweb escape), or null
+ * @param useOnFluid  fluid source to pick up with the held empty bucket (the crosshair must be on it), or null
  */
 public record ControlIntent(boolean forward, boolean back, boolean left, boolean right, boolean jump, boolean sneak,
 		boolean sprint, Rotation rotation, int attackEntity, boolean holdUse, boolean useOnce, Pos useOnBlock,
-		int useOnFace, Pos attackBlock, InventoryOp inventoryOp, boolean respawn, String label) {
+		int useOnFace, Pos attackBlock, InventoryOp inventoryOp, boolean respawn, String label, Pos useOnFluid) {
 
 	public static final ControlIntent NEUTRAL = new ControlIntent(false, false, false, false, false, false, false, null,
-			-1, false, false, null, 1, null, null, false, "idle");
+			-1, false, false, null, 1, null, null, false, "idle", null);
 
 	public boolean isNeutral() {
 		return !forward && !back && !left && !right && !jump && !sneak && !sprint && rotation == null && attackEntity < 0
-				&& !holdUse && !useOnce && useOnBlock == null && attackBlock == null && inventoryOp == null && !respawn;
+				&& !holdUse && !useOnce && useOnBlock == null && attackBlock == null && inventoryOp == null && !respawn
+				&& useOnFluid == null;
 	}
 
 	public static Builder builder() {
@@ -37,7 +39,7 @@ public record ControlIntent(boolean forward, boolean back, boolean left, boolean
 		public boolean forward, back, left, right, jump, sneak, sprint, holdUse, useOnce, respawn;
 		public Rotation rotation;
 		public int attackEntity = -1;
-		public Pos useOnBlock, attackBlock;
+		public Pos useOnBlock, attackBlock, useOnFluid;
 		public int useOnFace = 1;
 		public InventoryOp inventoryOp;
 		public String label = "";
@@ -53,7 +55,7 @@ public record ControlIntent(boolean forward, boolean back, boolean left, boolean
 			if (sprint && !forward) sprint = false;
 			if (sneak) sprint = false;
 			return new ControlIntent(forward, back, left, right, jump, sneak, sprint, rotation, attackEntity, holdUse,
-					useOnce, useOnBlock, useOnFace, attackBlock, inventoryOp, respawn, label);
+					useOnce, useOnBlock, useOnFace, attackBlock, inventoryOp, respawn, label, useOnFluid);
 		}
 	}
 }

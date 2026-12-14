@@ -27,6 +27,7 @@ public final class Fixtures {
 		public final Map<Pos, Integer> anchors = new HashMap<>();
 		public double exposure = 1.0;
 		public boolean losBlocked = false;
+		public final java.util.Set<Pos> sources = new java.util.HashSet<>();
 
 		public static BlockTraits solid(String id) {
 			return new BlockTraits(id, 2, false, false, false, false, 1, 0, id.contains("obsidian") ? 1200 : 6, false, false,
@@ -39,9 +40,41 @@ public final class Fixtures {
 		public static final BlockTraits WEB = new BlockTraits("minecraft:cobweb", 0, false, false, false, false, 0.25, 0, 4,
 				true, false, false, false, false);
 
+		public static final BlockTraits WATER = new BlockTraits("minecraft:water", 0, false, true, false, false, 0.8, 0, 100,
+				true, false, true, false, false);
+
 		public FakeWorld set(int x, int y, int z, BlockTraits t) {
 			blocks.put(new Pos(x, y, z), t);
 			return this;
+		}
+
+		/** Places a fluid source (water or lava traits) and marks it as a source. */
+		public FakeWorld source(int x, int y, int z, BlockTraits t) {
+			set(x, y, z, t);
+			sources.add(new Pos(x, y, z));
+			return this;
+		}
+
+		public FakeWorld clear(int x, int y, int z) {
+			blocks.put(new Pos(x, y, z), BlockTraits.AIR);
+			sources.remove(new Pos(x, y, z));
+			return this;
+		}
+
+		/** Vanilla 26.3: cobwebs are solid for fluids. Tests of hypothetical rule sets may switch this on. */
+		public boolean websFluidReplaceable = false;
+
+		@Override
+		public boolean fluidCanReplace(int x, int y, int z, boolean water) {
+			BlockTraits t = blocks.get(new Pos(x, y, z));
+			if (t == null) return false;
+			if (t.id().equals("minecraft:cobweb")) return websFluidReplaceable;
+			return t.replaceable() && !t.water() && !t.lava();
+		}
+
+		@Override
+		public boolean fluidSource(int x, int y, int z) {
+			return sources.contains(new Pos(x, y, z));
 		}
 
 		@Override
@@ -119,6 +152,13 @@ public final class Fixtures {
 				.tags("minecraft:axes").weapon(dmg, 1.0).disablesBlocking(5).build();
 	}
 
+	public static final ItemDescriptor WATER_BUCKET = ItemDescriptor.builder("minecraft:water_bucket").count(1, 1).build();
+	public static final ItemDescriptor LAVA_BUCKET = ItemDescriptor.builder("minecraft:lava_bucket").count(1, 1).build();
+	public static final ItemDescriptor BUCKET = ItemDescriptor.builder("minecraft:bucket").count(1, 16).build();
+	public static final ItemDescriptor COBWEBS = ItemDescriptor.builder("minecraft:cobweb").count(8, 64).block().build();
+	public static final ItemDescriptor SPLASH_HEAL = ItemDescriptor.builder("minecraft:splash_potion").count(1, 1)
+			.throwablePotion().effects(new ItemDescriptor.Effect("minecraft:instant_health", 1, 1)).build();
+
 	public static final ItemDescriptor TOTEM = ItemDescriptor.builder("minecraft:totem_of_undying").count(1, 1).totem()
 			.build();
 	public static final ItemDescriptor SHIELD = ItemDescriptor.builder("minecraft:shield").count(1, 1).durability(0, 336)
@@ -134,7 +174,8 @@ public final class Fixtures {
 	public static final class SelfBuilder {
 		public Vec3d pos = new Vec3d(0.5, 64, 0.5), vel = Vec3d.ZERO;
 		public double yaw = 0, pitch = 0, health = 20, maxHealth = 20, absorption = 0, armor = 0, toughness = 0;
-		public boolean onGround = true, sprinting = false, inWater, inLava, inWeb, screenOpen, spectator, usingItem;
+		public boolean onGround = true, sprinting = false, inWater, inLava, inWeb, screenOpen, spectator, usingItem, onFire;
+		public String dimension = "minecraft:overworld";
 		public double fallDistance = 0;
 		public int food = 20, attackTicker = 100, selected = 0, useTicks = 0, hurtTime = 0;
 		public double attackDamage = 7, attackSpeed = 1.6;
@@ -156,7 +197,7 @@ public final class Fixtures {
 			return new SelfView(pos, vel, box, 1.62, yaw, pitch, onGround, fallDistance, sprinting, false, inWater, inLava,
 					inWeb, false, false, false, false, health, maxHealth, absorption, food, 5, armor, toughness, attackDamage,
 					attackSpeed, 0.1, 3.0, attackTicker, effects, selected, List.copyOf(inv), usingItem, useTicks, false,
-					cooldowns, "minecraft:overworld", false, spectator, screenOpen, hurtTime);
+					cooldowns, dimension, false, spectator, screenOpen, hurtTime, onFire);
 		}
 	}
 

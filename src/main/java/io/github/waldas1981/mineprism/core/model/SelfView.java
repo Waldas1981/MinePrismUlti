@@ -21,7 +21,7 @@ public record SelfView(Vec3d pos, Vec3d velocity, Box box, double eyeHeight, dou
 		double attackDamage, double attackSpeed, double movementSpeed, double entityReach, int attackTicker,
 		Map<String, Integer> effects, int selectedSlot, List<ItemDescriptor> inventory, boolean usingItem,
 		int useTicks, boolean blocking, Map<String, Double> itemCooldowns, String dimension, boolean creative,
-		boolean spectator, boolean screenOpen, int hurtTime) {
+		boolean spectator, boolean screenOpen, int hurtTime, boolean onFire) {
 
 	public static final int OFFHAND = 40;
 	public static final int ARMOR_FEET = 36, ARMOR_LEGS = 37, ARMOR_CHEST = 38, ARMOR_HEAD = 39;

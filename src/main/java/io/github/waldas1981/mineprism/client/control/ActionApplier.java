@@ -69,6 +69,8 @@ public final class ActionApplier {
 
 		if (intent.useOnBlock() != null) {
 			useOnBlock(mc, p, intent.useOnBlock(), intent.useOnFace());
+		} else if (intent.useOnFluid() != null) {
+			useOnFluid(mc, p, intent.useOnFluid());
 		} else if (intent.useOnce()) {
 			useItem(mc, p);
 		}
@@ -176,6 +178,33 @@ public final class ActionApplier {
 			p.swing(InteractionHand.MAIN_HAND, held.getInteractAnimation(), false);
 		}
 		lastResult = "use on " + str(bp) + " face " + Direction.from3DDataValue(face) + ": " + r;
+		// Like vanilla Minecraft.startUseItem: when the block and the item's useOn both pass (buckets do not
+		// override useOn; they place from their own view raycast in use()), fall through to using the item.
+		if (!(r instanceof InteractionResult.Success) && !(r instanceof InteractionResult.Fail) && !held.isEmpty()) {
+			useItem(mc, p);
+			lastResult = "use on " + str(bp) + " passed → " + lastResult;
+		}
+	}
+
+	/**
+	 * Picks up a fluid source with the held empty bucket. Vanilla's bucket raycasts with SOURCE_ONLY from the
+	 * player's view, so this only fires when that same ray currently ends at the planned source.
+	 */
+	private void useOnFluid(Minecraft mc, LocalPlayer p, Pos pos) {
+		if (p.isHandsBusy() || mc.level == null) return;
+		ItemStack held = p.getItemInHand(InteractionHand.MAIN_HAND);
+		if (!held.is(net.minecraft.world.item.Items.BUCKET)) return;
+		BlockPos bp = new BlockPos(pos.x(), pos.y(), pos.z());
+		Vec3 eye = p.getEyePosition();
+		Vec3 end = eye.add(p.getViewVector(1f).scale(p.blockInteractionRange()));
+		BlockHitResult view = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE,
+				ClipContext.Fluid.SOURCE_ONLY, p));
+		if (view.getType() != HitResult.Type.BLOCK || !view.getBlockPos().equals(bp)) {
+			lastResult = "pickup " + str(bp) + " not under crosshair";
+			return;
+		}
+		useItem(mc, p);
+		lastResult = "pickup " + str(bp) + ": " + lastResult;
 	}
 
 	private void destroyBlock(Minecraft mc, LocalPlayer p, Pos pos) {

@@ -72,6 +72,35 @@ public final class AgentConfig {
 	public boolean allowInventoryMoves = true;
 	public int pathNodeBudget = 3000;
 
+	// Tactics (each still needs the matching permission above)
+	/** Escape cobwebs by placing water so it flows into the web (needs allowWater; not in the Nether). */
+	public boolean waterEscapesWebs = true;
+	/** Pick placed water/lava back up with an empty bucket once it has done its job. */
+	public boolean recoverBuckets = true;
+	/** Place lava at the opponent's predicted feet (needs allowLava). */
+	public boolean offensiveLava = true;
+	/** Ticks a placed lava source is left before it is picked up again (earlier if the opponent left it). */
+	public int lavaRetrieveTicks = 60;
+	/** Place cobwebs at the opponent's predicted feet (needs allowWebs and allowBlockPlacement). */
+	public boolean offensiveWebs = true;
+	/** Minimum ticks between two offensive cobwebs. */
+	public int webCooldownTicks = 40;
+	/** Eat a golden apple / drink missing buff potions before a fight when the opponent is still far away. */
+	public boolean preFightBuffs = true;
+	/** Random delay (0..n ticks) before swapping to the axe against a raised shield (avoids a fixed rhythm). */
+	public int shieldBreakMaxDelay = 4;
+	/** Ignore shields that are raised and lowered rapidly (baiting the axe swap). */
+	public boolean shieldBaitGuard = true;
+	/** Maximum distance from the eye to a block face the agent clicks to place something. */
+	public double placementReach = 4.2;
+
+	// Inventory layout
+	/** Desired hotbar slots 1–9, comma separated (sword, axe, mace, bow, water, lava, bucket, web, heal, potion,
+	 * gapple, egapple, pearl, food, wind, crystal, obsidian, anchor, glowstone, blocks, totem, '-' = free). */
+	public String hotbarLayout = "sword,axe,water,lava,web,heal,gapple,pearl,food";
+	/** Actively move items into the layout slots (only when no opponent is near). Off = layout only reserves. */
+	public boolean sortHotbar = false;
+
 	// Safety / lifecycle
 	public boolean multiplayerPermissionConfirmed = false;
 	public boolean pauseOnManualInput = true;
@@ -86,6 +115,8 @@ public final class AgentConfig {
 	public boolean showHud = true;
 	public boolean explainInChat = false;
 	public boolean verboseLog = false;
+	/** Show decision/perception latency and FPS on the HUD. */
+	public boolean showProfiler = false;
 
 	/** Clamp every numeric field into a sane range. */
 	public AgentConfig validate() {
@@ -104,6 +135,12 @@ public final class AgentConfig {
 		mistakeChance = clamp(mistakeChance, 0, 0.5);
 		pathNodeBudget = (int) clamp(pathNodeBudget, 200, 20000);
 		autoResumeSeconds = (int) clamp(autoResumeSeconds, 0, 60);
+		lavaRetrieveTicks = (int) clamp(lavaRetrieveTicks, 10, 400);
+		webCooldownTicks = (int) clamp(webCooldownTicks, 10, 400);
+		shieldBreakMaxDelay = (int) clamp(shieldBreakMaxDelay, 0, 20);
+		placementReach = clamp(placementReach, 2.0, 4.5);
+		if (hotbarLayout == null) hotbarLayout = "";
+		if (hotbarLayout.length() > 200) hotbarLayout = hotbarLayout.substring(0, 200);
 		if (targetName == null) targetName = "";
 		targetName = targetName.strip();
 		if (targetName.length() > 16) targetName = targetName.substring(0, 16);
@@ -151,6 +188,18 @@ public final class AgentConfig {
 		p.setProperty("allowPotions", Boolean.toString(allowPotions));
 		p.setProperty("allowInventoryMoves", Boolean.toString(allowInventoryMoves));
 		p.setProperty("pathNodeBudget", Integer.toString(pathNodeBudget));
+		p.setProperty("waterEscapesWebs", Boolean.toString(waterEscapesWebs));
+		p.setProperty("recoverBuckets", Boolean.toString(recoverBuckets));
+		p.setProperty("offensiveLava", Boolean.toString(offensiveLava));
+		p.setProperty("lavaRetrieveTicks", Integer.toString(lavaRetrieveTicks));
+		p.setProperty("offensiveWebs", Boolean.toString(offensiveWebs));
+		p.setProperty("webCooldownTicks", Integer.toString(webCooldownTicks));
+		p.setProperty("preFightBuffs", Boolean.toString(preFightBuffs));
+		p.setProperty("shieldBreakMaxDelay", Integer.toString(shieldBreakMaxDelay));
+		p.setProperty("shieldBaitGuard", Boolean.toString(shieldBaitGuard));
+		p.setProperty("placementReach", Double.toString(placementReach));
+		p.setProperty("hotbarLayout", hotbarLayout);
+		p.setProperty("sortHotbar", Boolean.toString(sortHotbar));
 		p.setProperty("multiplayerPermissionConfirmed", Boolean.toString(multiplayerPermissionConfirmed));
 		p.setProperty("pauseOnManualInput", Boolean.toString(pauseOnManualInput));
 		p.setProperty("pauseOnMouseLook", Boolean.toString(pauseOnMouseLook));
@@ -160,6 +209,7 @@ public final class AgentConfig {
 		p.setProperty("showHud", Boolean.toString(showHud));
 		p.setProperty("explainInChat", Boolean.toString(explainInChat));
 		p.setProperty("verboseLog", Boolean.toString(verboseLog));
+		p.setProperty("showProfiler", Boolean.toString(showProfiler));
 		return p;
 	}
 
@@ -202,6 +252,18 @@ public final class AgentConfig {
 		allowPotions = bool(p, "allowPotions", allowPotions);
 		allowInventoryMoves = bool(p, "allowInventoryMoves", allowInventoryMoves);
 		pathNodeBudget = (int) dbl(p, "pathNodeBudget", pathNodeBudget);
+		waterEscapesWebs = bool(p, "waterEscapesWebs", waterEscapesWebs);
+		recoverBuckets = bool(p, "recoverBuckets", recoverBuckets);
+		offensiveLava = bool(p, "offensiveLava", offensiveLava);
+		lavaRetrieveTicks = (int) dbl(p, "lavaRetrieveTicks", lavaRetrieveTicks);
+		offensiveWebs = bool(p, "offensiveWebs", offensiveWebs);
+		webCooldownTicks = (int) dbl(p, "webCooldownTicks", webCooldownTicks);
+		preFightBuffs = bool(p, "preFightBuffs", preFightBuffs);
+		shieldBreakMaxDelay = (int) dbl(p, "shieldBreakMaxDelay", shieldBreakMaxDelay);
+		shieldBaitGuard = bool(p, "shieldBaitGuard", shieldBaitGuard);
+		placementReach = dbl(p, "placementReach", placementReach);
+		hotbarLayout = p.getProperty("hotbarLayout", hotbarLayout);
+		sortHotbar = bool(p, "sortHotbar", sortHotbar);
 		multiplayerPermissionConfirmed = bool(p, "multiplayerPermissionConfirmed", multiplayerPermissionConfirmed);
 		pauseOnManualInput = bool(p, "pauseOnManualInput", pauseOnManualInput);
 		pauseOnMouseLook = bool(p, "pauseOnMouseLook", pauseOnMouseLook);
@@ -211,6 +273,7 @@ public final class AgentConfig {
 		showHud = bool(p, "showHud", showHud);
 		explainInChat = bool(p, "explainInChat", explainInChat);
 		verboseLog = bool(p, "verboseLog", verboseLog);
+		showProfiler = bool(p, "showProfiler", showProfiler);
 		return validate();
 	}
 

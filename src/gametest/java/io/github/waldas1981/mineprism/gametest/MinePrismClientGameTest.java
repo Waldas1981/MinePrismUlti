@@ -17,6 +17,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
 
 /**
  * End-to-end scenarios in a real Minecraft 26.3 client with an integrated server (run with
@@ -62,6 +67,25 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTick();
 
+			step("2a changed key binding: begin");
+			// 2a. The panel follows the player's binding, not a hard-coded key: rebound to O, '[' no longer opens it.
+			context.runOnClient(mc -> {
+				MinePrismClient.openKey().setKey(InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_O));
+				KeyMapping.resetMapping();
+			});
+			context.getInput().pressKey(InputConstants.KEY_LBRACKET);
+			context.waitTicks(5);
+			context.runOnClient(mc -> check(!(mc.gui.screen() instanceof ControlScreen), "'[' still opens the panel after rebinding"));
+			context.getInput().pressKey(InputConstants.KEY_O);
+			context.waitForScreen(ControlScreen.class);
+			context.setScreen(() -> null);
+			context.runOnClient(mc -> {
+				MinePrismClient.openKey().setKey(InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_LBRACKET));
+				KeyMapping.resetMapping();
+			});
+			context.waitTick();
+			step("2a rebinding honoured");
+
 			step("3 engage husk: begin");
 			// 3. Engage a stationary husk (does not burn in daylight) with a sword and land at least one hit.
 			sp.getServer().runCommand("give @a minecraft:diamond_sword");
@@ -89,6 +113,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> step("3 husk health now " + huskHealth(mc) + ", attacks issued "
 					+ ctl().agent().attacksIssued()));
 			context.takeScreenshot("mineprism_engaging");
+			context.runOnClient(mc -> step("3 profile " + ctl().profileSummary()));
 
 			step("4 stop releases inputs: begin");
 			// 4. Stop releases every input immediately.
@@ -212,6 +237,152 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			context.runOnClient(mc -> check(ctl().agent().state() == Agent.State.RUNNING, "resume after 5c failed"));
 
+			// ------------------------------------------------------------------ v1.1 fluid/web/potion scenarios
+			// All on a cleared stone platform at y=99 around (0, 0) with no living target (survival reflexes must
+			// work without an opponent), then one with a stationary husk for offensive lava.
+			context.runOnClient(mc -> {
+				ctl().stop("scenario setup");
+				ctl().config().targetMode = AgentConfig.TargetMode.NEAREST_LIVING;
+				ctl().config().pauseOnManualInput = false;
+				ctl().config().pauseOnMouseLook = false;
+				ctl().config().allowBlockBreaking = true;
+				ctl().config().allowWater = true;
+				ctl().config().placementReach = 4.5;
+				ctl().applyConfig();
+			});
+			arena(sp, context);
+
+			step("8 cobweb with water bucket and shears: begin");
+			// 8. Vanilla 26.3 cobwebs are solid for fluids (Blocks.COBWEB forceSolidOn), so water cannot clear them.
+			// The agent must keep its water bucket and cut the web instead (shears preferred over the sword).
+			sp.getServer().runCommand("give @a minecraft:water_bucket");
+			sp.getServer().runCommand("give @a minecraft:shears");
+			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+			context.waitTicks(5);
+			long[] t0 = new long[1];
+			context.runOnClient(mc -> {
+				check(mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), "setup: no cobweb");
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			context.waitFor(mc -> !mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB), 200);
+			context.runOnClient(mc -> {
+				check(mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1, "water bucket was used on a vanilla cobweb");
+				step("8 cobweb cut after " + (ctl().tick() - t0[0]) + " ticks, water bucket kept, label: " + ctl().agent().lastLabel());
+				ctl().stop("scenario done");
+			});
+
+			step("9 fall clutch and water pickup: begin");
+			// 9. Fall 16 blocks with a water bucket: clutch (place water just before landing), then pick the source
+			// back up and verify the bucket is full again and the source is gone.
+			arena(sp, context);
+			sp.getServer().runCommand("give @a minecraft:water_bucket");
+			sp.getServer().runCommand("tp @a 0.5 116 0.5 0 0");
+			context.runOnClient(mc -> {
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			context.waitFor(mc -> mc.player.onGround() || mc.player.isInWater(), 120);
+			context.waitTicks(3);
+			context.runOnClient(mc -> {
+				step("9 landed with health " + mc.player.getHealth() + " after " + (ctl().tick() - t0[0]) + " ticks; placed sources "
+						+ ctl().agent().sources().confirmedCount());
+				check(mc.player.getHealth() >= 19f, "clutch failed: took fall damage, health " + mc.player.getHealth());
+			});
+			context.waitFor(mc -> mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1 && waterSourcesNear(mc) == 0, 200);
+			context.runOnClient(mc -> {
+				step("9 water picked up again after " + (ctl().tick() - t0[0]) + " ticks; recovered=" + ctl().agent().sources().recoveredCount());
+				check(ctl().agent().sources().recoveredCount() >= 1, "pickup not verified by the agent");
+				ctl().stop("scenario done");
+			});
+
+			step("10 splash heal: begin");
+			// 10. At 8/20 HP with a splash potion of healing II and nobody around, the agent throws it at its own feet.
+			arena(sp, context);
+			sp.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:strong_healing\"}]");
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+			sp.getServer().runCommand("damage @a 12 minecraft:generic");
+			context.waitTicks(5);
+			float[] hp = new float[1];
+			context.runOnClient(mc -> {
+				hp[0] = mc.player.getHealth();
+				check(hp[0] <= 9f, "setup: damage not applied, health " + hp[0]);
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			context.waitFor(mc -> mc.player.getHealth() >= hp[0] + 6f, 160);
+			context.runOnClient(mc -> {
+				check(mc.player.getInventory().countItem(Items.SPLASH_POTION) == 0, "potion not used");
+				step("10 healed " + hp[0] + " -> " + mc.player.getHealth() + " after " + (ctl().tick() - t0[0]) + " ticks");
+				ctl().stop("scenario done");
+			});
+
+			step("11 offensive lava placed and retrieved: begin");
+			// 11. A stationary husk 4 blocks away: lava at its feet (only where the flow cannot reach us), verified,
+			// then picked back up; the agent must not walk into it.
+			arena(sp, context);
+			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+			sp.getServer().runCommand("give @a minecraft:lava_bucket");
+			sp.getServer().runCommand("give @a minecraft:iron_sword");
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+			sp.getServer().runCommand("summon minecraft:husk 0.5 100 4.5 {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
+			context.waitTicks(10);
+			context.runOnClient(mc -> {
+				ctl().config().allowLava = true;
+				ctl().config().offensiveLava = true;
+				ctl().applyConfig();
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			context.waitFor(mc -> ctl().agent().sources().confirmedCount() >= 1 && lavaSourcesNear(mc) >= 1, 200);
+			context.runOnClient(mc -> step("11 lava verified after " + (ctl().tick() - t0[0]) + " ticks"));
+			context.waitFor(mc -> mc.player.getInventory().countItem(Items.LAVA_BUCKET) == 1 && lavaSourcesNear(mc) == 0, 400);
+			context.runOnClient(mc -> {
+				step("11 lava retrieved after " + (ctl().tick() - t0[0]) + " ticks; player health " + mc.player.getHealth()
+						+ ", on fire " + mc.player.isOnFire());
+				check(!mc.player.isInLava(), "agent stands in lava");
+				check(mc.player.getHealth() >= 16f, "agent hurt itself with its lava: health " + mc.player.getHealth());
+				ctl().stop("scenario done");
+				ctl().config().allowLava = false;
+				ctl().config().offensiveLava = true;
+				ctl().applyConfig();
+			});
+			sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+
+			step("12 Nether: no water clutch: begin");
+			// 12. Where water evaporates (26.3 environment attribute, the Nether) the clutch would only empty the bucket.
+			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 99 -4 4 99 4 minecraft:netherrack");
+			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 100 -4 4 112 4 minecraft:air");
+			sp.getServer().runCommand("clear @a");
+			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+			sp.getServer().runCommand("give @a minecraft:water_bucket");
+			sp.getServer().runCommand("execute in minecraft:the_nether run tp @a 0.5 100 0.5 0 0");
+			context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.NETHER, 200);
+			context.waitTicks(40);
+			context.runOnClient(mc -> check(ctl().start(mc) == null, "start in the Nether failed"));
+			context.waitTicks(2);
+			sp.getServer().runCommand("execute in minecraft:the_nether run tp @a 0.5 108 0.5 0 0");
+			context.waitTicks(10);
+			context.waitFor(mc -> mc.player.onGround(), 120);
+			context.waitTicks(3);
+			context.runOnClient(mc -> {
+				check(mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1, "water bucket emptied in the Nether");
+				boolean noted = false;
+				for (var e : ctl().log().recent(40)) noted |= e.summary().contains("water evaporates");
+				check(noted, "no decision-log entry explaining the skipped clutch");
+				step("12 Nether fall: bucket kept, health " + mc.player.getHealth());
+				ctl().stop("scenario done");
+			});
+			sp.getServer().runCommand("execute in minecraft:overworld run tp @a 0.5 100 0.5 0 0");
+			context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.OVERWORLD, 200);
+			context.waitTicks(20);
+			context.runOnClient(mc -> {
+				step("profile " + ctl().profileSummary());
+				check(ctl().start(mc) == null, "restart before scenario 6 failed");
+			});
+			context.waitTicks(2);
+
 			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
@@ -235,7 +406,36 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 10 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 16 scenarios");
+	}
+
+	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */
+	private static void arena(TestSingleplayerContext sp, ClientGameTestContext context) {
+		sp.getServer().runCommand("fill -8 99 -8 8 99 8 minecraft:stone");
+		sp.getServer().runCommand("fill -8 100 -8 8 120 8 minecraft:air");
+		sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+		sp.getServer().runCommand("clear @a");
+		sp.getServer().runCommand("effect clear @a");
+		sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+		sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+		context.waitTicks(10);
+	}
+
+	private static int waterSourcesNear(Minecraft mc) {
+		return sourcesNear(mc, true);
+	}
+
+	private static int lavaSourcesNear(Minecraft mc) {
+		return sourcesNear(mc, false);
+	}
+
+	private static int sourcesNear(Minecraft mc, boolean water) {
+		int n = 0;
+		for (BlockPos p : BlockPos.betweenClosed(-8, 99, -8, 8, 104, 8)) {
+			var f = mc.level.getFluidState(p);
+			if (f.isSource() && f.getType().isSame(water ? Fluids.WATER : Fluids.LAVA)) n++;
+		}
+		return n;
 	}
 
 	private static float huskHealth(Minecraft mc) {

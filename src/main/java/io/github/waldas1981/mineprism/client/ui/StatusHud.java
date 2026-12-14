@@ -36,11 +36,25 @@ public final class StatusHud {
 			int left = controller.autoResumeTicksLeft();
 			if (left >= 0) l2 += " · taking over in " + ((left + 19) / 20) + "s";
 		}
-		int w = Math.max(font.width(l1), Math.max(font.width(l2), font.width(l3))) + 6;
-		int h = (l3.isEmpty() ? 2 : 3) * (font.lineHeight + 1) + 4;
+		java.util.List<String> lines = new java.util.ArrayList<>(java.util.List.of(l1, l2));
+		if (!l3.isEmpty()) lines.add(l3);
+		if (controller.config().showProfiler) {
+			lines.add(String.format("decide p95 %.2f ms · perceive p95 %.2f ms · %d fps",
+					controller.decideProfiler().stats().p95Ms(), controller.perceiveProfiler().stats().p95Ms(), controller.fps()));
+			var src = ag.sources();
+			lines.add(String.format("placed ✔%d ✘%d recovered %d · shields broken %d", src.confirmedCount(),
+					src.failedCount(), src.recoveredCount(), ag.shieldBreaker() == null ? 0 : ag.shieldBreaker().disables()));
+		}
+		int w = 0;
+		for (String line : lines) w = Math.max(w, font.width(line));
+		w += 6;
+		int h = lines.size() * (font.lineHeight + 1) + 4;
 		g.fill(2, 2, 2 + w, 2 + h, 0x80000000);
-		g.text(font, l1, 5, 4, color, true);
-		g.text(font, l2, 5, 5 + font.lineHeight, 0xFFFFFFFF, true);
-		if (!l3.isEmpty()) g.text(font, l3, 5, 6 + 2 * font.lineHeight, 0xFFFF7777, true);
+		int y = 4;
+		for (int i = 0; i < lines.size(); i++) {
+			int c = i == 0 ? color : (i == 2 && !l3.isEmpty() ? 0xFFFF7777 : (i >= 2 ? 0xFFAAAAFF : 0xFFFFFFFF));
+			g.text(font, lines.get(i), 5, y, c, true);
+			y += font.lineHeight + 1;
+		}
 	}
 }

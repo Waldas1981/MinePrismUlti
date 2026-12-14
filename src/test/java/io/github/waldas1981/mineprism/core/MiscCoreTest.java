@@ -113,4 +113,44 @@ public class MiscCoreTest {
 		p.setProperty("autoResumeSeconds", "12");
 		org.junit.Assert.assertEquals(12, new AgentConfig().read(p).autoResumeSeconds);
 	}
+
+	@Test
+	public void newTacticsConfigRoundTripsAndClamps() throws Exception {
+		AgentConfig c = new AgentConfig();
+		c.waterEscapesWebs = false;
+		c.recoverBuckets = false;
+		c.offensiveLava = false;
+		c.offensiveWebs = false;
+		c.preFightBuffs = false;
+		c.shieldBaitGuard = false;
+		c.sortHotbar = true;
+		c.showProfiler = true;
+		c.lavaRetrieveTicks = 5000;
+		c.webCooldownTicks = 1;
+		c.shieldBreakMaxDelay = 99;
+		c.placementReach = 9;
+		c.hotbarLayout = "axe,sword,-,water,bucket,web,heal,gapple,totem";
+		c.validate();
+		assertEquals(400, c.lavaRetrieveTicks);
+		assertEquals(10, c.webCooldownTicks);
+		assertEquals(20, c.shieldBreakMaxDelay);
+		assertEquals(4.5, c.placementReach, 1e-9);
+		StringWriter sw = new StringWriter();
+		c.save(sw);
+		AgentConfig back = AgentConfig.load(new StringReader(sw.toString()));
+		assertEquals(c.toProperties(), back.toProperties());
+		org.junit.Assert.assertFalse(back.waterEscapesWebs || back.recoverBuckets || back.offensiveLava || back.offensiveWebs
+				|| back.preFightBuffs || back.shieldBaitGuard);
+		org.junit.Assert.assertTrue(back.sortHotbar && back.showProfiler);
+		assertEquals("axe,sword,-,water,bucket,web,heal,gapple,totem", back.hotbarLayout);
+		io.github.waldas1981.mineprism.core.inventory.ItemRole[] l =
+				io.github.waldas1981.mineprism.core.inventory.HotbarLayout.parse(back.hotbarLayout);
+		assertEquals(io.github.waldas1981.mineprism.core.inventory.ItemRole.AXE, l[0]);
+		org.junit.Assert.assertTrue(l[2] == null);
+		assertEquals(io.github.waldas1981.mineprism.core.inventory.ItemRole.TOTEM, l[8]);
+		// Older config files without the new keys keep the defaults.
+		AgentConfig old = AgentConfig.load(new StringReader("aimGain=0.3\n"));
+		org.junit.Assert.assertTrue(old.waterEscapesWebs && old.recoverBuckets && !old.allowLava && !old.sortHotbar);
+		assertEquals(new AgentConfig().hotbarLayout, old.hotbarLayout);
+	}
 }

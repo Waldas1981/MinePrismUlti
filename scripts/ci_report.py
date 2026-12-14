@@ -28,6 +28,9 @@ if kind == "build":
         r = ET.parse(f).getroot()
         rep.append(f"  {r.get('name')}: {r.get('tests')} tests, {r.get('failures')} failures, {r.get('errors')} errors, {r.get('time')} s")
     rep += failures
+    if os.path.exists("build/mineprism-bench.txt"):  # written by BenchmarkTest (machine-dependent numbers)
+        rep.append("---- core benchmarks (CI runner) ----")
+        rep += open("build/mineprism-bench.txt").read().splitlines()
     for s in sorted(glob.glob("build/libs/*.sha256")):
         rep.append("jar sha256: " + open(s).read().strip())
     rep.append("---- gradle log tail ----")

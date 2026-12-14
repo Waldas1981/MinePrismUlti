@@ -21,9 +21,28 @@ public final class ItemClassifier {
 	private ItemClassifier() {
 	}
 
+	private static final Set<ItemRole> NONE = java.util.Collections.unmodifiableSet(EnumSet.noneOf(ItemRole.class));
+	private static final int MEMO = 128;
+	/** Identity memo of recent results: the agent asks for the same stacks many times per tick. */
+	private static final ThreadLocal<Object[]> memo = ThreadLocal.withInitial(() -> new Object[MEMO * 2]);
+	private static final ThreadLocal<int[]> memoNext = ThreadLocal.withInitial(() -> new int[1]);
+
+	/** Roles of a stack (unmodifiable). Results are memoised by identity of the immutable descriptor. */
+	@SuppressWarnings("unchecked")
 	public static Set<ItemRole> roles(ItemDescriptor d) {
+		if (d == null || d.isEmpty()) return NONE;
+		Object[] m = memo.get();
+		for (int i = 0; i < m.length; i += 2) if (m[i] == d) return (Set<ItemRole>) m[i + 1];
+		Set<ItemRole> r = java.util.Collections.unmodifiableSet(computeRoles(d));
+		int[] n = memoNext.get();
+		m[n[0] * 2] = d;
+		m[n[0] * 2 + 1] = r;
+		n[0] = (n[0] + 1) % MEMO;
+		return r;
+	}
+
+	private static EnumSet<ItemRole> computeRoles(ItemDescriptor d) {
 		EnumSet<ItemRole> r = EnumSet.noneOf(ItemRole.class);
-		if (d == null || d.isEmpty()) return r;
 		String id = d.id();
 		if (d.hasTag("minecraft:swords")) r.add(ItemRole.SWORD);
 		if (d.hasTag("minecraft:axes")) r.add(ItemRole.AXE);
@@ -31,6 +50,7 @@ public final class ItemClassifier {
 		if (d.hasTag("minecraft:spears") || id.endsWith("_spear")) r.add(ItemRole.SPEAR);
 		if (!Double.isNaN(d.attackDamage()) && d.attackDamage() > 1.0 && !d.isBroken()) r.add(ItemRole.MELEE);
 		if (d.blocksAttacks()) r.add(ItemRole.SHIELD);
+		if (id.equals("minecraft:shears")) r.add(ItemRole.SHEARS);
 		if (d.deathProtection()) r.add(ItemRole.TOTEM);
 		if (id.equals("minecraft:enchanted_golden_apple")) r.add(ItemRole.ENCHANTED_GOLDEN_APPLE);
 		else if (id.equals("minecraft:golden_apple")) r.add(ItemRole.GOLDEN_APPLE);

@@ -4,6 +4,7 @@ import io.github.waldas1981.mineprism.client.control.ActionApplier;
 import io.github.waldas1981.mineprism.client.perception.BlockRegistryScan;
 import io.github.waldas1981.mineprism.client.perception.ClientWorldView;
 import io.github.waldas1981.mineprism.client.perception.Perception;
+import io.github.waldas1981.mineprism.core.diag.LatencyProfiler;
 import io.github.waldas1981.mineprism.core.agent.Agent;
 import io.github.waldas1981.mineprism.core.agent.ControlIntent;
 import io.github.waldas1981.mineprism.core.blocks.BlockKnowledge;
@@ -59,6 +60,14 @@ public final class AgentController {
 	 */
 	private final boolean[] staleKeys = new boolean[8];
 	private double avgTickMicros;
+	/** Client-thread cost per running tick: perception (snapshot), decision (agent.tick), apply (inputs). */
+	private final LatencyProfiler perceiveProf = new LatencyProfiler(1200, 1_000_000);
+	private final LatencyProfiler decideProf = new LatencyProfiler(1200, 1_000_000);
+	private final LatencyProfiler applyProf = new LatencyProfiler(1200, 1_000_000);
+	/** Wall time between client ticks while running (50 ms nominal), and the frame rate. */
+	private final LatencyProfiler intervalProf = new LatencyProfiler(1200, 60_000_000);
+	private long lastTickNanos, lastProcessedTick = Long.MIN_VALUE;
+	private int fps;
 	private String lastError = "";
 
 	public AgentController(Logger logger, ConfigStore store) {
@@ -99,6 +108,33 @@ public final class AgentController {
 
 	public double avgTickMicros() {
 		return avgTickMicros;
+	}
+
+	public LatencyProfiler perceiveProfiler() {
+		return perceiveProf;
+	}
+
+	public LatencyProfiler decideProfiler() {
+		return decideProf;
+	}
+
+	public LatencyProfiler applyProfiler() {
+		return applyProf;
+	}
+
+	public LatencyProfiler tickIntervalProfiler() {
+		return intervalProf;
+	}
+
+	public int fps() {
+		return fps;
+	}
+
+	/** One-line profiling summary for the HUD, diagnostics and the game-test report (measured, not estimated). */
+	public String profileSummary() {
+		return String.format("perceive p95 %.3f ms | decide p95 %.3f (max %.3f) ms | apply p95 %.3f ms | tick interval p50 %.1f / p95 %.1f ms | %d fps",
+				perceiveProf.stats().p95Ms(), decideProf.stats().p95Ms(), decideProf.stats().maxMs(), applyProf.stats().p95Ms(),
+				intervalProf.stats().p50Ms(), intervalProf.stats().p95Ms(), fps);
 	}
 
 	public String lastError() {
@@ -246,13 +282,22 @@ public final class AgentController {
 			return;
 		}
 		long t0 = System.nanoTime();
+		fps = mc.getFps();
+		if (lastProcessedTick == tick - 1) intervalProf.record(t0 - lastTickNanos); // consecutive running ticks only
+		lastTickNanos = t0;
+		lastProcessedTick = tick;
 		try {
 			world.bind(mc.level, mc.player, config.allowWater, config.allowWebs);
 			Snapshot snap = perception.capture(mc, tick, world);
+			long t1 = System.nanoTime();
+			perceiveProf.record(t1 - t0);
 			lastSnapshot = snap;
 			ControlIntent intent = agent.tick(snap);
+			long t2 = System.nanoTime();
+			decideProf.record(t2 - t1);
 			if (agent.state() == Agent.State.RUNNING) {
 				applier.apply(mc, intent);
+				applyProf.record(System.nanoTime() - t2);
 				// Remember the view we left so a later difference can only come from the mouse (or the server).
 				lastSetYaw = intent.respawn() || mc.player == null ? Float.NaN : mc.player.getYRot();
 				lastSetPitch = mc.player == null ? Float.NaN : mc.player.getXRot();

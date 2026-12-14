@@ -27,4 +27,30 @@ public interface WorldView extends PathWorld {
 
 	/** Y of the highest standable block top at or below {@code y} in this column (search depth limited), or NaN. */
 	double groundBelow(double x, double y, double z, int maxDepth);
+
+	/**
+	 * True if the block at the position holds a fluid <em>source</em> (level 8, still) rather than flowing fluid.
+	 * Only sources can be picked up with an empty bucket. Default: unknown → false (conservative).
+	 */
+	default boolean fluidSource(int x, int y, int z) {
+		return false;
+	}
+
+	/**
+	 * True if placed water evaporates here (26.3 environment attribute {@code minecraft:water_evaporates}, which
+	 * {@code BucketItem} checks; true in the Nether by default). Default false; see also the dimension fallback in
+	 * {@code PlacementTactics.waterEvaporates}.
+	 */
+	default boolean waterEvaporates(int x, int y, int z) {
+		return false;
+	}
+
+	/**
+	 * True if a fluid may be placed into / flow into the (non-air, non-fluid) block at the position, i.e. vanilla
+	 * {@code BlockState.canBeReplaced(Fluid)}. In vanilla 26.3 this is false for cobwebs ({@code forceSolidOn}),
+	 * so water cannot clear them. Default: unknown → false (conservative).
+	 */
+	default boolean fluidCanReplace(int x, int y, int z, boolean water) {
+		return false;
+	}
 }

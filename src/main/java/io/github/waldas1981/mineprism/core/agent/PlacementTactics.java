@@ -1,0 +1,340 @@
+package io.github.waldas1981.mineprism.core.agent;
+
+import io.github.waldas1981.mineprism.core.blocks.BlockTraits;
+import io.github.waldas1981.mineprism.core.config.AgentConfig;
+import io.github.waldas1981.mineprism.core.inventory.ItemClassifier;
+import io.github.waldas1981.mineprism.core.inventory.ItemRole;
+import io.github.waldas1981.mineprism.core.math.Angles;
+import io.github.waldas1981.mineprism.core.math.Box;
+import io.github.waldas1981.mineprism.core.math.Vec3d;
+import io.github.waldas1981.mineprism.core.model.EntityView;
+import io.github.waldas1981.mineprism.core.model.SelfView;
+import io.github.waldas1981.mineprism.core.model.Snapshot;
+import io.github.waldas1981.mineprism.core.model.TargetTracker;
+import io.github.waldas1981.mineprism.core.model.WorldView;
+import io.github.waldas1981.mineprism.core.nav.Pos;
+import io.github.waldas1981.mineprism.core.place.PlacedSources;
+import io.github.waldas1981.mineprism.core.place.PlacedSources.Kind;
+import io.github.waldas1981.mineprism.core.place.PlacementEngine;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Tactics that put something into the world or take it back: water against cobwebs and fire, offensive lava and
+ * cobwebs, and picking placed fluids up again. Each method only <em>plans</em> (aim point, item, block to use
+ * the item on); the agent gates the actual use on the smoothed crosshair hitting the planned face, registers the
+ * expectation with {@link PlacedSources}, and the outcome is verified from later world state.
+ */
+public final class PlacementTactics {
+	/** A planned interaction for this tick. Exactly one of {@code useOnBlock} / {@code useOnFluid} is set. */
+	public record Plan(Vec3d aim, ItemRole hold, Pos useOnBlock, int face, Pos useOnFluid, Kind kind, Pos target,
+			String purpose, long ttl, PlacedSources.Entry recover, String label) {
+	}
+
+	private final AgentConfig config;
+	private final PlacedSources sources;
+	private long waterForWebsBlockedUntil = Long.MIN_VALUE, lavaCooldownUntil = Long.MIN_VALUE,
+			webCooldownUntil = Long.MIN_VALUE;
+	private final List<Pos> watchedWebs = new ArrayList<>();
+	private long watchWebsUntil = Long.MIN_VALUE;
+	private int websRemovedByWater;
+	private boolean watchFire;
+
+	public PlacementTactics(AgentConfig config, PlacedSources sources) {
+		this.config = config;
+		this.sources = sources;
+	}
+
+	public void reset() {
+		watchedWebs.clear();
+		watchFire = false;
+	}
+
+	public int websRemovedByWater() {
+		return websRemovedByWater;
+	}
+
+	// ------------------------------------------------------------------ helpers
+
+	public static boolean waterEvaporates(SelfView s) {
+		return "minecraft:the_nether".equals(s.dimension());
+	}
+
+	/** Dimension fallback plus the live environment attribute at the player's feet. */
+	public static boolean waterEvaporates(Snapshot snap) {
+		SelfView s = snap.self();
+		Pos f = Pos.of(s.pos());
+		return waterEvaporates(s) || snap.world().waterEvaporates(f.x(), f.y(), f.z());
+	}
+
+	static int count(SelfView s, ItemRole role) {
+		int n = 0;
+		for (int i = 0; i <= 40; i++) {
+			if (ItemClassifier.roles(s.slot(i)).contains(role)) n += Math.max(1, s.slot(i).count());
+		}
+		return n;
+	}
+
+	/** Item counts per {@link Kind} ordinal, as needed by {@link PlacedSources#update}. */
+	public static int[] counts(SelfView s) {
+		return new int[] {count(s, ItemRole.WATER_BUCKET), count(s, ItemRole.LAVA_BUCKET), count(s, ItemRole.COBWEB)};
+	}
+
+	static boolean has(SelfView s, ItemRole r) {
+		return count(s, r) > 0;
+	}
+
+	static boolean isWeb(WorldView w, Pos p) {
+		return "minecraft:cobweb".equals(w.traitsAt(p.x(), p.y(), p.z()).id());
+	}
+
+	/** Block cells overlapped by a box. */
+	static List<Pos> cells(Box b) {
+		List<Pos> out = new ArrayList<>();
+		for (int x = (int) Math.floor(b.minX()); x <= (int) Math.floor(b.maxX() - 1e-6); x++)
+			for (int y = (int) Math.floor(b.minY()); y <= (int) Math.floor(b.maxY() - 1e-6); y++)
+				for (int z = (int) Math.floor(b.minZ()); z <= (int) Math.floor(b.maxZ() - 1e-6); z++) out.add(new Pos(x, y, z));
+		return out;
+	}
+
+	private Plan place(Snapshot snap, List<Pos> targets, boolean water, boolean fluid, ItemRole hold, Kind kind,
+			String purpose, long ttl, String label) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		Vec3d look = Angles.direction(s.yaw(), s.pitch());
+		PlacementEngine.Placement p = PlacementEngine.plan(w, s.eye(), look, config.placementReach, targets,
+				fluid ? (q -> PlacementEngine.fluidPlaceable(w, q, water)) : (q -> PlacementEngine.blockPlaceable(w, q)));
+		if (p == null) return null;
+		return new Plan(p.hit(), hold, p.support(), p.face(), null, kind, p.target(), purpose, ttl, null,
+				String.format("%s (%d,%d,%d)", label, p.target().x(), p.target().y(), p.target().z()));
+	}
+
+	// ------------------------------------------------------------------ verification hooks
+
+	/** Called every tick after {@link PlacedSources#update}; returns log lines (prefix "!" = failure). */
+	public List<String> verify(Snapshot snap, long tick, List<PlacedSources.Event> events) {
+		List<String> out = new ArrayList<>();
+		WorldView w = snap.world();
+		for (PlacedSources.Event e : events) {
+			if (e.status() == PlacedSources.Status.FAILED && e.entry().kind == Kind.WATER
+					&& e.entry().purpose.startsWith("cobweb")) {
+				waterForWebsBlockedUntil = tick + 60;
+				out.add("!water placement for the cobweb failed; falling back to cutting/walking for 3 s");
+			}
+		}
+		if (!watchedWebs.isEmpty()) {
+			watchedWebs.removeIf(p -> {
+				if (!isWeb(w, p)) {
+					websRemovedByWater++;
+					out.add("cobweb at " + p.x() + "," + p.y() + "," + p.z() + " removed by water (verified: block gone)");
+					return true;
+				}
+				return false;
+			});
+			if (!watchedWebs.isEmpty() && tick > watchWebsUntil) {
+				out.add("!water did not remove the cobweb within 2 s; falling back to cutting/walking");
+				watchedWebs.clear();
+				waterForWebsBlockedUntil = tick + 100;
+			}
+		}
+		if (watchFire && !snap.self().onFire()) {
+			watchFire = false;
+			out.add("fire extinguished (verified: no longer burning)");
+		}
+		return out;
+	}
+
+	// ------------------------------------------------------------------ defensive water
+
+	/**
+	 * Water escape from cobwebs: put water where it flows into the web(s) the player is stuck in (into the web
+	 * cell, directly above it, or beside it on solid ground). This only works where the live block state accepts
+	 * fluids ({@link WorldView#fluidCanReplace}). <b>In vanilla 26.3 it does not</b>: {@code Blocks.COBWEB} is
+	 * {@code forceSolidOn}, and {@code canBeReplaced(state, fluid)} is {@code replaceable || !isSolid()}, so the
+	 * agent skips the water attempt there and cuts the web (sword/shears) or walks out instead. Never where water
+	 * evaporates (the Nether).
+	 */
+	public Plan webEscape(Snapshot snap, long tick) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (!s.inWeb() || !config.allowWater || !config.waterEscapesWebs || waterEvaporates(snap)) return null;
+		if (tick < waterForWebsBlockedUntil || !has(s, ItemRole.WATER_BUCKET) || sources.pendingAny()) return null;
+		List<Pos> webs = new ArrayList<>();
+		for (Pos c : cells(s.box())) if (isWeb(w, c) && w.fluidCanReplace(c.x(), c.y(), c.z(), true)) webs.add(c);
+		if (webs.isEmpty()) return null; // no web here that water could clear
+		Set<Pos> cand = new LinkedHashSet<>();
+		Pos top = webs.get(0);
+		for (Pos p : webs) if (p.y() > top.y()) top = p;
+		cand.add(top.offset(0, 1, 0)); // above the top web: flows down through every web in the column
+		for (Pos p : webs) cand.add(p); // into the web cell itself (works only if the web counts as replaceable)
+		for (Pos p : webs) {
+			for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+				Pos n = p.offset(d[0], 0, d[1]);
+				if (w.isStandable(n.x(), n.y() - 1, n.z())) cand.add(n); // spreads sideways only on ground
+			}
+		}
+		Plan plan = place(snap, new ArrayList<>(cand), true, true, ItemRole.WATER_BUCKET, Kind.WATER,
+				"cobweb escape", 400, "escape cobweb: water");
+		if (plan != null) {
+			watchedWebs.clear();
+			watchedWebs.addAll(webs);
+			watchWebsUntil = tick + 50;
+		}
+		return plan;
+	}
+
+	/** Extinguish: water at the feet while burning (not in lava, not in the Nether). */
+	public Plan extinguish(Snapshot snap, long tick) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (!s.onFire() || s.inWater() || s.inLava() || !config.allowWater || waterEvaporates(snap)) return null;
+		if (!has(s, ItemRole.WATER_BUCKET) || sources.pendingAny()) return null;
+		Pos feet = Pos.of(s.pos());
+		// Lava next to the target cell would turn into obsidian/cobblestone: leave that to walking out.
+		for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 1, 0}}) {
+			BlockTraits t = w.traitsAt(feet.x() + d[0], feet.y() + d[1], feet.z() + d[2]);
+			if (t.lava()) return null;
+		}
+		Plan p = place(snap, List.of(feet), true, true, ItemRole.WATER_BUCKET, Kind.WATER, "extinguish fire", 400,
+				"extinguish: water at feet");
+		if (p != null) watchFire = true;
+		return p;
+	}
+
+	// ------------------------------------------------------------------ recovery
+
+	/**
+	 * Picks up an own water/lava source with an empty bucket once it is no longer needed. Water: as soon as the
+	 * player is out of the web it was placed for (or landed, for a clutch). Lava: after {@code lavaRetrieveTicks},
+	 * earlier when the opponent left it, immediately when the player itself gets close to it.
+	 */
+	public Plan retrieve(Snapshot snap, EntityView t, long tick) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (!config.recoverBuckets || !has(s, ItemRole.EMPTY_BUCKET)) return null;
+		for (Kind k : new Kind[] {Kind.LAVA, Kind.WATER}) {
+			PlacedSources.Entry e = sources.recoverable(w, k, s.eye(), config.placementReach);
+			if (e == null) continue;
+			Vec3d cell = new Vec3d(e.pos.x() + 0.5, e.pos.y(), e.pos.z() + 0.5);
+			if (k == Kind.WATER) {
+				if (s.inWeb()) continue;
+				if (e.purpose.startsWith("fall") && !s.onGround()) continue;
+				if (e.purpose.startsWith("extinguish") && s.onFire() && e.age(tick) < 40) continue;
+			} else {
+				double selfDist = Math.max(Math.abs(Math.floor(s.pos().x()) - e.pos.x()), Math.abs(Math.floor(s.pos().z()) - e.pos.z()));
+				boolean urgent = selfDist <= 2;
+				boolean targetLeft = t == null || t.pos().horizontalDistanceTo(cell) > 3.0;
+				if (!urgent && e.age(tick) < config.lavaRetrieveTicks && !(targetLeft && e.age(tick) > 15)) continue;
+			}
+			Vec3d aim = PlacementEngine.pickupAim(w, s.eye(), config.placementReach, e.pos);
+			if (aim == null) continue;
+			return new Plan(aim, ItemRole.EMPTY_BUCKET, null, 0, e.pos, k, e.pos, "recover", 0, e,
+					"recover " + k.name().toLowerCase() + " (" + e.pos.x() + "," + e.pos.y() + "," + e.pos.z() + ")");
+		}
+		return null;
+	}
+
+	// ------------------------------------------------------------------ offence
+
+	/** Cells (with a margin) the agent intends to walk through, which must stay free of its own lava/webs. */
+	static boolean nearPath(Pos p, List<Pos> path, int margin) {
+		if (path == null) return false;
+		for (Pos q : path) {
+			if (Math.abs(q.x() - p.x()) <= margin && Math.abs(q.z() - p.z()) <= margin && Math.abs(q.y() - p.y()) <= 2) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Lava at the opponent's predicted feet. Self-safety: horizontal (Chebyshev) distance ≥ 3 cells from the own
+	 * feet (≥ 5 in the Nether where lava spreads farther and faster), not above the own feet level unless farther
+	 * away, solid ground under the cell, clear of the own planned path, at most one own lava source at a time.
+	 */
+	public Plan lavaOffence(Snapshot snap, EntityView t, TargetTracker tr, List<Pos> ownPath, long tick) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (t == null || !config.allowLava || !config.offensiveLava || tick < lavaCooldownUntil) return null;
+		if (!has(s, ItemRole.LAVA_BUCKET) || sources.active(Kind.LAVA) > 0 || sources.pendingAny()) return null;
+		if (s.inWater() || s.inWeb()) return null;
+		double hd = t.pos().horizontalDistanceTo(s.pos());
+		if (hd < 2.8 || hd > 5.5) return null;
+		Pos tf = Pos.of(t.pos());
+		if (w.traitsAt(tf.x(), tf.y(), tf.z()).lava()) return null;
+		Vec3d pred = tr == null ? null : tr.predict(4);
+		Pos own = Pos.of(s.pos());
+		// Lava spreads in 4-neighbour steps: 3 blocks in the Overworld/End (drop-off 2), 7 blocks where water
+		// evaporates (ultrawarm, drop-off 1). The source must be farther than that (Manhattan) from our feet
+		// so its flow can never reach the cell we stand in, and at least 3 blocks away in every direction.
+		int spread = waterEvaporates(snap) ? 7 : 3;
+		int minDist = 3;
+		Set<Pos> cand = new LinkedHashSet<>();
+		if (pred != null) cand.add(Pos.of(pred));
+		cand.add(tf);
+		List<Pos> ok = new ArrayList<>();
+		for (Pos p : cand) {
+			int cheb = Math.max(Math.abs(p.x() - own.x()), Math.abs(p.z() - own.z()));
+			if (cheb < minDist) continue;
+			if (Math.abs(p.x() - own.x()) + Math.abs(p.z() - own.z()) <= spread) continue;
+			if (p.y() > own.y() && cheb < minDist + 2) continue; // would flow down toward us
+			if (!w.isStandable(p.x(), p.y() - 1, p.z())) continue;
+			if (nearPath(p, ownPath, 1)) continue;
+			ok.add(p);
+		}
+		if (ok.isEmpty()) return null;
+		return place(snap, ok, false, true, ItemRole.LAVA_BUCKET, Kind.LAVA, "lava at opponent's feet",
+				config.lavaRetrieveTicks, "lava at opponent's feet");
+	}
+
+	/** Called by the agent once a planned placement was actually issued. */
+	public void onPlaced(Kind kind, long tick) {
+		if (kind == Kind.LAVA) lavaCooldownUntil = tick + 100;
+		if (kind == Kind.COBWEB) webCooldownUntil = tick + config.webCooldownTicks;
+	}
+
+	public static boolean targetWebbed(WorldView w, EntityView t) {
+		if (t == null) return false;
+		for (Pos c : cells(t.box())) if (isWeb(w, c)) return true;
+		return false;
+	}
+
+	/**
+	 * Cobweb at the opponent's predicted feet. Never into the agent's own cells, the cell in front of its
+	 * movement, or its planned path; at most two webs per 10 s and not while the opponent is already webbed
+	 * (chaining only after it got out). {@code comboBreak} relaxes the cooldown to answer a combo.
+	 */
+	public Plan webOffence(Snapshot snap, EntityView t, TargetTracker tr, List<Pos> ownPath, long tick,
+			boolean comboBreak) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (t == null || !config.allowWebs || !config.offensiveWebs || !config.allowBlockPlacement) return null;
+		if (!has(s, ItemRole.COBWEB) || sources.pendingAny() || s.inWeb()) return null;
+		if (tick < webCooldownUntil - (comboBreak ? config.webCooldownTicks / 2 : 0)) return null;
+		if (sources.placedWithin(Kind.COBWEB, tick, 200) >= 2) return null;
+		if (targetWebbed(w, t)) return null;
+		double d = t.pos().distanceTo(s.pos());
+		if (d < 1.6 || d > 4.2) return null;
+		Vec3d pred = tr == null ? null : tr.predict(3);
+		Set<Pos> cand = new LinkedHashSet<>();
+		if (pred != null) cand.add(Pos.of(pred));
+		cand.add(Pos.of(t.pos()));
+		List<Pos> mine = cells(s.box());
+		Pos own = Pos.of(s.pos());
+		Vec3d moveDir = s.velocity().horizontal();
+		List<Pos> ok = new ArrayList<>();
+		for (Pos p : cand) {
+			if (mine.contains(p)) continue;
+			int cheb = Math.max(Math.abs(p.x() - own.x()), Math.abs(p.z() - own.z()));
+			if (cheb < 1) continue;
+			if (cheb == 1 && moveDir.lengthSq() > 1e-4
+					&& new Vec3d(p.x() - own.x(), 0, p.z() - own.z()).normalize().dot(moveDir.normalize()) > 0.5) continue;
+			if (nearPath(p, ownPath, 0)) continue;
+			ok.add(p);
+		}
+		if (ok.isEmpty()) return null;
+		return place(snap, ok, false, false, ItemRole.COBWEB, Kind.COBWEB,
+				comboBreak ? "cobweb combo break" : "cobweb at opponent's feet", 600,
+				comboBreak ? "combo break: cobweb" : "cobweb at opponent's feet");
+	}
+}

@@ -114,7 +114,7 @@ public final class Perception {
 				p.getAttributeValue(Attributes.ATTACK_DAMAGE), attackSpeed,
 				p.getAttributeValue(Attributes.MOVEMENT_SPEED), p.entityInteractionRange(), ticker, effects,
 				inv.getSelectedSlot(), items, p.isUsingItem(), p.getTicksUsingItem(), p.isBlocking(), cooldowns,
-				dimensionName(p.level()), p.isCreative(), p.isSpectator(), screenOpen, p.hurtTime);
+				dimensionName(p.level()), p.isCreative(), p.isSpectator(), screenOpen, p.hurtTime, p.isOnFire());
 	}
 
 	private static String dimensionName(net.minecraft.world.level.Level level) {

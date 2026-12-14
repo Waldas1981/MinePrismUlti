@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -91,6 +92,26 @@ public final class ClientWorldView implements WorldView {
 		if (level == null) return BlockTraits.AIR;
 		BlockPos pos = new BlockPos(x, y, z);
 		return traits(level.getBlockState(pos), pos);
+	}
+
+	@Override
+	public boolean waterEvaporates(int x, int y, int z) {
+		if (level == null) return false;
+		return level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, new BlockPos(x, y, z));
+	}
+
+	@Override
+	public boolean fluidCanReplace(int x, int y, int z, boolean water) {
+		if (level == null) return false;
+		BlockState st = level.getBlockState(new BlockPos(x, y, z));
+		return !st.isAir() && st.getFluidState().isEmpty() && st.canBeReplaced(water ? Fluids.WATER : Fluids.LAVA);
+	}
+
+	@Override
+	public boolean fluidSource(int x, int y, int z) {
+		if (level == null) return false;
+		FluidState f = level.getFluidState(new BlockPos(x, y, z));
+		return !f.isEmpty() && f.isSource();
 	}
 
 	@Override

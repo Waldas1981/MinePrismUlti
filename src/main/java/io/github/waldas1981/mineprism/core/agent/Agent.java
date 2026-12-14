@@ -27,6 +27,10 @@ import io.github.waldas1981.mineprism.core.model.WorldView;
 import io.github.waldas1981.mineprism.core.nav.AStarPathfinder;
 import io.github.waldas1981.mineprism.core.nav.PathFollower;
 import io.github.waldas1981.mineprism.core.nav.Pos;
+import io.github.waldas1981.mineprism.core.place.PlacedSources;
+import io.github.waldas1981.mineprism.core.place.PlacementEngine;
+import io.github.waldas1981.mineprism.core.combat.SplashAim;
+import io.github.waldas1981.mineprism.core.inventory.HotbarLayout;
 import io.github.waldas1981.mineprism.core.planner.Goal;
 import io.github.waldas1981.mineprism.core.planner.Situation;
 import io.github.waldas1981.mineprism.core.planner.UtilityPlanner;
@@ -80,6 +84,23 @@ public final class Agent {
 	private long lastUseOnceTick = Long.MIN_VALUE / 2;
 	private boolean placedClutchWater;
 
+	// Placement, verification and reflexes (v1.1)
+	private final PlacedSources sources = new PlacedSources();
+	private PlacementTactics placement;
+	private ShieldBreaker shield;
+	private PlacementTactics.Plan plan;
+	private long evaporationNotedTick = Long.MIN_VALUE / 2;
+	private long lastPlaceTick = Long.MIN_VALUE / 2;
+	private long healCheckUntil = -1, effectCheckUntil = -1, preFightBlockedUntil = Long.MIN_VALUE / 2;
+	private double healCheckHp;
+	private List<String> effectCheckIds = List.of();
+	private String effectCheckWhat = "";
+	private boolean preFightActive;
+	private final long[] hurtTicks = new long[6];
+	private int hurtIdx, lastSelfHurtTime, lastTargetHurtTime, combosDetected;
+	private long lastLandedHitTick = Long.MIN_VALUE / 2;
+	private boolean comboed;
+
 	// Path state
 	private long lastPlanTick = Long.MIN_VALUE / 2;
 	private Pos lastPlanGoal;
@@ -116,6 +137,9 @@ public final class Agent {
 		this.aim = new AimController(aimSettings(), rnd);
 		this.planner = new UtilityPlanner(rnd, config.mistakeChance);
 		this.inventory = new InventoryExecutor(rnd);
+		this.placement = new PlacementTactics(config, sources);
+		this.shield = new ShieldBreaker(rnd);
+		sources.clear();
 		resetTransient(tick);
 		state = State.RUNNING;
 		stateReason = "running";
@@ -156,6 +180,7 @@ public final class Agent {
 		state = State.STOPPED;
 		stateReason = reason;
 		resetTransient(tick);
+		sources.clear();
 		log.add(tick, DecisionLog.Kind.SAFETY, "stopped: " + reason);
 	}
 
@@ -170,6 +195,13 @@ public final class Agent {
 		using = null;
 		sawUsing = false;
 		placedClutchWater = false;
+		plan = null;
+		healCheckUntil = effectCheckUntil = -1;
+		preFightActive = false;
+		comboed = false;
+		java.util.Arrays.fill(hurtTicks, Long.MIN_VALUE / 2);
+		if (placement != null) placement.reset();
+		if (shield != null) shield.reset();
 		if (aim != null) aim.reset();
 		if (planner != null) planner.reset(tick);
 		if (inventory != null) inventory.reset();
@@ -226,12 +258,34 @@ public final class Agent {
 		return planner;
 	}
 
+	/** Own placed water/lava/cobwebs and their verification state. */
+	public PlacedSources sources() {
+		return sources;
+	}
+
+	public ShieldBreaker shieldBreaker() {
+		return shield;
+	}
+
+	public PlacementTactics placementTactics() {
+		return placement;
+	}
+
+	public int combosDetected() {
+		return combosDetected;
+	}
+
+	public boolean comboed() {
+		return comboed;
+	}
+
 	// ------------------------------------------------------------------ main tick
 
 	public ControlIntent tick(Snapshot snap) {
 		this.tick = snap.tick();
 		if (state != State.RUNNING) return ControlIntent.NEUTRAL;
 		SelfView self = snap.self();
+		if (self.onGround() || self.inWater()) placedClutchWater = false; // a new fall may clutch again
 
 		// Lifecycle safety.
 		if (self.spectator()) {
@@ -281,6 +335,26 @@ public final class Agent {
 
 		kit = config.kitMode == KitMode.AUTO ? KitDetector.detect(self, config.allowExplosives) : config.kitMode;
 
+		// Verification of earlier actions from the current state (placements, pickups, shield, heals).
+		int[] counts = PlacementTactics.counts(self);
+		List<PlacedSources.Event> events = sources.update(snap.world(), tick, counts);
+		for (PlacedSources.Event e : events) {
+			log.add(tick, e.failure() ? DecisionLog.Kind.FAILURE : DecisionLog.Kind.OUTCOME, e.text());
+		}
+		for (String line : placement.verify(snap, tick, events)) {
+			boolean bad = line.startsWith("!");
+			log.add(tick, bad ? DecisionLog.Kind.FAILURE : DecisionLog.Kind.OUTCOME, bad ? line.substring(1) : line);
+		}
+		shield.observe(tick, target, config.shieldBaitGuard, config.shieldBreakMaxDelay);
+		String shieldEvent = shield.takeEvent();
+		if (shieldEvent != null) {
+			log.add(tick, shieldEvent.startsWith("shield disabled") ? DecisionLog.Kind.OUTCOME : DecisionLog.Kind.FAILURE,
+					shieldEvent);
+		}
+		updateCombo(self, target);
+		verifyHealing(self);
+		plan = null;
+
 		// Situation and goal.
 		Situation sit = situation(snap, target);
 		lastSituation = sit;
@@ -297,11 +371,24 @@ public final class Agent {
 			critPhase = 0;
 		}
 
-		// Tactics.
+		// Tactics. Reflexes that put something into the world (or take it back) come first.
 		ControlIntent.Builder b = ControlIntent.builder();
 		Vec3d aimPoint = null;
 		ItemRole hold = null;
-		switch (g) {
+		PlacementTactics.Plan reflex = reflexPlan(snap, target, g, sit);
+		if (reflex != null) {
+			plan = reflex;
+			aimPoint = reflex.aim();
+			hold = reflex.hold();
+			if (reflex.useOnBlock() != null) {
+				b.useOnBlock = reflex.useOnBlock();
+				b.useOnFace = reflex.face();
+			} else {
+				b.useOnFluid = reflex.useOnFluid();
+			}
+			b.sneak = reflex.useOnBlock() != null; // sneaking avoids opening a clicked container/door
+			b.label(reflex.label());
+		} else switch (g) {
 			case ENGAGE -> {
 				Object[] r = engage(snap, target, b);
 				aimPoint = (Vec3d) r[0];
@@ -363,6 +450,7 @@ public final class Agent {
 			b.holdUse = false;
 			b.useOnce = false;
 			b.useOnBlock = null;
+			b.useOnFluid = null;
 		}
 		// Only act with the item we intended: if the needed item is not in hand yet, do not use/attack with another.
 		if (hold != null && !ItemClassifier.roles(self.mainHand()).contains(hold) && hold != ItemRole.SHIELD
@@ -370,6 +458,7 @@ public final class Agent {
 			b.holdUse = false;
 			b.useOnce = false;
 			b.useOnBlock = null;
+			b.useOnFluid = null;
 			if (hold != ItemRole.MELEE && hold != ItemRole.SWORD && hold != ItemRole.AXE && hold != ItemRole.MACE) {
 				b.attackEntity = -1;
 			}
@@ -397,11 +486,13 @@ public final class Agent {
 			} else {
 				lastAttackTick = tick;
 				attacksIssued++;
+				if (g == Goal.COUNTER && ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE)) shield.onAxeHit(tick);
 				if (self.sprinting() && config.useSprintHits) wtapTicks = rnd.rangeInt(1, 3);
 				if (critPhase != 0) critPhase = 0;
 			}
 		}
-		if (b.useOnce || b.useOnBlock != null) lastUseOnceTick = tick;
+		gatePlacement(snap, b, counts);
+		if (b.useOnce || b.useOnBlock != null || b.useOnFluid != null) lastUseOnceTick = tick;
 
 		ControlIntent out = b.build();
 		lastLabel = out.label();
@@ -419,13 +510,14 @@ public final class Agent {
 		boolean visible = hasTarget && w.lineOfSight(s.eye(), t.eye());
 		boolean canHeal = canHeal(s);
 		boolean healReady = healReady(s);
-		boolean hazard = s.inLava() || feetHazard(snap) || (s.inWeb() && hasTarget);
+		boolean hazard = s.inLava() || feetHazard(snap) || s.inWeb(); // traps are escaped even without an opponent
 		boolean fall = !s.onGround() && s.fallDistance() > 5 && s.velocity().y() < -0.6
 				&& !s.inWater() && !s.gliding() && (config.allowWater && hasRole(s, ItemRole.WATER_BUCKET));
 		boolean ranged = (hasRole(s, ItemRole.BOW) || hasRole(s, ItemRole.CROSSBOW)) && hasRole(s, ItemRole.ARROW);
 		double strength = MeleeRules.strength(s.attackTicker(), s.attackSpeed());
 		boolean ready = strength >= config.minAttackCharge;
-		boolean blocking = hasTarget && t.blocking();
+		// Counter only once the shield breaker committed (after its randomised / anti-bait delay).
+		boolean blocking = hasTarget && t.blocking() && shield != null && shield.wantAxe();
 		boolean breaker = hasRole(s, ItemRole.AXE);
 		boolean shield = ItemClassifier.roles(s.offHand()).contains(ItemRole.SHIELD);
 		boolean attacking = hasTarget && dist < 4.0 && Angles.angleToPoint(t.eye(), t.yaw(), t.pitch(), s.box().center()) < 25;
@@ -441,8 +533,8 @@ public final class Agent {
 			case DEFENSIVE -> 0.2;
 		};
 		return new Situation(hasTarget, dist, visible, s.entityReach(), hp, hasTarget ? Math.min(1, t.healthFraction()) : 0,
-				canHeal, healReady, hazard, s.inLava() || feetHazard(snap), fall, s.food() <= 6, ranged, ready,
-				s.hurtTime() > 0, blocking, breaker, shield, attacking, enemies, invWork, true, config.retreatThreshold,
+				canHeal, healReady, hazard, s.inLava() || feetHazard(snap) || s.onFire(), fall, s.food() <= 6, ranged, ready,
+				s.hurtTime() > 0 || comboed, blocking, breaker, shield, attacking, enemies, invWork, true, config.retreatThreshold,
 				config.healThreshold, aggression);
 	}
 
@@ -500,6 +592,9 @@ public final class Agent {
 			if (r != null) return r;
 		}
 		ItemRole weapon = bestMeleeRole(s);
+		boolean shieldDown = shield.followUp(tick);
+		if (shieldDown && hasRole(s, ItemRole.SWORD)) weapon = ItemRole.SWORD; // axe did its job: sword DPS
+		boolean webbed = PlacementTactics.targetWebbed(snap.world(), t);
 		Vec3d aimPoint = hitboxAimPoint(s, t);
 		double dist = t.box().distanceTo(s.eye());
 		double strength = MeleeRules.strength(s.attackTicker(), s.attackSpeed());
@@ -509,6 +604,7 @@ public final class Agent {
 
 		// Spacing: close in when our hit is (nearly) ready, hover just outside reach otherwise.
 		double desired = readyIn <= 3 ? reach - 0.5 : reach + 0.3;
+		if (comboed && readyIn > 3) desired = reach + 1.0; // being comboed: make space until our hit is ready
 		Vec3d toTarget = t.pos().sub(s.pos()).horizontal().normalize();
 		Vec3d move = Vec3d.ZERO;
 		if (dist > desired + 0.25) move = toTarget;
@@ -522,6 +618,11 @@ public final class Agent {
 			}
 			Vec3d side = new Vec3d(-toTarget.z(), 0, toTarget.x()).scale(strafeDir);
 			move = move.add(side.scale(0.8));
+		}
+		// Never step into a hazard (lava we placed at the opponent's feet, fire, a drop) to land a hit.
+		if (!safeStep(snap, move)) {
+			Vec3d back = toTarget.scale(-1);
+			move = safeStep(snap, back) ? back : Vec3d.ZERO;
 		}
 		Movement.steer(b, s.yaw(), move);
 		b.sprint = b.forward && config.useSprintHits && dist > 1.2 && s.food() > 6;
@@ -581,8 +682,9 @@ public final class Agent {
 			b.label("wind-charge launch");
 			return new Object[] {null, ItemRole.WIND_CHARGE};
 		}
-		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s)", t.name(), dist, strength * 100,
-				critWindow ? ", crit" : ""));
+		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s%s%s%s)", t.name(), dist, strength * 100,
+				critWindow ? ", crit" : "", shieldDown ? ", shield down" : "", webbed ? ", target webbed" : "",
+				comboed ? ", comboed" : ""));
 		return new Object[] {aimPoint, weapon};
 	}
 
@@ -667,10 +769,13 @@ public final class Agent {
 				&& (hasRole(s, ItemRole.BOW) || hasRole(s, ItemRole.CROSSBOW))) {
 			return ranged(snap, t, b);
 		}
+		Object[] buff = preFightBuff(snap, t, b);
+		if (buff != null) return buff;
 		using = null;
 
 		Pos goal = Pos.of(t.pos());
-		boolean direct = visible && dist < 8 && Math.abs(t.pos().y() - s.pos().y()) < 1.5;
+		boolean direct = visible && dist < 8 && Math.abs(t.pos().y() - s.pos().y()) < 1.5
+				&& safeStep(snap, t.pos().sub(s.pos())); // straight line would cross a hazard (e.g. our lava): path
 		Vec3d dir;
 		boolean jump = false;
 		if (direct) {
@@ -696,6 +801,10 @@ public final class Agent {
 			PathFollower.Step st = follower.tick(s.pos(), s.onGround(), s.horizontalCollision());
 			dir = st.finished() ? t.pos().sub(s.pos()).horizontal().normalize() : st.direction();
 			jump = st.jump();
+		}
+		if (!safeStep(snap, dir)) {
+			dir = Vec3d.ZERO; // no safe way closer (e.g. the opponent stands in lava): hold position, don't walk in
+			jump = false;
 		}
 		Movement.steer(b, s.yaw(), dir);
 		b.jump = jump;
@@ -804,26 +913,44 @@ public final class Agent {
 			return new Object[] {t == null ? null : t.eye(), null};
 		}
 		boolean inHand = ItemClassifier.roles(s.mainHand()).contains(item);
-		// Keep distance while healing.
+		// Create space first: move away from the opponent while healing.
 		if (t != null) {
 			Vec3d away = s.pos().sub(t.pos()).horizontal().normalize();
 			if (t.pos().distanceTo(s.pos()) < 8 && safeStep(snap, away)) Movement.steer(b, s.yaw(), away);
 			b.jump = s.horizontalCollision() && s.onGround();
 		}
 		if (splash) {
-			if (inHand && tick - lastUseOnceTick > 12) {
-				b.rotation = new Rotation(s.yaw(), 88.0);
-				if (Math.abs(s.pitch() - 88.0) < 6) {
-					b.useOnce = true;
-					log.add(tick, DecisionLog.Kind.ACTION, "throw splash healing potion",
-							String.format("hp=%.1f", s.effectiveHealth()), Double.NaN);
-				}
-			} else if (inHand) {
-				b.rotation = new Rotation(s.yaw(), 88.0);
+			// Aim so the potion lands where our feet will be (we keep moving away while it flies).
+			Vec3d vel = new Vec3d(s.velocity().x(), s.onGround() ? 0 : s.velocity().y(), s.velocity().z());
+			SplashAim.Solution sol = SplashAim.aimAtSelf(s.pos(), s.eyeHeight(), vel, s.onGround(), s.yaw());
+			double yaw = sol == null ? s.yaw() : sol.yaw(), pitch = sol == null ? 90 : sol.pitch();
+			b.rotation = new Rotation(yaw, pitch);
+			double err = Math.hypot(Angles.wrap(yaw - s.yaw()), pitch - s.pitch());
+			if (inHand && tick - lastUseOnceTick > 12 && healCheckUntil < tick && err < 5
+					&& (sol == null || sol.miss() < 1.5)) {
+				b.useOnce = true;
+				healCheckUntil = tick + 25;
+				healCheckHp = s.health();
+				log.add(tick, DecisionLog.Kind.ACTION, "throw splash healing potion",
+						String.format("hp=%.1f pitch=%.0f predicted miss=%.2fm flight=%dt (estimate)", s.effectiveHealth(),
+								pitch, sol == null ? 0 : sol.miss(), sol == null ? 0 : sol.flightTicks()),
+						Double.NaN);
 			}
 			b.label("heal: splash potion");
 			return new Object[] {null, item};
 		}
+		consume(s, item, b, "heal");
+		b.sprint = false;
+		b.label("heal: " + item.name().toLowerCase());
+		return new Object[] {t == null ? null : t.eye(), item};
+	}
+
+	/**
+	 * Holds use on a consumable until vanilla reports the use finished (or a 60-tick timeout), then schedules a
+	 * check that its effects actually appeared. Returns true on the tick the consumption finished.
+	 */
+	private boolean consume(SelfView s, ItemRole item, ControlIntent.Builder b, String why) {
+		boolean inHand = ItemClassifier.roles(s.mainHand()).contains(item);
 		if (using != item) {
 			using = item;
 			useStarted = tick;
@@ -834,14 +961,184 @@ public final class Agent {
 		if (finished || tick - useStarted > 60) {
 			using = null;
 			b.holdUse = false;
-			log.add(tick, DecisionLog.Kind.OUTCOME, "consumed " + item, String.format("hp=%.1f food=%d", s.effectiveHealth(),
-					s.food()), Double.NaN);
-		} else {
-			b.holdUse = inHand;
+			log.add(tick, DecisionLog.Kind.OUTCOME, (finished ? "consumed " : "gave up consuming ") + item + " (" + why + ")",
+					String.format("hp=%.1f food=%d", s.effectiveHealth(), s.food()), Double.NaN);
+			if (finished) {
+				ItemDescriptor d = s.mainHand();
+				List<String> ids = new ArrayList<>();
+				for (ItemDescriptor.Effect e : d.effects()) ids.add(e.id());
+				if (!ids.isEmpty() || item == ItemRole.GOLDEN_APPLE || item == ItemRole.ENCHANTED_GOLDEN_APPLE) {
+					effectCheckIds = ids;
+					effectCheckWhat = item.name().toLowerCase();
+					effectCheckUntil = tick + 10;
+				}
+			}
+			return finished;
 		}
+		b.holdUse = inHand;
+		return false;
+	}
+
+	/** Verifies splash heals (health went up) and consumables (their effects appeared) from the live state. */
+	private void verifyHealing(SelfView s) {
+		if (healCheckUntil >= 0) {
+			if (s.health() >= healCheckHp + 1.0) {
+				log.add(tick, DecisionLog.Kind.OUTCOME, "splash heal took effect",
+						String.format("verified: health %.1f -> %.1f", healCheckHp, s.health()), Double.NaN);
+				healCheckUntil = -1;
+			} else if (tick > healCheckUntil) {
+				log.add(tick, DecisionLog.Kind.FAILURE, "splash heal: no health gain observed",
+						"missed, blocked or already at full health", Double.NaN);
+				healCheckUntil = -1;
+			}
+		}
+		if (effectCheckUntil >= 0) {
+			boolean seen = false;
+			for (String id : effectCheckIds) seen |= s.hasEffect(id);
+			if (effectCheckIds.isEmpty()) seen = s.absorption() > 0 || s.hasEffect("minecraft:regeneration");
+			if (seen) {
+				log.add(tick, DecisionLog.Kind.OUTCOME, effectCheckWhat + " effect verified",
+						String.format("absorption=%.1f effects=%s", s.absorption(), s.effects().keySet()), Double.NaN);
+				effectCheckUntil = -1;
+			} else if (tick > effectCheckUntil) {
+				log.add(tick, DecisionLog.Kind.FAILURE, effectCheckWhat + ": expected effect not observed", "", Double.NaN);
+				effectCheckUntil = -1;
+			}
+		}
+	}
+
+	/**
+	 * Before the fight: golden apple for absorption, or a buff potion whose effect is missing, while the opponent
+	 * is still far and not closing in fast. Aborted (and blocked for 10 s) if the opponent comes within 7 blocks.
+	 */
+	private Object[] preFightBuff(Snapshot snap, EntityView t, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		if (!config.preFightBuffs || t == null || tick < preFightBlockedUntil) {
+			preFightActive = false;
+			return null;
+		}
+		double dist = t.pos().distanceTo(s.pos());
+		if (preFightActive && dist < 7) {
+			preFightActive = false;
+			using = null;
+			preFightBlockedUntil = tick + 200;
+			log.add(tick, DecisionLog.Kind.INFO, "pre-fight buff aborted: opponent closing in",
+					String.format("dist=%.1f", dist), Double.NaN);
+			return null;
+		}
+		ItemRole item = null;
+		if (!preFightActive) {
+			Vec3d v = tracker == null ? Vec3d.ZERO : tracker.velocity();
+			double closing = v.dot(s.pos().sub(t.pos()).horizontal().normalize());
+			if (dist < 12 || dist > 32 || closing > 0.25 || s.healthFraction() < 0.8 || s.usingItem()) return null;
+		}
+		if (hasRole(s, ItemRole.GOLDEN_APPLE) && s.absorption() <= 0 && !s.hasEffect("minecraft:regeneration")
+				&& s.cooldown("minecraft:golden_apple") <= 0) {
+			item = ItemRole.GOLDEN_APPLE;
+		} else if (config.allowPotions && hasRole(s, ItemRole.BUFF_POTION)) {
+			int slot = InventoryPlanner.find(s, ItemRole.BUFF_POTION, false, config.minAttackCharge);
+			if (slot >= 0) {
+				for (ItemDescriptor.Effect e : s.slot(slot).effects()) if (!s.hasEffect(e.id())) item = ItemRole.BUFF_POTION;
+			}
+		}
+		if (item == null && !(preFightActive && using != null)) {
+			preFightActive = false;
+			return null;
+		}
+		if (item == null) item = using;
+		if (!preFightActive) {
+			log.add(tick, DecisionLog.Kind.ACTION, "pre-fight buff: " + item.name().toLowerCase(),
+					String.format("opponent %.0fm away", dist), Double.NaN);
+		}
+		preFightActive = true;
+		if (consume(s, item, b, "pre-fight")) preFightActive = false;
 		b.sprint = false;
-		b.label("heal: " + item.name().toLowerCase());
-		return new Object[] {t == null ? null : t.eye(), item};
+		b.label("pre-fight: " + item.name().toLowerCase());
+		return new Object[] {t.eye(), item};
+	}
+
+	/** Rising edges of hurtTime: three hits taken within 3 s without landing one = being comboed. */
+	private void updateCombo(SelfView s, EntityView t) {
+		if (s.hurtTime() > lastSelfHurtTime) {
+			hurtTicks[hurtIdx] = tick;
+			hurtIdx = (hurtIdx + 1) % hurtTicks.length;
+		}
+		lastSelfHurtTime = s.hurtTime();
+		int th = t == null ? 0 : t.hurtTime();
+		if (th > lastTargetHurtTime) lastLandedHitTick = tick;
+		lastTargetHurtTime = th;
+		int recent = 0;
+		for (long h : hurtTicks) if (tick - h <= 60) recent++;
+		boolean was = comboed;
+		comboed = recent >= 3 && tick - lastLandedHitTick > 60;
+		if (comboed && !was) {
+			combosDetected++;
+			log.add(tick, DecisionLog.Kind.INFO, "combo detected", recent + " hits taken in 3 s without landing one",
+					Double.NaN);
+		}
+	}
+
+	/**
+	 * Placement reflexes in priority order: (1) emergencies — water against the cobweb we are stuck in, water
+	 * against fire; (2) taking our own water/lava back when no immediate threat; (3) opportunistic offence —
+	 * cobweb at the opponent's feet (also as a combo breaker), lava at the opponent's feet.
+	 */
+	private PlacementTactics.Plan reflexPlan(Snapshot snap, EntityView t, Goal g, Situation sit) {
+		SelfView s = snap.self();
+		if (tick - lastPlaceTick < 5) return null; // vanilla right-click delay is 4 ticks
+		PlacementTactics.Plan p = null;
+		if (g == Goal.RECOVER) p = placement.webEscape(snap, tick);
+		if (p == null && s.onFire() && g != Goal.HEAL) p = placement.extinguish(snap, tick);
+		if (p != null) return p;
+		boolean threat = t != null && sit.distance() < 2.5 && sit.targetAttackingUs();
+		if (g != Goal.RECOVER && g != Goal.ESCAPE && g != Goal.HEAL && g != Goal.DEFEND && !threat) {
+			p = placement.retrieve(snap, t, tick);
+			if (p != null) return p;
+		}
+		List<Pos> path = follower.hasPath() ? follower.remaining() : List.of();
+		if (comboed && t != null && g != Goal.RECOVER && g != Goal.HEAL) {
+			p = placement.webOffence(snap, t, tracker, path, tick, true);
+			if (p != null) return p;
+		}
+		if (g == Goal.ENGAGE || g == Goal.CHASE) {
+			p = placement.webOffence(snap, t, tracker, path, tick, false);
+			if (p == null) p = placement.lavaOffence(snap, t, tracker, path, tick);
+		}
+		return p;
+	}
+
+	/**
+	 * Use the item only when the smoothed crosshair (this tick's rotation) actually hits the planned support face
+	 * (placement) or the planned fluid source (pickup), like a player who clicks once the crosshair is there.
+	 * Issued uses are registered with {@link PlacedSources} for verification.
+	 */
+	private void gatePlacement(Snapshot snap, ControlIntent.Builder b, int[] counts) {
+		if (plan == null || (b.useOnBlock == null && b.useOnFluid == null)) return;
+		SelfView s = snap.self();
+		Rotation r = b.rotation != null ? b.rotation : new Rotation(s.yaw(), s.pitch());
+		Vec3d dir = Angles.direction(r.yaw(), r.pitch());
+		if (b.useOnBlock != null) {
+			PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, false);
+			if (h == null || !h.pos().equals(b.useOnBlock) || h.face() != b.useOnFace) b.useOnBlock = null;
+		}
+		if (b.useOnFluid != null) {
+			PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, true);
+			if (h == null || !h.pos().equals(b.useOnFluid)) b.useOnFluid = null;
+		}
+		if (b.useOnBlock == null && b.useOnFluid == null) return;
+		lastPlaceTick = tick;
+		int k = plan.kind().ordinal();
+		if (plan.recover() != null) {
+			sources.recovering(plan.recover(), tick, counts[k]);
+			log.add(tick, DecisionLog.Kind.ACTION, "pick up own " + plan.kind().name().toLowerCase(), plan.label(), Double.NaN);
+		} else {
+			sources.expect(plan.kind(), plan.target(), plan.purpose(), tick, plan.ttl(), counts[k]);
+			placement.onPlaced(plan.kind(), tick);
+			log.add(tick, DecisionLog.Kind.ACTION, "place " + plan.kind().name().toLowerCase() + " for " + plan.purpose(),
+					String.format("target %d,%d,%d via face %d of %d,%d,%d", plan.target().x(), plan.target().y(),
+							plan.target().z(), plan.face(), plan.useOnBlock().x(), plan.useOnBlock().y(), plan.useOnBlock().z()),
+					Double.NaN);
+		}
 	}
 
 	private Vec3d reposition(Snapshot snap, EntityView t, ControlIntent.Builder b) {
@@ -917,37 +1214,45 @@ public final class Agent {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
 		// Water-bucket clutch.
-		if (!s.onGround() && s.fallDistance() > 5 && config.allowWater && hasRole(s, ItemRole.WATER_BUCKET)) {
+		boolean evaporates = PlacementTactics.waterEvaporates(snap);
+		if (!s.onGround() && s.fallDistance() > 5 && evaporates && hasRole(s, ItemRole.WATER_BUCKET)
+				&& tick - evaporationNotedTick > 100) {
+			evaporationNotedTick = tick;
+			log.add(tick, DecisionLog.Kind.INFO, "no water clutch: water evaporates here",
+					"dimension " + s.dimension() + "; the bucket would be emptied for nothing", Double.NaN);
+		}
+		if (!s.onGround() && s.fallDistance() > 5 && config.allowWater && !evaporates && hasRole(s, ItemRole.WATER_BUCKET)) {
 			double ground = w.groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 40);
 			b.rotation = new Rotation(s.yaw(), 90.0);
-			if (!Double.isNaN(ground) && s.pos().y() - ground < 3.5 && s.pitch() > 75
+			// The bucket raycasts from the eye with the block-interaction range (4.5 in vanilla): use it once the
+			// ground is inside that range, and keep trying each tick until the bucket is emptied (landing ends it).
+			if (!Double.isNaN(ground) && s.eye().y() - ground <= 4.3 && s.pitch() > 75
 					&& ItemClassifier.roles(s.mainHand()).contains(ItemRole.WATER_BUCKET)) {
 				b.useOnce = true;
-				placedClutchWater = true;
-				log.add(tick, DecisionLog.Kind.ACTION, "water bucket clutch", String.format("fall=%.1f", s.fallDistance()),
-						Double.NaN);
+				if (!placedClutchWater) {
+					placedClutchWater = true;
+					// Expected where the bucket ray meets the ground; verified (and later picked up) via PlacedSources.
+					Pos cell = new Pos((int) Math.floor(s.pos().x()), (int) Math.floor(ground), (int) Math.floor(s.pos().z()));
+					sources.expect(PlacedSources.Kind.WATER, cell, "fall clutch", tick, 400,
+							PlacementTactics.counts(s)[PlacedSources.Kind.WATER.ordinal()]);
+					log.add(tick, DecisionLog.Kind.ACTION, "water bucket clutch",
+							String.format("fall=%.1f, %.1f above ground", s.fallDistance(), s.pos().y() - ground), Double.NaN);
+				}
 			}
 			b.label("recover: water clutch");
 			return new Object[] {null, ItemRole.WATER_BUCKET};
 		}
-		if (placedClutchWater && s.onGround() && hasRole(s, ItemRole.EMPTY_BUCKET)) {
-			b.rotation = new Rotation(s.yaw(), 90.0);
-			if (s.pitch() > 75 && ItemClassifier.roles(s.mainHand()).contains(ItemRole.EMPTY_BUCKET)
-					&& tick - lastUseOnceTick > 4) {
-				b.useOnce = true;
-				placedClutchWater = false;
-			}
-			b.label("recover: pick up water");
-			return new Object[] {null, ItemRole.EMPTY_BUCKET};
-		}
+		// (Picking the clutch water back up is handled by the verified recovery reflex, see PlacementTactics.)
 		// Cobweb: cut it with a sword if allowed, otherwise walk out.
 		if (s.inWeb()) {
 			Pos feet = Pos.of(s.pos());
 			Pos web = w.traitsAt(feet.x(), feet.y(), feet.z()).id().equals("minecraft:cobweb") ? feet : feet.offset(0, 1, 0);
-			if (config.allowBlockBreaking && hasRole(s, ItemRole.SWORD)) {
+			// Shears or a sword cut a web in 0.4 s (minecraft.wiki/w/Cobweb); shears do not cost sword durability.
+			ItemRole tool = hasRole(s, ItemRole.SHEARS) ? ItemRole.SHEARS : hasRole(s, ItemRole.SWORD) ? ItemRole.SWORD : null;
+			if (config.allowBlockBreaking && tool != null) {
 				b.attackBlock = web;
-				b.label("recover: cut cobweb");
-				return new Object[] {new Vec3d(web.x() + 0.5, web.y() + 0.5, web.z() + 0.5), ItemRole.SWORD};
+				b.label("recover: cut cobweb (" + tool.name().toLowerCase() + ")");
+				return new Object[] {new Vec3d(web.x() + 0.5, web.y() + 0.5, web.z() + 0.5), tool};
 			}
 		}
 		// Leave lava/fire/damaging blocks: walk to the nearest safe standing spot.
@@ -1017,8 +1322,14 @@ public final class Agent {
 		if (config.allowPearls) prio.add(ItemRole.ENDER_PEARL);
 		if (config.allowWater) prio.add(ItemRole.WATER_BUCKET);
 		if (config.allowPotions) prio.add(ItemRole.SPLASH_HEAL_POTION);
-		boolean blocking = t != null && t.blocking();
-		return new InventoryPlanner.Needs(offhand, prio, true, hold, blocking, config.minAttackCharge);
+		boolean blocking = t != null && t.blocking() && shield != null && shield.wantAxe();
+		if (config.allowLava) prio.add(ItemRole.LAVA_BUCKET);
+		if (config.allowWebs) prio.add(ItemRole.COBWEB);
+		if (config.recoverBuckets && (config.allowWater || config.allowLava)) prio.add(ItemRole.EMPTY_BUCKET);
+		// Sorting into the layout only when nobody is close (never mid-fight).
+		boolean safe = t == null || t.pos().distanceTo(s.pos()) > 12;
+		return new InventoryPlanner.Needs(offhand, prio, true, hold, blocking, config.minAttackCharge,
+				HotbarLayout.parse(config.hotbarLayout), config.sortHotbar && safe);
 	}
 
 	/** Roles available anywhere in the inventory (for the HUD). */

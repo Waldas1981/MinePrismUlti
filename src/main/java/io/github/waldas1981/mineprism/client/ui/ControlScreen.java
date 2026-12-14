@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ControlScreen extends Screen {
 	private enum Tab {
-		CONTROL, COMBAT, HUMAN, LIMITS, DIAGNOSTICS
+		CONTROL, COMBAT, TACTICS, HUMAN, LIMITS, DIAGNOSTICS
 	}
 
 	private static Tab lastTab = Tab.CONTROL;
@@ -66,6 +66,7 @@ public final class ControlScreen extends Screen {
 		switch (tab) {
 			case CONTROL -> initControl(l);
 			case COMBAT -> initCombat(l);
+			case TACTICS -> initTactics(l);
 			case HUMAN -> initHuman(l);
 			case LIMITS -> initLimits(l);
 			case DIAGNOSTICS -> initDiagnostics(l);
@@ -214,6 +215,36 @@ public final class ControlScreen extends Screen {
 		l.row();
 	}
 
+	private void initTactics(Layout l) {
+		toggle(l, "option.mineprism.waterEscapesWebs", cfg().waterEscapesWebs, v -> cfg().waterEscapesWebs = v);
+		toggle(l, "option.mineprism.recoverBuckets", cfg().recoverBuckets, v -> cfg().recoverBuckets = v);
+		toggle(l, "option.mineprism.offensiveWebs", cfg().offensiveWebs, v -> cfg().offensiveWebs = v);
+		slider(l, "option.mineprism.webCooldownTicks", 10, 400, 5, cfg().webCooldownTicks,
+				v -> cfg().webCooldownTicks = (int) v, "%.0f t");
+		toggle(l, "option.mineprism.offensiveLava", cfg().offensiveLava, v -> cfg().offensiveLava = v);
+		slider(l, "option.mineprism.lavaRetrieveTicks", 10, 400, 5, cfg().lavaRetrieveTicks,
+				v -> cfg().lavaRetrieveTicks = (int) v, "%.0f t");
+		toggle(l, "option.mineprism.preFightBuffs", cfg().preFightBuffs, v -> cfg().preFightBuffs = v);
+		toggle(l, "option.mineprism.shieldBaitGuard", cfg().shieldBaitGuard, v -> cfg().shieldBaitGuard = v);
+		slider(l, "option.mineprism.shieldBreakMaxDelay", 0, 20, 1, cfg().shieldBreakMaxDelay,
+				v -> cfg().shieldBreakMaxDelay = (int) v, "%.0f t");
+		slider(l, "option.mineprism.placementReach", 2, 4.5, 0.1, cfg().placementReach, v -> cfg().placementReach = v,
+				"%.1f");
+		toggle(l, "option.mineprism.sortHotbar", cfg().sortHotbar, v -> cfg().sortHotbar = v);
+		l.row();
+		EditBox layout = new EditBox(this.font, l.x(), l.y, l.w - 4, 20, Component.translatable("option.mineprism.hotbarLayout"));
+		layout.setMaxLength(200);
+		layout.setValue(cfg().hotbarLayout);
+		layout.setHint(Component.translatable("option.mineprism.hotbarLayout"));
+		layout.setTooltip(Tooltip.create(Component.translatable("option.mineprism.hotbarLayout.tooltip")));
+		layout.setResponder(v -> {
+			cfg().hotbarLayout = v;
+			changed();
+		});
+		addRenderableWidget(layout);
+		l.y += 24;
+	}
+
 	private void initHuman(Layout l) {
 		slider(l, "option.mineprism.aimMaxSpeed", 2, 180, 1, cfg().aimMaxSpeed, v -> cfg().aimMaxSpeed = v, "%.0f°/t");
 		slider(l, "option.mineprism.aimMaxAccel", 0.5, 60, 0.5, cfg().aimMaxAccel, v -> cfg().aimMaxAccel = v, "%.1f");
@@ -269,6 +300,7 @@ public final class ControlScreen extends Screen {
 		toggle(l, "option.mineprism.showHud", cfg().showHud, v -> cfg().showHud = v);
 		toggle(l, "option.mineprism.explainInChat", cfg().explainInChat, v -> cfg().explainInChat = v);
 		toggle(l, "option.mineprism.verboseLog", cfg().verboseLog, v -> cfg().verboseLog = v);
+		toggle(l, "option.mineprism.showProfiler", cfg().showProfiler, v -> cfg().showProfiler = v);
 		addRenderableWidget(Button.builder(Component.translatable("screen.mineprism.exportLog"), b -> {
 			try {
 				setMessage("Saved " + controller.exportLog(), 0xFF55FF55);
@@ -334,6 +366,10 @@ public final class ControlScreen extends Screen {
 			if (controller.scanReport() != null) out.add("Block scan: " + controller.scanReport().summary());
 			out.add("Last action: " + controller.lastAction());
 			if (!controller.lastError().isEmpty()) out.add("Last error: " + controller.lastError());
+			out.add(trim("Profile: " + controller.profileSummary(), 110));
+			out.add(String.format("Placements verified %d, failed %d, recovered %d · shields disabled %d (observed) · combos %d",
+					ag.sources().confirmedCount(), ag.sources().failedCount(), ag.sources().recoveredCount(),
+					ag.shieldBreaker() == null ? 0 : ag.shieldBreaker().disables(), ag.combosDetected()));
 			for (DecisionLog.Entry e : controller.log().recent(8)) out.add(trim(e.format(), 90));
 		}
 		return out;
