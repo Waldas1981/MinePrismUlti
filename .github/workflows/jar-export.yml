@@ -6,6 +6,9 @@ name: Jar export
 # from the Build workflow or a GitHub release instead.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/jar-export.yml'
 
 permissions:
   contents: read
