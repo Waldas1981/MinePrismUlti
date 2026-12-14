@@ -287,15 +287,23 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			arena(sp, context);
 			sp.getServer().runCommand("give @a minecraft:water_bucket");
 			sp.getServer().runCommand("tp @a 0.5 116 0.5 0 0");
+			// The client sees the teleport a few ticks later; until then it still stands on the floor at y=100.
+			context.waitFor(mc -> mc.player.getY() > 112, 100);
 			context.runOnClient(mc -> {
 				check(ctl().start(mc) == null, "start failed");
 				t0[0] = ctl().tick();
 			});
-			context.waitFor(mc -> mc.player.onGround() || mc.player.isInWater(), 120);
+			int[] peakSources = new int[1];
+			context.waitFor(mc -> {
+				peakSources[0] = Math.max(peakSources[0], ctl().agent().sources().confirmedCount());
+				return mc.player.getY() < 104 && (mc.player.onGround() || mc.player.isInWater());
+			}, 160);
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
-				step("9 landed with health " + mc.player.getHealth() + " after " + (ctl().tick() - t0[0]) + " ticks; placed sources "
-						+ ctl().agent().sources().confirmedCount());
+				step("9 landed with health " + mc.player.getHealth() + " after " + (ctl().tick() - t0[0]) + " ticks; peak confirmed sources "
+						+ peakSources[0] + ", recovered " + ctl().agent().sources().recoveredCount());
+				check(peakSources[0] >= 1, "no water source placed and verified during the fall (failed placements "
+						+ ctl().agent().sources().failedCount() + ")");
 				check(mc.player.getHealth() >= 19f, "clutch failed: took fall damage, health " + mc.player.getHealth());
 			});
 			context.waitFor(mc -> mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1 && waterSourcesNear(mc) == 0, 200);
@@ -371,8 +379,8 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> check(ctl().start(mc) == null, "start in the Nether failed"));
 			context.waitTicks(2);
 			sp.getServer().runCommand("execute in minecraft:the_nether run tp @a 0.5 108 0.5 0 0");
-			context.waitTicks(10);
-			context.waitFor(mc -> mc.player.onGround(), 120);
+			context.waitFor(mc -> mc.player.getY() > 105, 100);
+			context.waitFor(mc -> mc.player.getY() < 102 && mc.player.onGround(), 120);
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
 				check(mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1, "water bucket emptied in the Nether");
