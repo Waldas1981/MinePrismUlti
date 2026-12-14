@@ -348,15 +348,27 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				t0[0] = ctl().tick();
 			});
 			java.util.List<String> uses = new java.util.ArrayList<>();
+			java.util.List<String> trace = new java.util.ArrayList<>();
 			context.waitFor(mc -> {
 				String r = ctl().lastAction();
 				if (r.startsWith("use") && (uses.isEmpty() || !uses.get(uses.size() - 1).equals(r)) && uses.size() < 12) uses.add(r);
+				if (!uses.isEmpty() && trace.size() < 15) {
+					StringBuilder lava = new StringBuilder();
+					for (BlockPos q : BlockPos.betweenClosed(-8, 99, -8, 8, 104, 8)) {
+						if (mc.level.getFluidState(q).getType().isSame(Fluids.LAVA)) lava.append(q.toShortString()).append(' ');
+					}
+					trace.add("t" + (ctl().tick() - t0[0]) + " cell=" + mc.level.getBlockState(new BlockPos(0, 100, 4)).getBlock()
+							+ " lavaBuckets=" + mc.player.getInventory().countItem(Items.LAVA_BUCKET) + " buckets="
+							+ mc.player.getInventory().countItem(Items.BUCKET) + " lava=[" + lava.toString().trim() + "] yaw/pitch="
+							+ String.format("%.1f/%.1f", mc.player.getYRot(), mc.player.getXRot()) + " pos=" + mc.player.blockPosition().toShortString());
+				}
 				return (ctl().agent().sources().confirmedCount() >= 1 && lavaSourcesNear(mc) >= 1) || ctl().tick() - t0[0] > 200;
 			}, 260);
 			context.runOnClient(mc -> {
 				if (ctl().agent().sources().confirmedCount() < 1 || lavaSourcesNear(mc) < 1) {
 					step("11 diagnostics: label=" + ctl().agent().lastLabel() + " held=" + mc.player.getMainHandItem() + " uses=" + uses);
-					for (var e : ctl().log().recent(25)) step("11 log " + e.format());
+					for (String tr : trace) step("11 trace " + tr);
+					for (var e : ctl().log().recent(8)) step("11 log " + e.format());
 					check(false, "lava was not placed and verified within 200 ticks");
 				}
 				step("11 lava verified after " + (ctl().tick() - t0[0]) + " ticks; uses " + uses);
