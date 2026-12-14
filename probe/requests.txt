@@ -1,7 +1,4 @@
-# --- round 4 (v1.1.0): cobweb properties, potion throw, axe shield disable
-src net.minecraft.world.level.block.Blocks BlockItemIds.COBWEB 9
-src net.minecraft.world.item.ThrowablePotionItem (shootFromRotation|PROJECTILE_SHOOT_POWER|use) 8
-src net.minecraft.world.item.SplashPotionItem (shootFromRotation|use|createThrownProjectile) 6
-grep disableBlockingForSeconds net/minecraft/world/item/(Items|component/Weapon|AxeItem)
-src net.minecraft.world.item.component.BlocksAttacks (disable|disableCooldownScale) 6
-src net.minecraft.world.level.block.WebBlock (entityInside|makeStuckInBlock) 6
+# --- round 5 (v1.1.0): key rebinding at runtime in 26.3
+src net.minecraft.client.KeyMapping
+src net.minecraft.client.Options (setKey|resetMapping) 6
+grep (resetMapping|setKey) net/minecraft/client/gui/screens/options/controls
