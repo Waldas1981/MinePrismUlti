@@ -102,3 +102,30 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
 * Cobweb: `makeStuckInBlock` with multiplier (0.25, 0.05, 0.25), Weaving (0.5, 0.25, 0.5).
 * Powder snow: multiplier (0.9, 1.5, 0.9); solid only for entities wearing leather boots (from above, not
   descending) or after a fall > 2.5 blocks.
+
+## Compile-time verification of the Minecraft-facing layer — [compile]
+
+Every class in `src/main/java/io/github/waldas1981/mineprism/client/` and the game test in
+`src/gametest/java/` **compiled against `minecraft-merged-26.3` and Fabric API 0.169.4+26.3**
+in GitHub Actions (first green run: *Build* run 49348552761 at commit `c8ad9d1`, 2026-12-14). The
+only diagnostics were deprecation warnings (`Block#builtInRegistryHolder()`, `Holder#is(Holder)`).
+So each method or field the mod uses exists with the signature the mod assumes. Some examples:
+`LocalPlayer.input` (assignable), `KeyboardInput(Options)`, `Minecraft.missTime`,
+`Player#cannotAttackWithItem(ItemStack,int)`, `Inventory#setSelectedSlot`,
+`MultiPlayerGameMode#handleContainerInput`, `CycleButton.builder/onOffBuilder`,
+`Screen(Component)`, `HudElementRegistry.attachElementBefore`, `KeyMappingHelper.getBoundKeyOf`
+and `LocalPlayer#respawn()`.
+
+Compiling does **not** check behaviour or constant values. These were also exercised at runtime in
+the client game test (see `docs/test-report.md`): key registration with the `[` default; the screen
+opening; installing and releasing the input; a real melee hit through
+`MultiPlayerGameMode#attack`; holding still while the inventory screen is open; death; and leaving
+the world. These were **not** exercised at runtime: inventory clicks (`InventoryMenu` slot
+numbers 5/9/36/45), ranged weapons, explosives, block placing and breaking, pearls, and potions.
+
+## Projects studied (not used as dependencies)
+
+| Project | License | 26.3 status (checked 2026-12-14 via GitHub API) | Used? |
+|---|---|---|---|
+| [cabaletta/baritone](https://github.com/cabaletta/baritone) | LGPL-3.0 | Has a `26.3` branch (`gradle.properties`: `minecraft_version=26.3`, `java_version=25`, `fabric_version=0.19.5`, `mod_version=1.20.0`); latest release v1.20.0 (2026-09-23) | No. It is a large pathing and automation framework. Embedding it would bring LGPL obligations and its own input control, which would fight this mod's per-tick intents. Its A* over block costs informed `AStarPathfinder`, but no code was copied. |
+| [PrismarineJS/mineflayer](https://github.com/PrismarineJS/mineflayer) | MIT | v4.39.1, a Node.js protocol bot using `minecraft-data` | No. It is a separate headless client, not a Fabric mod, so it cannot drive the player's own 26.3 client. It is a useful reference for bot architecture only. |

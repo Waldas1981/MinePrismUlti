@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
 	"id": "mineprism-gametest",
-	"version": "${version}",
+	"version": "1.0.0",
 	"name": "MinePrism Ulti client game tests",
 	"environment": "client",
 	"entrypoints": {

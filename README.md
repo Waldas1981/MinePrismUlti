@@ -1,1 +1,78 @@
-# MinePrismUlti
+# MinePrism Ulti
+
+A **client-side Fabric mod for Minecraft Java Edition 26.3**. It runs an on-device rule/utility
+agent that can fight in PvP by itself: it picks targets and goals, aims, moves, manages its
+inventory and uses consumables, ranged weapons and (when you allow it) explosives. You control it
+from an in-game panel opened with **`[`**.
+
+> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 54 passing unit
+> tests, and a real 26.3 client game test runs in CI (see [docs/test-report.md](docs/test-report.md)
+> for exactly what was and was not verified). Nobody has play-tested it against human opponents.
+> Expect rough edges, and **don't use it on servers whose rules forbid automation**.
+
+## Install
+
+1. Install **Fabric Loader ≥ 0.19.3** (tested with 0.19.5) for **Minecraft 26.3**, running on **Java 25**.
+2. Put **Fabric API 0.169.4+26.3** (or a newer 26.3 build) in `.minecraft/mods`.
+3. Put `mineprism-ulti-1.0.0.jar` in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
+   artifact of a successful *Build* workflow run, from a GitHub release (if one has been published),
+   or by building it yourself (see below). Use the plain jar, **not** `-sources.jar`.
+4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-1.0.0.jar.sha256`.
+
+## Use
+
+- Press **`[`** in game to open the control panel. You can rebind it under *Options → Controls →
+  Key Binds → MinePrism Ulti*.
+- **Control** tab: Start / Pause / Resume / Stop, target mode (nearest player, lowest-health player,
+  crosshair player, named player, nearest living), target name, kit (auto-detect or manual), strategy.
+- **Combat** tab: thresholds for healing and retreating, totem policy, crits, sprint hits and strafing,
+  minimum attack charge, and a cap on attacks per second.
+- **Humanlike** tab: aim speed, acceleration, gain and noise, reaction delay, mistake chance, and a seed
+  (0 = new random seed every start; any other value makes a run reproducible).
+- **Limits** tab: allow or deny block placing/breaking, webs, water, lava, explosives (off by default),
+  pearls, potions and inventory moves; the path-search budget; pause on manual input; auto-respawn;
+  stop on death; and the multiplayer confirmation.
+- **Diagnostics** tab: live state, goal, target, reason, tick cost, the recent decision log, *Export
+  decision log* (written to `logs/mineprism-decisions.txt`) and *Clear log*.
+- The top-left HUD shows state, goal and target while the agent is running or paused (toggle: *Status HUD*).
+
+Safety behaviour:
+- **Stop** releases every key and restores your keyboard input in the same tick.
+- Touching a movement or attack key, or turning the view with the mouse, pauses the agent
+  (*Pause on manual input*, on by default).
+- Opening any screen makes the agent hold still.
+- On death it stops (*Stop on death*, on by default). Disconnecting or quitting stops it. A world or
+  dimension change pauses it.
+- Outside singleplayer it refuses to start until you tick *This server allows automated PvP clients*
+  on the Limits tab.
+
+Settings are saved to `config/mineprism-ulti.properties`.
+
+## Build
+
+You need JDK 25 and network access to the Fabric and Mojang Maven repositories.
+
+```sh
+./gradlew build                 # compiles, runs the 54 core unit tests, builds build/libs/mineprism-ulti-1.0.0.jar
+./gradlew runClientGameTest     # opens a real 26.3 client and runs the end-to-end game test (needs a display or xvfb-run)
+scripts/local-core-test.sh      # core-only unit tests without Gradle (needs ecj + junit jars, see the script)
+```
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/VERSIONS.md](docs/VERSIONS.md) | Pinned dependency versions and why each was chosen |
+| [docs/architecture.md](docs/architecture.md) | Module layout, tick pipeline, design decisions |
+| [docs/research/report.md](docs/research/report.md) | Research report with sources, access dates and uncertainty |
+| [docs/research/api-notes-26.3.md](docs/research/api-notes-26.3.md) | 26.3 API names and mechanics read from the game code in CI |
+| [docs/research/blocks-and-items.md](docs/research/blocks-and-items.md) | Combat-relevant blocks and items and how the mod treats them |
+| [docs/coverage-matrix.md](docs/coverage-matrix.md) | Every requirement: implemented / tested / not done |
+| [docs/test-report.md](docs/test-report.md) | Exact commands, outcomes and what could not be tested |
+| [docs/RELEASING.md](docs/RELEASING.md) | How to publish a release |
+
+## License
+
+MIT, see [LICENSE](LICENSE). The mod depends on Fabric Loader and Fabric API (Apache-2.0) at runtime
+and contains no third-party code. Baritone (LGPL-3.0) and Mineflayer (MIT) were studied for
+reference only; no code was copied from either.
