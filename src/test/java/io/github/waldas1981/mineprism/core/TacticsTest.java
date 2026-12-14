@@ -302,4 +302,42 @@ public class TacticsTest {
 		assertFalse(far.describe(), far.smashLikely());
 		assertTrue(far.missDistance() > 5);
 	}
+
+	@Test
+	public void actionMetricsMeasureFailureRateAndReactionLatency() {
+		io.github.waldas1981.mineprism.core.diag.ActionMetrics m = new io.github.waldas1981.mineprism.core.diag.ActionMetrics();
+		assertTrue(Double.isNaN(m.failedActionRate()));
+		for (int i = 0; i < 4; i++) m.action();
+		m.failure();
+		assertEquals(0.25, m.failedActionRate(), 1e-9);
+		m.trigger("web", 100);
+		m.trigger("web", 103); // already open: the first tick counts
+		assertEquals(5, m.respond("web", 105));
+		assertEquals(-1, m.respond("web", 106)); // nothing open
+		m.trigger("web", 200);
+		m.lapse("web");
+		assertEquals(1, m.samples("web"));
+		assertTrue(m.summary(), m.summary().contains("react web: median 5 t, max 5 t (n=1), 1 unanswered"));
+
+		// End to end: an agent stuck in a web with shears reacts within its humanlike delay, and it is measured.
+		AgentConfig c = new AgentConfig();
+		c.targetMode = AgentConfig.TargetMode.NEAREST_PLAYER;
+		Agent a = new Agent(c, new DecisionLog(256));
+		a.start(0, 5);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, ItemDescriptor.builder("minecraft:shears").count(1, 1).build());
+		sb.inWeb = true;
+		for (int t = 1; t <= 40 && a.metrics().samples("web") == 0; t++) {
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w));
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+		}
+		assertEquals(1, a.metrics().samples("web"));
+		double med = a.metrics().medianTicks("web");
+		assertTrue("reaction " + med + " ticks", med >= 0 && med <= 20);
+		assertTrue(a.metrics().actions() >= 1);
+	}
 }

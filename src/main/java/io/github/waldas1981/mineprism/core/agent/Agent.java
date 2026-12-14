@@ -8,6 +8,7 @@ import io.github.waldas1981.mineprism.core.combat.MaceSafety;
 import io.github.waldas1981.mineprism.core.combat.MeleeRules;
 import io.github.waldas1981.mineprism.core.config.AgentConfig;
 import io.github.waldas1981.mineprism.core.config.AgentConfig.KitMode;
+import io.github.waldas1981.mineprism.core.diag.ActionMetrics;
 import io.github.waldas1981.mineprism.core.diag.DecisionLog;
 import io.github.waldas1981.mineprism.core.inventory.InventoryExecutor;
 import io.github.waldas1981.mineprism.core.inventory.InventoryOp;
@@ -89,6 +90,15 @@ public final class Agent {
 	// Placement, verification and reflexes (v1.1)
 	private final PlacedSources sources = new PlacedSources();
 	private final FluidWatch fluidWatch = new FluidWatch();
+	private final ActionMetrics metrics = new ActionMetrics();
+	private long failureBase;
+	private boolean metricsInWeb, metricsFall;
+	private Pos lastAttackBlock;
+
+	/** Failed-action rate and reaction latencies since the last start. */
+	public ActionMetrics metrics() {
+		return metrics;
+	}
 
 	public FluidWatch fluidWatch() {
 		return fluidWatch;
@@ -122,6 +132,13 @@ public final class Agent {
 	public Agent(AgentConfig config, DecisionLog log) {
 		this.config = config;
 		this.log = log;
+		this.failureBase = log.count(DecisionLog.Kind.FAILURE);
+	}
+
+	/** Starts a new measurement window for {@link #metrics()}. */
+	public void resetMetrics() {
+		metrics.reset();
+		failureBase = log.count(DecisionLog.Kind.FAILURE);
 	}
 
 	// ------------------------------------------------------------------ lifecycle
@@ -353,8 +370,10 @@ public final class Agent {
 		for (PlacedSources.Event e : events) {
 			log.add(tick, e.failure() ? DecisionLog.Kind.FAILURE : DecisionLog.Kind.OUTCOME, e.text());
 		}
+		boolean hostileAppeared = false;
 		for (String line : fluidWatch.scan(snap.world(), Pos.of(self.pos()), tick, sources)) {
 			log.add(tick, DecisionLog.Kind.INFO, line);
+			hostileAppeared = true;
 		}
 		for (String line : placement.verify(snap, tick, events)) {
 			boolean bad = line.startsWith("!");
@@ -511,6 +530,7 @@ public final class Agent {
 
 		ControlIntent out = b.build();
 		lastLabel = out.label();
+		updateMetrics(self, sit, out, hostileAppeared);
 		return out;
 	}
 
@@ -1143,6 +1163,38 @@ public final class Agent {
 	 * against fire; (2) taking our own water/lava back when no immediate threat; (3) opportunistic offence —
 	 * cobweb at the opponent's feet (also as a combo breaker), lava at the opponent's feet.
 	 */
+	/** Counts issued world actions, syncs verified failures from the log, and times reactions to triggers. */
+	private void updateMetrics(SelfView self, Situation sit, ControlIntent out, boolean hostileAppeared) {
+		boolean newBlockAttack = out.attackBlock() != null && !out.attackBlock().equals(lastAttackBlock);
+		lastAttackBlock = out.attackBlock();
+		if (out.useOnce() || out.useOnBlock() != null || out.useOnFluid() != null || newBlockAttack
+				|| (out.inventoryOp() != null && !(out.inventoryOp() instanceof InventoryOp.Select))) {
+			metrics.action();
+		}
+		long f = log.count(DecisionLog.Kind.FAILURE) - failureBase;
+		while (metrics.failures() < f) metrics.failure();
+
+		// Cobweb: from the first tick stuck to the first escape action (water, cut, drain, pearl or walking out).
+		if (self.inWeb() && !metricsInWeb) metrics.trigger("web", tick);
+		if (self.inWeb() && metrics.open("web") && (out.useOnBlock() != null || out.attackBlock() != null
+				|| out.useOnFluid() != null || out.useOnce() || out.label().startsWith("recover: step out"))) {
+			metrics.respond("web", tick);
+		}
+		if (!self.inWeb() && metricsInWeb) metrics.lapse("web");
+		metricsInWeb = self.inWeb();
+		// Dangerous fall: to the clutch use, or to the decision to smash instead.
+		if (sit.dangerousFall() && !metricsFall) metrics.trigger("dangerous-fall", tick);
+		if (metrics.open("dangerous-fall") && (out.useOnce() || lastMaceSmash != null)) metrics.respond("dangerous-fall", tick);
+		if ((self.onGround() || self.inWater()) && metrics.open("dangerous-fall")) metrics.lapse("dangerous-fall");
+		metricsFall = sit.dangerousFall();
+		// Hostile fluid: from the scan that noticed it to the drain use.
+		if (hostileAppeared) metrics.trigger("hostile-fluid", tick);
+		if (metrics.open("hostile-fluid") && out.useOnFluid() != null && plan != null && plan.recover() != null
+				&& sources.hostile(plan.recover())) {
+			metrics.respond("hostile-fluid", tick);
+		}
+	}
+
 	private CobwebEscape.Option lastWebChoice;
 	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
 

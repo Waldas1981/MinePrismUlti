@@ -45,9 +45,17 @@ public final class DecisionLog {
 		} : sink;
 	}
 
+	private final long[] kindCounts = new long[Kind.values().length];
+
+	/** Entries of a kind added so far (after collapsing repeats), including ones already evicted. */
+	public synchronized long count(Kind kind) {
+		return kindCounts[kind.ordinal()];
+	}
+
 	public synchronized void add(long tick, Kind kind, String summary, String facts, double expectedBenefit) {
 		// Collapse identical consecutive entries within 20 ticks to keep the log readable.
 		if (summary.equals(lastSummary) && tick - lastTick < 20) return;
+		kindCounts[kind.ordinal()]++;
 		lastSummary = summary;
 		lastTick = tick;
 		Entry e = new Entry(tick, kind, summary, facts, expectedBenefit);

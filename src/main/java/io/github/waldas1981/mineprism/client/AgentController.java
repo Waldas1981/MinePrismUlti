@@ -134,7 +134,10 @@ public final class AgentController {
 	public String profileSummary() {
 		return String.format("perceive p95 %.3f ms | decide p95 %.3f (max %.3f) ms | apply p95 %.3f ms | tick interval p50 %.1f / p95 %.1f ms | %d fps",
 				perceiveProf.stats().p95Ms(), decideProf.stats().p95Ms(), decideProf.stats().maxMs(), applyProf.stats().p95Ms(),
-				intervalProf.stats().p50Ms(), intervalProf.stats().p95Ms(), fps);
+				intervalProf.stats().p50Ms(), intervalProf.stats().p95Ms(), fps)
+				+ " | " + agent.metrics().summary()
+				+ String.format(" | fluid watch %d cells, last scan %.3f ms", agent.fluidWatch().cachedCells(),
+						agent.fluidWatch().lastScanNanos() / 1e6);
 	}
 
 	public String lastError() {
