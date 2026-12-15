@@ -33,7 +33,7 @@ For example, offensive lava needs both `offensiveLava` and `allowLava`, and `all
 | `useCrits`, `useSprintHits`, `useStrafing` | `true` | | Melee techniques |
 | `allowExplosives`, `allowPearls`, `allowPotions`, `allowInventoryMoves` | `false`, `true`, `true`, `true` | | Permissions |
 
-## Technique tab (new in 1.2.0, unreleased)
+## Technique tab (new in 1.2.0)
 
 Melee techniques from the user's technique list, built on the 26.3 code read in API probes 10 and 11 (see `docs/research/api-notes-26.3.md`). Every row has JUnit tests (`MeleeTechniqueTest`). None of these has been checked yet in a real-client scenario against a live opponent.
 
@@ -103,7 +103,7 @@ anti-cheat, and nothing here makes the agent look like a human.
 | `autoRespawn` | `false` | |
 | `multiplayerPermissionConfirmed` | `false` | Must be ticked before the agent runs outside singleplayer |
 
-## Techniques tab (new in 1.2.0-beta.2, unreleased)
+## Techniques tab (new in 1.2.0-beta.2)
 
 The tab lists the bundled technique catalogue (`docs/techniques/catalogue.json`, 88 entries), six per page. A
 **Show** filter offers all / implemented and tested / implemented but untested / unavailable / blocked. Selecting

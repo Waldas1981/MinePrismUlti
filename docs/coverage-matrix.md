@@ -133,7 +133,7 @@ Evidence: [test-report.md](test-report.md).
 | Combo detection (3 hurts in 60 ticks without landing a hit) and response (spacing, combo-break web) | U |
 | Smooth aim with angular speed and acceleration limits | U |
 
-## Timing/resource openings, smooth aim, Techniques tab (1.2.0-beta.2, unreleased)
+## Timing/resource openings, smooth aim, Techniques tab (1.2.0-beta.2, pre-release)
 
 **S** = exercised in DuelSim, a test-only model, not Minecraft.
 

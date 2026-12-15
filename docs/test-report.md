@@ -360,7 +360,13 @@ opponents. The simulator's limits are listed in `feature-audit.md`.
   rejected (see `feature-audit.md`, A3).
 - Profile: decide p95 1.06 ms (max 9.6 ms), 111 FPS, failed actions 0/0.
 
-## 3g. Unreleased (1.2.0-beta.2 work): timing and resource openings, Techniques tab
+## 3g. 1.2.0-beta.2 (pre-release): timing and resource openings, Techniques tab
+
+Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismUlti/releases/tag/v1.2.0-beta.2>
+(tag on `1071127`, Build run 49608861298 green: 167/0 unit tests, 22/22 game-test scenarios). Asset
+`mineprism-ulti-1.2.0-beta.2.jar`, 432124 bytes, SHA-256
+`2c32d7f4e8c3871db758d732abc21ae4ac69c680442cb619634bd082448ea079`. That is GitHub's asset digest, and it matches
+the jar from the Jar export workflow for the same commit.
 
 **Unit tests:** 167 in total, 0 failures, both locally (`scripts/local-core-test.sh`) and in CI
 (run 49607910341, `eab9129`: `JUnit: tests=167 failures=0 errors=0 skipped=0`). The same run passed
