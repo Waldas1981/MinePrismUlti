@@ -304,7 +304,7 @@ test, added after that run. `MeleeTechniqueTest` covers:
 **Real client, scenario 14 (anti-mace).** A husk holding a mace dropped 19 blocks, 2 blocks to the side:
 - The agent decided "`mace smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks`".
 - The husk landed after 26 ticks with the agent **3.13 blocks** away, at **20.0/20 HP**.
-- Run total: `MINEPRISM_GAMETEST_PASSED all 20 scenarios`.
+- Run total: `MINEPRISM_GAMETEST_PASSED all 19 scenarios`.
 - Profile over the scenarios: decide p95 1.08 ms, 109 FPS, failed actions 0/0.
 
 **Bug found:** `safeStep` only checked the point 1 block ahead, so a diagonal step could clip a lava corner. The
@@ -327,6 +327,38 @@ new outspacing exposed this; the existing lava regression test caught it. It now
 - **Hostile lava draining, multiple hostile sources, blocked reach, misleading movement**: unit level or not
   covered at all.
 - Moving opponents, multiplayer latency and anti-cheat: still not tested (see section 4).
+
+## 3f. Unreleased: feature audit ("does the AI use its features?")
+
+Full method, findings and checklist: [`feature-audit.md`](feature-audit.md).
+
+**Unit tests:** 130 in total, 0 failures (CI run 49586450354, `25fa6f8`). `FeatureAuditTest` has 12, one or more
+per finding (F1, F2, F3, A, A2, W, decision trace). Each one was seen to fail before its fix.
+
+**Duel simulator** (`core/sim/DuelSim`, test-only). The real decision core plays against six scripted opponents,
+with 2 kits × 6 opponents × 8 seeds = 96 matches. The simulator is the same for both columns, built at each ref by
+`WORKTREE=1 scripts/sim-compare.sh 5ff306a HEAD`:
+
+| | baseline 5ff306a | after (5a3d209 … 25fa6f8) |
+|---|---|---|
+| W-L-D | 12-84-0 | 82-14-0 |
+| SWORD kit | 2-46 | 35-13 |
+| UTILITY kit (sword, axe, shield, gapples, webs) | 10-38 | 47-1 |
+| weakest cell | — | SWORD vs WEBBER 3-5 |
+
+These numbers come from a model (flat arena, no latency, scripted bots), not from Minecraft matches or human
+opponents. The simulator's limits are listed in `feature-audit.md`.
+
+**Real client (CI run 49586450354, `25fa6f8`): `MINEPRISM_GAMETEST_PASSED all 20 scenarios`.**
+- New **scenario 15 (audit A).** The agent is in a web with stone on three sides, holding only an iron axe, and a
+  husk attacks from the open side. It hit back from inside the web cell after **6 ticks** (husk 20 → 19.06; label
+  `recover: step out of cobweb (0.78 blocks), hitting back`).
+- The first version of this scenario gave the agent an iron sword. That run failed, and the cause was the scenario, not the agent: the
+  agent cut the web in about 8 ticks first, then killed the husk outside the web, which is the intended choice. The
+  scenario now uses an axe, which can't cut webs.
+- The 0.94 damage was a fist hit, made before the delayed hotbar swap. A rule against this was measured as worse and
+  rejected (see `feature-audit.md`, A3).
+- Profile: decide p95 1.06 ms (max 9.6 ms), 111 FPS, failed actions 0/0.
 
 ## 4. Not tested (blocked or out of scope)
 

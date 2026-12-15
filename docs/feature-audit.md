@@ -38,6 +38,16 @@ Variants of W that were measured and **rejected** (same 96 seeds): "skip only wi
 (placed webs as the opponent closed in instead: 60-36), "also to buy time to heal" (78-18), "only with lava"
 (82-14, equal to webs off) — the last one was kept.
 
+**Investigated and rejected, A3 "swing before the weapon is in hand":** in the real client (gametest 15, axe in
+another hotbar slot) the first hit from the web dealt 0.94 damage, i.e. a fist hit after 2 armour. The hotbar select
+goes through the inventory executor with a 2–5 tick humanlike delay, and melee attacks are allowed meanwhile with the
+item in hand. A rule "no melee swing until the wanted weapon is held" was implemented and tested
+(it caught the case), but the measured result was worse: 77-19 vs 82-14, SWORD kit 30-18 vs 35-13. The early punch
+costs no charge, because the swap a few ticks later resets the attack ticker anyway, and it adds knockback and hurt
+time. The rule was reverted; the behaviour is kept on purpose.
+Open question (not verified): when a select and an attack go out in the same tick, which attack ticker the 26.3
+server uses. The simulator assumes it was reset.
+
 Also added for diagnosis: goal switches now log the rejected alternatives with their scores, and the planner logs
 when minimum commitment holds back a better-scoring goal (`goalSwitchTraceListsRejectedAlternatives`).
 
