@@ -116,6 +116,14 @@ public final class Agent {
 	private int webClutches;
 	private int webClutchesLanded;
 	private int tridentThrows;
+	// Block clutch (EdgeClutch): one plan per tick, the placement gate, counters.
+	private EdgeClutch.Plan edgePlan = EdgeClutch.Plan.NONE;
+	private long edgePlanTick = Long.MIN_VALUE;
+	private boolean edgeVoid;
+	private boolean edgeGate;
+	private long lastEdgePlaceTick = Long.MIN_VALUE / 2;
+	private boolean edgeClutchActive;
+	private int blockClutches, blockClutchBlocks, blockClutchesLanded, bridgeBlocks;
 
 	// Placement, verification and reflexes (v1.1)
 	private final PlacedSources sources = new PlacedSources();
@@ -451,6 +459,11 @@ public final class Agent {
 		return webClutches;
 	}
 
+	/** Block clutches started / blocks placed for them / clutches that ended standing / bridge-back blocks. */
+	public int[] blockClutchCounts() {
+		return new int[] {blockClutches, blockClutchBlocks, blockClutchesLanded, bridgeBlocks};
+	}
+
 	/** Loyalty-trident throws released this session. */
 	public int tridentThrows() {
 		return tridentThrows;
@@ -536,6 +549,12 @@ public final class Agent {
 					Double.NaN);
 		} else if (placedClutchWeb && (self.onGround() || self.inWater())) {
 			log.add(tick, DecisionLog.Kind.FAILURE, "cobweb clutch missed", "landed outside a web", Double.NaN);
+		}
+		if (edgeClutchActive && (self.onGround() || self.inWater())) {
+			edgeClutchActive = false;
+			blockClutchesLanded++;
+			log.add(tick, DecisionLog.Kind.OUTCOME, "block clutch: standing again", String.format(java.util.Locale.ROOT,
+					"at y=%.2f, fall distance %.1f", self.pos().y(), self.fallDistance()), Double.NaN);
 		}
 		if (self.onGround() || self.inWater()) {
 			placedClutchWater = false; // a new fall may clutch again
@@ -839,6 +858,7 @@ public final class Agent {
 			}
 		}
 		gatePlacement(snap, b, counts, config.frameAim ? actingRotation : null);
+		gateEdge(snap, b, config.frameAim ? actingRotation : null);
 		if (b.useOnce || b.useOnBlock != null || b.useOnFluid != null) lastUseOnceTick = tick;
 
 		ControlIntent out = b.build();
@@ -860,11 +880,13 @@ public final class Agent {
 		boolean healReady = healReady(s);
 		boolean hazard = s.inLava() || feetHazard(snap) || s.inWeb(); // traps are escaped even without an opponent
 		boolean fall = fallClutch(snap).method() != FallClutch.Method.NONE;
+		boolean edge = edgeClutch(snap).kind() != EdgeClutch.Kind.NONE;
+		fall |= edge;
 		// Mace: a smash that connects cancels the fall damage, so clutching would throw the hit away. Clutch only
 		// when the smash is not going to reach the target (a miss takes the whole fall damage).
 		MaceSafety.Assessment mace = maceAssessment(snap, t);
 		lastMace = mace;
-		if (fall && mace != null && mace.smashLikely()) {
+		if (fall && mace != null && mace.smashLikely() && !(edge && edgeVoid)) { // a smash does not save a void fall
 			fall = false;
 			maceDecision(true, mace);
 		} else if (fall && mace != null) {
@@ -905,6 +927,12 @@ public final class Agent {
 		BlockTraits below = snap.world().traitsAt(p.x(), p.y() - 1, p.z());
 		return t.lava() || t.fire() || (t.damagePerTick() >= 1.0) || (below.damagePerTick() >= 1.0 && s.onGround()
 				&& !s.sneaking());
+	}
+
+	/** In the hotbar: selecting it is one key press, safe in an emergency (no inventory clicks mid-fall). */
+	private static boolean inHotbar(SelfView s, ItemRole r) {
+		for (int i = 0; i <= 8; i++) if (ItemClassifier.roles(s.slot(i)).contains(r)) return true;
+		return false;
 	}
 
 	private static boolean hasRole(SelfView s, ItemRole r) {
@@ -2094,6 +2122,117 @@ public final class Agent {
 		return c;
 	}
 
+	/**
+	 * This tick's block-clutch plan (cached): a catch/wall while a fall or knockback is predicted to end in the void
+	 * or in fall damage, or a bridge step while stranded on a lone block. NONE when switched off, placement is not
+	 * allowed, or no building block is in the hotbar.
+	 */
+	private EdgeClutch.Plan edgeClutch(Snapshot snap) {
+		if (edgePlanTick == tick) return edgePlan;
+		edgePlanTick = tick;
+		edgePlan = EdgeClutch.Plan.NONE;
+		edgeVoid = false;
+		SelfView s = snap.self();
+		if (!config.useBlockClutch || !config.allowBlockPlacement || !inHotbar(s, ItemRole.BUILDING_BLOCK)) return edgePlan;
+		if (s.inWater() || s.inLava() || s.inWeb() || s.gliding() || s.passenger() || s.onClimbable()) return edgePlan;
+		WorldView w = snap.world();
+		double hspeed = s.velocity().horizontal().length();
+		if (!s.onGround() || hspeed > 0.3) {
+			// Leave ordinary fall damage on solid ground to the tested water/web clutch when that one applies.
+			EdgeClutch.Landing l = EdgeClutch.predict(w, s.pos(), s.velocity(), s.onGround(), s.fallDistance());
+			edgeVoid = l.voidBelow();
+			if (!edgeVoid && FallClutch.choose(fallInputs(snap)).method() != FallClutch.Method.NONE) return edgePlan;
+			edgePlan = EdgeClutch.plan(w, s, config.placementReach, MIN_EDGE_DAMAGE, MAX_EDGE_CHAIN);
+		} else if (EdgeClutch.stranded(w, s, (int) FallClutch.SAFE_FALL)) {
+			Pos land = EdgeClutch.nearestLand(w, s, 8);
+			if (land != null) edgePlan = EdgeClutch.bridgeStep(w, s, land, config.placementReach);
+		}
+		return edgePlan;
+	}
+
+	/** Predicted fall damage from which a block catch is wanted (the void always counts). */
+	static final int MIN_EDGE_DAMAGE = 2;
+	/** Aim gain while catching (see {@link AimController#setGainForNextStep}); default aims use 0.5. */
+	static final double EDGE_AIM_GAIN = 0.8;
+	/** Most blocks one catch may need ("quad extension"). */
+	static final int MAX_EDGE_CHAIN = 4;
+
+	private Object[] edgeRecover(Snapshot snap, EdgeClutch.Plan p, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		b.sneak = true; // never open a clicked container; on the ground sneaking also stops walking off the edge
+		b.sprint = false;
+		Vec3d aim = null;
+		if (p.first() != null) {
+			aim = p.first().hit();
+			if (tick - lastEdgePlaceTick >= EdgeClutch.PLACE_INTERVAL
+					&& ItemClassifier.roles(s.mainHand()).contains(ItemRole.BUILDING_BLOCK)) {
+				b.useOnBlock = p.first().support();
+				b.useOnFace = p.first().face();
+				edgeGate = true;
+			}
+		} else if (!p.chain().isEmpty()) {
+			Pos c = p.chain().get(0);
+			aim = new Vec3d(c.x() + 0.5, c.y() + 0.5, c.z() + 0.5);
+		}
+		Pos goal = p.kind() == EdgeClutch.Kind.BRIDGE
+				? (p.chain().isEmpty() ? null : p.chain().get(0))
+				: p.chain().get(p.chain().size() - 1);
+		if (p.kind() == EdgeClutch.Kind.BRIDGE) {
+			// Walk (sneaking) toward the next bridge cell, or onto the floor ahead, until it is placed.
+			Vec3d dir;
+			if (goal != null) {
+				dir = new Vec3d(goal.x() + 0.5, s.pos().y(), goal.z() + 0.5).sub(s.pos()).horizontal().normalize();
+			} else {
+				dir = Angles.direction(s.yaw(), 0);
+			}
+			Movement.steer(b, s.yaw(), dir);
+			if (aim == null) aim = s.eye().add(dir.scale(3)).add(0, -2.5, 0);
+		} else if (p.kind() == EdgeClutch.Kind.CATCH) {
+			// Air control toward the cell that will carry us (small, but it never hurts the catch).
+			Vec3d dir = new Vec3d(goal.x() + 0.5, s.pos().y(), goal.z() + 0.5).sub(s.pos()).horizontal();
+			if (dir.length() > 0.2) Movement.steer(b, s.yaw(), dir.normalize());
+		}
+		if (!edgeClutchActive && p.kind() != EdgeClutch.Kind.BRIDGE) {
+			edgeClutchActive = true;
+			blockClutches++;
+			log.add(tick, DecisionLog.Kind.ACTION, "block clutch: " + p.kind().name().toLowerCase(), p.reason(), Double.NaN);
+		}
+		if (p.kind() != EdgeClutch.Kind.BRIDGE) this.aim.setGainForNextStep(EDGE_AIM_GAIN);
+		if (p.first() != null && p.aimEye() != null && p.aimEye().distanceTo(s.eye()) > 0.05) {
+			// The face only becomes visible from where the eye will be in a few ticks: pre-aim as seen from there
+			// (looking from now would point at the back of the block and swing the view around).
+			b.rotation = new Rotation(Angles.yawTo(p.aimEye(), aim), Angles.pitchTo(p.aimEye(), aim));
+		}
+		// No lead here: AimController's feed-forward already makes this tick's rotation match the next tick's
+		// desired angle, which is when (and from the eye position where) the click is checked.
+		b.label("recover: block " + p.kind().name().toLowerCase());
+		return new Object[] {aim, ItemRole.BUILDING_BLOCK};
+	}
+
+	/** Like {@link #gatePlacement}: click only when this tick's crosshair is really on the planned face. */
+	private void gateEdge(Snapshot snap, ControlIntent.Builder b, Rotation acting) {
+		if (!edgeGate) return;
+		edgeGate = false;
+		if (b.useOnBlock == null || edgePlan.first() == null) return;
+		SelfView s = snap.self();
+		Rotation r = acting != null ? acting : b.rotation != null ? b.rotation : new Rotation(s.yaw(), s.pitch());
+		Vec3d dir = Angles.direction(r.yaw(), r.pitch());
+		PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, false);
+		if (h == null || !h.pos().equals(b.useOnBlock) || h.face() != b.useOnFace
+				|| !PlacementEngine.insideFace(h.pos(), h.face(), s.eye().add(dir.normalize().scale(h.distance())),
+						PlacementEngine.FACE_MARGIN)) {
+			b.useOnBlock = null;
+			return;
+		}
+		lastEdgePlaceTick = tick;
+		Pos target = edgePlan.first().target();
+		if (edgePlan.kind() == EdgeClutch.Kind.BRIDGE) bridgeBlocks++;
+		else blockClutchBlocks++;
+		log.add(tick, DecisionLog.Kind.ACTION, "place block (" + edgePlan.kind().name().toLowerCase() + ")",
+				String.format("target %d,%d,%d via face %d of %d,%d,%d; %s", target.x(), target.y(), target.z(),
+						b.useOnFace, b.useOnBlock.x(), b.useOnBlock.y(), b.useOnBlock.z(), edgePlan.reason()), Double.NaN);
+	}
+
 	private Object[] recover(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
@@ -2144,6 +2283,8 @@ public final class Agent {
 			b.label("recover: water clutch");
 			return new Object[] {null, ItemRole.WATER_BUCKET};
 		}
+		EdgeClutch.Plan edge = edgeClutch(snap);
+		if (edge.kind() != EdgeClutch.Kind.NONE) return edgeRecover(snap, edge, b);
 		// (Picking the clutch water back up is handled by the verified recovery reflex, see PlacementTactics.)
 		// Cobweb, when the water reflex did not run (see reflexPlan): ranked fallbacks with a logged reason.
 		if (s.inWeb()) {

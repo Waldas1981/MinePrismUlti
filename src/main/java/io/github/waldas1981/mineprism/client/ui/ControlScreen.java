@@ -258,6 +258,7 @@ public final class ControlScreen extends Screen {
 				"%.2f");
 		toggle(l, "option.mineprism.useSTap", cfg().useSTap, v -> cfg().useSTap = v);
 		toggle(l, "option.mineprism.useTridentThrow", cfg().useTridentThrow, v -> cfg().useTridentThrow = v);
+		toggle(l, "option.mineprism.useBlockClutch", cfg().useBlockClutch, v -> cfg().useBlockClutch = v);
 		toggle(l, "option.mineprism.useHitSelect", cfg().useHitSelect, v -> cfg().useHitSelect = v);
 		toggle(l, "option.mineprism.allowHalfSwing", cfg().allowHalfSwing, v -> cfg().allowHalfSwing = v);
 		toggle(l, "option.mineprism.antiMace", cfg().antiMace, v -> cfg().antiMace = v);

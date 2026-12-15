@@ -68,7 +68,7 @@ public final class FallClutch {
 		if (in.onGround() || in.inWater() || in.gliding()) return new Choice(Method.NONE, 0, "not falling freely");
 		if (in.fallDistance() <= MIN_FALL || in.velocityY() >= -0.6) return new Choice(Method.NONE, 0, "fall not dangerous yet");
 		if (Double.isNaN(in.heightAboveGround()))
-			return new Choice(Method.NONE, -1, "no ground found below (void clutch not implemented)");
+			return new Choice(Method.NONE, -1, "no ground found below: water and webs need ground (void falls are handled by EdgeClutch with blocks)");
 		int dmg = predictedDamage(in.fallDistance(), in.heightAboveGround(), in.landing());
 		if (dmg <= 0) return new Choice(Method.NONE, dmg, "landing block takes the fall");
 		if (in.allowWater() && in.haveWater() && !in.waterEvaporates())

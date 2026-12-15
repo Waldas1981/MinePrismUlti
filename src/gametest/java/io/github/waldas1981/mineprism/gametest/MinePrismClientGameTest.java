@@ -506,6 +506,67 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.OVERWORLD, 200);
 			context.waitTicks(20);
 
+			step("12c block clutch over a drop: begin");
+			// 12c. Knocked off a small sky platform (4x3 stone at y=150, east edge x=42, nothing below for 10+ blocks):
+			// a vanilla-strength hit (0.4 horizontal, 0.36 up, what ClientboundSetEntityMotionPacket would set) throws
+			// the agent east over the edge. It must build a catch out of hotbar stone, land on it and then sneak-bridge
+			// back to the platform. The server keeps the chunks loaded with forceload.
+			sp.getServer().runCommand("forceload add 32 -8 48 8");
+			context.waitTicks(40);
+			sp.getServer().runCommand("fill 34 140 -6 48 160 6 minecraft:air");
+			sp.getServer().runCommand("fill 38 150 -1 41 150 1 minecraft:stone");
+			sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+			sp.getServer().runCommand("clear @a");
+			sp.getServer().runCommand("effect clear @a");
+			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+			sp.getServer().runCommand("give @a minecraft:stone 16");
+			sp.getServer().runCommand("tp @a 40.0 151 0.5 90 10");
+			context.waitFor(mc -> mc.player.getY() > 150.5 && mc.player.onGround(), 200);
+			context.waitTicks(10);
+			context.runOnClient(mc -> check(ctl().start(mc) == null, "start for the block clutch failed"));
+			context.waitTicks(3);
+			context.runOnClient(mc -> mc.player.setDeltaMovement(0.4, 0.36, 0.0));
+			java.util.List<String> edgeTrace = new java.util.ArrayList<>();
+			boolean[] edgeDone = new boolean[1];
+			for (int i = 0; i < 220 && !edgeDone[0]; i++) {
+				context.waitTicks(1);
+				context.runOnClient(mc -> {
+					int[] c = ctl().agent().blockClutchCounts();
+					edgeTrace.add(String.format(java.util.Locale.ROOT, "x=%.2f y=%.2f z=%.2f vx=%.2f vy=%.2f ground=%s shift=%s yaw=%.0f pitch=%.0f held=%s counts=%s label=%s",
+							mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getDeltaMovement().x,
+							mc.player.getDeltaMovement().y, mc.player.onGround(), mc.player.isShiftKeyDown(), mc.player.getYRot(),
+							mc.player.getXRot(), mc.player.getMainHandItem().getItem(), Arrays.toString(c), ctl().agent().lastLabel()));
+					boolean fell = mc.player.getY() < 146;
+					boolean home = mc.player.onGround() && mc.player.getY() > 150.5 && c[2] >= 1 && c[3] >= 1
+							&& mc.level.getBlockState(new BlockPos(42, 150, 0)).is(Blocks.STONE);
+					edgeDone[0] = fell || home;
+				});
+			}
+			context.runOnClient(mc -> {
+				int[] c = ctl().agent().blockClutchCounts();
+				boolean ok = mc.player.getY() > 150.5 && c[2] >= 1 && c[3] >= 1;
+				if (!ok) {
+					for (int i = Math.max(0, edgeTrace.size() - 80); i < edgeTrace.size(); i++) step("12c trace " + edgeTrace.get(i));
+					for (var e : ctl().log().recent(20)) step("12c log " + e.format());
+				}
+				StringBuilder placed = new StringBuilder();
+				for (BlockPos q : BlockPos.betweenClosed(42, 140, -3, 47, 150, 3)) {
+					if (mc.level.getBlockState(q).is(Blocks.STONE)) placed.append(' ').append(q.toShortString().replace(" ", ""));
+				}
+				step("12c block clutch: clutches=" + c[0] + " catch blocks=" + c[1] + " landed=" + c[2] + " bridge blocks=" + c[3]
+						+ " at x=" + String.format(java.util.Locale.ROOT, "%.2f y=%.2f", mc.player.getX(), mc.player.getY())
+						+ " stone left " + mc.player.getInventory().countItem(Items.STONE) + "; placed" + placed + "; "
+						+ logLine("block"));
+				check(mc.player.getY() > 146, "fell off the sky platform: block clutch failed, y=" + mc.player.getY());
+				check(c[2] >= 1, "the agent did not land on its own catch blocks");
+				check(c[3] >= 1, "the agent did not bridge back towards the platform");
+				ctl().stop("scenario done");
+			});
+			sp.getServer().runCommand("fill 34 140 -6 48 160 6 minecraft:air");
+			sp.getServer().runCommand("forceload remove 32 -8 48 8");
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+			context.waitTicks(20);
+
 			step("13 stolen water washes a web: begin");
 			// 13. Stuck in a web with only an empty bucket; stone on three sides, so walking out (north) takes ~33 ticks
 			// at web speed. An "opponent" water source appears 3 ticks after the start (so the fluid watch saw the cell
@@ -730,7 +791,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 23 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 24 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

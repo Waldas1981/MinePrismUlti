@@ -56,6 +56,7 @@ public final class AimController {
 	private int reactionLeft;
 	private double overshootYaw, overshootPitch;
 	private boolean urgent;
+	private double gainOverride = Double.NaN;
 
 	public AimController(Settings settings, SeededRandom rnd) {
 		this.settings = settings.clamped();
@@ -74,6 +75,15 @@ public final class AimController {
 	public void setUrgent(boolean urgent) {
 		this.urgent = urgent;
 		if (urgent) reactionLeft = 0;
+	}
+
+	/**
+	 * Precise survival aims (a block clutch clicking a moving face mid-air) may close more of the remaining error per
+	 * tick than {@link Settings#gain()}; the speed cap and acceleration limit still apply, so it is never a snap.
+	 * Applies to the next {@link #step} only (NaN = settings gain).
+	 */
+	public void setGainForNextStep(double gain) {
+		this.gainOverride = gain;
 	}
 
 	/** Forget motion state (call on stop, death, world change). */
@@ -110,6 +120,8 @@ public final class AimController {
 	 */
 	public Rotation step(Rotation current, Rotation desired) {
 		Settings s = settings;
+		double gain = Double.isNaN(gainOverride) ? s.gain() : Math.max(s.gain(), Math.min(0.9, gainOverride));
+		gainOverride = Double.NaN;
 		double accel = urgent ? s.maxAccel() * 2 : s.maxAccel();
 		double errYaw = Angles.wrap(desired.yaw() - current.yaw());
 		double errPitch = desired.pitch() - current.pitch();
@@ -151,7 +163,7 @@ public final class AimController {
 			if (e < DEAD_ZONE_DEG) {
 				close = 0;
 			} else {
-				close = Math.min(s.maxSpeed(), Math.min(0.8 * Math.sqrt(2 * accel * e), Math.max(s.gain() * e, Math.min(e, 0.3))));
+				close = Math.min(s.maxSpeed(), Math.min(0.8 * Math.sqrt(2 * accel * e), Math.max(gain * e, Math.min(e, 0.3))));
 				close = Math.min(close, e); // never more than the remaining error in one tick
 			}
 			wantYaw = e > 0 ? ey / e * close + ffYaw : ffYaw;

@@ -488,6 +488,34 @@ Full results (W-L-D 131-29-0 over 160 matches):
   passes; the bench already assumed the view reaches each tick's end.
 - **Not measured:** the effect on aim in normal play at real frame rates. The no-snap bounds are from AimBench only.
 
+## 3i. Unreleased (1.2.0-beta.3 work): block clutch (`useBlockClutch`)
+
+**Unit tests (local, ECJ + JUnit 4): 196 run, 0 failures.** New: `EdgeClutchTest` (8, the planner) and
+`EdgeClutchAgentTest` (8, the whole agent in a tick simulation with block placement). DuelSim is unchanged:
+89-7-0 on both `8e1c1bd` and the working tree (`scripts/sim-compare.sh`). The arena has no edges, so this was expected.
+
+- **Catch.** The agent predicts its fall each tick. When the path ends in the void or a fall of at least 4 damage, it
+  places 1–4 hotbar blocks outward from the edge so that the path lands on them, one every 2 ticks. Blocks in the
+  main inventory are not used mid-fall.
+- **Wall.** If it is still sliding on the floor towards the edge, one block in front stops it.
+- **Bridge back.** Standing on a small island (fewer than 16 connected floor cells) next to a deadly drop, it sneaks
+  and places towards the nearest land.
+- **Catch matrix** (`EdgeClutchAgentTest#catchRateMatrix`): **34 of 48 caught.** The cases vary knockback
+  0.25/0.32/0.40/0.45 blocks per tick, start position 1.5 blocks inside the edge to 0.6 overhanging, and pitch 10 or 45.
+  Misses are mostly strong knockback (0.40–0.45) taken right at the edge, where 2–3 blocks must be built within about
+  11 ticks while the view is still turning. The test fails below 34.
+- **Bugs found by the agent-level tests and fixed:**
+  - **Aim speed.** Urgent aim turns about 10–18 degrees per tick, not the 35 the first plan assumed. The planner now
+    simulates the aim controller (`EdgeClutch.aimTicks`), and catches give the controller a one-tick gain of 0.8
+    (`AimController.setGainForNextStep`).
+  - **Spinning view.** Aiming from the current eye at a face that only becomes visible later pointed at the back of
+    the block and spun the view. The plan now carries the eye position the face is aimed from (`Plan.aimEye`).
+  - **Stuck while bridging back.** The agent stopped at the edge of the catch block. One box corner overhanging the
+    platform by under 0.02 counted as "on the platform", so `stranded` turned false. `stranded` now flood-fills the
+    connected floor island instead of checking the cells under the box.
+- **Real client:** game test 12c (pushed off a 4x3 sky platform with 16 stone) is added. It has **not run yet**; the
+  result comes from CI.
+
 ## 4. Not tested (blocked or out of scope)
 
 - Fights against real or moving opponents, including other players. The only live target was a

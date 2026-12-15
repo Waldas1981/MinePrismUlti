@@ -163,24 +163,24 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 69, unit-tested 11, mechanic read, not built 6, client-tested 5, implemented, untested 4.*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 55, unit-tested 25, mechanic read, not built 6, client-tested 5, implemented, untested 4.*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
-| 1 | Single block extension | not built | the agent does not place blocks to bridge or clutch yet |
-| 2 | Double block extension | not built |  |
-| 3 | Triple block extension | not built |  |
-| 4 | Quad block extension | not built |  |
-| 5 | Downward block clutch | not built |  |
-| 6 | Corner block clutch | not built |  |
-| 7 | Block reset | not built |  |
-| 8 | Moving block clutch | not built |  |
-| 9 | Jump block clutch | not built |  |
-| 10 | Sneak block clutch | not built |  |
+| 1 | Single block extension | unit-tested | `block-clutch`: one block outward from the edge (`smallKnockbackNeedsOneBlock`); real-client game test 12c added, waiting for CI |
+| 2 | Double block extension | unit-tested | `block-clutch`: chain of 2 (`knockedOffThePlatformTheAgentCatchesItselfWithBlocks`) |
+| 3 | Triple block extension | unit-tested | `block-clutch`: chains up to 4 are planned (`maxChainLimitsHowFarOutTheCatchMayReach`); misses happen in strong knockback right at the edge (catch matrix 34/48) |
+| 4 | Quad block extension | unit-tested | `block-clutch`: 4 is the chain limit (`MAX_EDGE_CHAIN`) |
+| 5 | Downward block clutch | unit-tested | `block-clutch`: catches below the edge level only where something supports the block (`fallingPastTheEdgeLevelCatchesLowerOnlyIfSomethingSupportsIt`); a block cannot be placed on thin air |
+| 6 | Corner block clutch | unit-tested | `block-clutch`: diagonal knockback off a corner (`diagonalKnockbackOffTheCornerIsCaught`) |
+| 7 | Block reset | unit-tested | `block-clutch`: still sliding on the floor towards the edge, one block in front stops it (`slidingKnockbackOnTheFloorGetsAWallBeforeTheEdge`) |
+| 8 | Moving block clutch | unit-tested | `block-clutch`: every catch is planned on the moving fall path, aiming from where the eye will be |
+| 9 | Jump block clutch | not built | deliberately jumping off and catching is not built; ordinary jumps never place blocks (`ordinaryJumpsOnTheFloorNeverPlaceBlocks`) |
+| 10 | Sneak block clutch | unit-tested | `block-clutch`: after the catch it sneak-bridges back to land (`strandedOnTheCatchBlockItBridgesBackSneaking`) |
 | 11 | Water MLG | client-tested | `water-clutch`, game test 9 (and 12: skipped in the Nether) |
 | 12 | Downward water | client-tested | same action as #11 (look down, place on the landing block) |
 | 13 | Side water | not built |  |
-| 14 | Void water | not built | no ground below = no clutch (logged as "void clutch not implemented") |
+| 14 | Void water | not built | water needs ground; void falls are handled with blocks (#66–69) |
 | 15 | Water knockback cancel | not built |  |
 | 16 | Water destroys web | client-tested | `web-escape-water`, game tests 8 and 13 |
 | 17 | Water fire cancel | implemented, untested | `extinguish` |
@@ -232,10 +232,10 @@ trident; 1.8- and Bedrock-only items.
 | 63 | Bed clutch | not built |  |
 | 64 | TNT cart clutch | not built |  |
 | 65 | Explosion + pearl | not built |  |
-| 66 | Void: 1 block | not built |  |
-| 67 | Void: 2 blocks | not built |  |
-| 68 | Void: 3 blocks | not built |  |
-| 69 | Void: 4 blocks | not built |  |
+| 66 | Void: 1 block | unit-tested | `block-clutch` (as #1) |
+| 67 | Void: 2 blocks | unit-tested | `block-clutch` (as #2) |
+| 68 | Void: 3 blocks | unit-tested | `block-clutch` (as #3) |
+| 69 | Void: 4 blocks | unit-tested | `block-clutch` (as #4) |
 | 70 | Void: pearl | not built |  |
 | 71 | Void: water | not built |  |
 | 72 | Void: cobweb | not built |  |
@@ -249,7 +249,7 @@ trident; 1.8- and Bedrock-only items.
 | 80 | KB: sneak | not built | false as a knockback reducer (`claim-sneak-kb`) |
 | 81 | KB: cobweb | not built |  |
 | 82 | KB: water | not built |  |
-| 83 | KB: block reset | not built |  |
+| 83 | KB: block reset | unit-tested | `block-clutch`: the wall block (as #7) |
 | 84 | KB: pearl | not built |  |
 | 85 | KB: wind charge | not built |  |
 | 86 | KB: elytra | not built |  |

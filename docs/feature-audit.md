@@ -103,6 +103,7 @@ implemented. "Audit" names the finding that changed it.
 | Bucket/source recovery | `PlacementTactics.retrieve` | on | T-c, T-u, T-s | |
 | Hostile fluid draining | `drainHostile`, `FluidWatch` | on | T-c (scenario 13), T-s | |
 | Water clutch | `Agent.recover` | on | T-c | |
+| Block clutch: edge catch, wall, bridge back | `EdgeClutch`, `Agent.edgeRecover` | on (`useBlockClutch`) | T-u (catch matrix 34/48); T-c pending (scenario 12c); the simulator arena has no edges | |
 | Extinguish | `PlacementTactics.extinguish` | on | I | |
 | Pearl escape | `Agent.pearlAway` | on | I, T-s (activations) | |
 | Hazard-aware pathing | `AStarPathfinder`, `safeStep` | on | T-u, T-c | |
@@ -113,7 +114,7 @@ implemented. "Audit" names the finding that changed it.
 | Opponent habit model | `OpponentModel` | on | T-u | |
 | Decision log / match log / profiler | `DecisionLog`, `MatchRecord`, `LatencyProfiler` | log on; match logs **off** (`recordMatchLogs=false`) | T-u, T-c (profile) | trace |
 | Multiplayer gate | `client/AgentController` | **off** until `multiplayerPermissionConfirmed=true` | T-c | |
-| Spear, trident, elytra flight, rod, TNT, bridging | — | — | **—** (not implemented) | |
+| Spear, elytra flight, rod, TNT, speed bridging | — | — | **—** (not implemented; trident throw: `useTridentThrow`, T-u) | |
 
 ## Not done / open
 

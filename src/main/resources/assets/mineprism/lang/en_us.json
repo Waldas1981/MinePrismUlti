@@ -110,6 +110,7 @@
  "screen.mineprism.rollbackConfig": "Roll back settings",
  "option.mineprism.useJumpReset": "Jump-reset",
  "option.mineprism.useTridentThrow": "Throw Loyalty trident",
+ "option.mineprism.useBlockClutch": "Block clutch (catch falls with blocks)",
  "option.mineprism.jumpResetChance": "Jump-reset chance",
  "option.mineprism.useSTap": "S-tap",
  "option.mineprism.useHitSelect": "Hit-select",

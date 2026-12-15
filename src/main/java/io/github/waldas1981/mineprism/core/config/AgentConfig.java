@@ -56,6 +56,11 @@ public final class AgentConfig {
 	 * launches the thrower instead of throwing). Tridents without Loyalty are never thrown.
 	 */
 	public boolean useTridentThrow = true;
+	/**
+	 * Block clutches (user clutch list #1–10, #66–69, #83): place building blocks to catch a fall or knockback into
+	 * the void or into fall damage, and bridge back from a lone block. Also needs {@link #allowBlockPlacement}.
+	 */
+	public boolean useBlockClutch = true;
 	/** Probability of attempting a jump-reset on a given hit (humans miss many; 1.0 = always). */
 	public double jumpResetChance = 0.6;
 	/** After a sprint hit, step back (S-tap) instead of releasing forward (W-tap) when the opponent rushes in. */
@@ -253,6 +258,7 @@ public final class AgentConfig {
 		p.setProperty("drainHostileFluids", Boolean.toString(drainHostileFluids));
 		p.setProperty("useJumpReset", Boolean.toString(useJumpReset));
 		p.setProperty("useTridentThrow", Boolean.toString(useTridentThrow));
+		p.setProperty("useBlockClutch", Boolean.toString(useBlockClutch));
 		p.setProperty("jumpResetChance", Double.toString(jumpResetChance));
 		p.setProperty("useSTap", Boolean.toString(useSTap));
 		p.setProperty("useHitSelect", Boolean.toString(useHitSelect));
@@ -337,6 +343,7 @@ public final class AgentConfig {
 		drainHostileFluids = bool(p, "drainHostileFluids", drainHostileFluids);
 		useJumpReset = bool(p, "useJumpReset", useJumpReset);
 		useTridentThrow = bool(p, "useTridentThrow", useTridentThrow);
+		useBlockClutch = bool(p, "useBlockClutch", useBlockClutch);
 		jumpResetChance = dbl(p, "jumpResetChance", jumpResetChance);
 		useSTap = bool(p, "useSTap", useSTap);
 		useHitSelect = bool(p, "useHitSelect", useHitSelect);

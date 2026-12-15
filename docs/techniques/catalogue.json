@@ -2517,6 +2517,74 @@
    "noComboReason": ""
   },
   {
+   "id": "block-clutch",
+   "name": "Block clutch (edge catch, wall and bridge back)",
+   "aliases": [
+    "block extension",
+    "void block clutch",
+    "knockback block clutch",
+    "bridge back",
+    "block reset"
+   ],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "Knocked off an edge over the void or a deadly drop, place a chain of 1-4 hotbar blocks outward from the edge so the predicted fall path lands on them (or, still sliding on the floor, one block in front as a wall); then sneak-bridge back from the catch island to real land.",
+   "prerequisites": [
+    "placeable blocks in the hotbar (the inventory is not opened mid-fall)"
+   ],
+   "steps": [
+    "predict the fall each tick (knockback, drag, gravity)",
+    "plan where a block chain must be for the path to land on it, aiming from the future eye position",
+    "select the block slot, aim, place every 2 ticks",
+    "once landed on a small island next to the drop, sneak and place towards the nearest land"
+   ],
+   "timing": "one placement every 2 ticks; urgent aim turns ~10-18 degrees per tick, so the plan budgets the turn time (EdgeClutch.aimTicks)",
+   "version": "26.3",
+   "benefits": "Survives knockback off bridges and sky platforms without water or pearls.",
+   "risks": "Strong knockback right at the edge needs 2-3 blocks within ~11 ticks and can still miss (unit matrix: 34 of 48 cases caught).",
+   "counters": [
+    "Higher knockback (sprint hits, Knockback enchantment)",
+    "Breaking the bridge"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:18",
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.EdgeClutch#plan",
+     "core.agent.EdgeClutch#bridgeStep",
+     "core.agent.Agent#edgeRecover"
+    ],
+    "tests": [
+     "core.EdgeClutchTest#knockbackOverTheEdgeIsCaughtWithABlockExtension",
+     "core.EdgeClutchTest#slidingKnockbackOnTheFloorGetsAWallBeforeTheEdge",
+     "core.EdgeClutchTest#strandedOnALoneBlockBridgesBackToTheNearestLand",
+     "core.EdgeClutchAgentTest#knockedOffThePlatformTheAgentCatchesItselfWithBlocks",
+     "core.EdgeClutchAgentTest#diagonalKnockbackOffTheCornerIsCaught",
+     "core.EdgeClutchAgentTest#strandedOnTheCatchBlockItBridgesBackSneaking",
+     "core.EdgeClutchAgentTest#catchRateMatrix"
+    ],
+    "gametests": [
+     "12c block clutch over a drop"
+    ]
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Only hotbar blocks are used. Not built: the jump block clutch (deliberately jumping off and placing).",
+   "combos": [
+    "knocked over the edge -> block chain catch -> sneak-bridge back -> re-engage"
+   ],
+   "toggle": "useBlockClutch",
+   "noComboReason": ""
+  },
+  {
    "id": "offensive-lava",
    "name": "Lava at the opponent's feet",
    "aliases": [],

@@ -59,7 +59,7 @@ public class FallClutchTest {
 				FallClutch.choose(in(8, 10, Fixtures.FakeWorld.WATER, true, false, true)).method());
 		FallClutch.Choice voidFall = FallClutch.choose(in(8, Double.NaN, null, true, false, true));
 		assertEquals(Method.NONE, voidFall.method());
-		assertTrue(voidFall.reason().contains("void clutch not implemented"));
+		assertTrue(voidFall.reason().contains("water and webs need ground"));
 		// A small hit is not worth being stuck in a web; the bucket costs nothing, so water still goes.
 		BlockTraits hay = block("minecraft:hay_block", 1);
 		assertEquals(Method.NONE, FallClutch.choose(in(8, 4, hay, false, false, true)).method());

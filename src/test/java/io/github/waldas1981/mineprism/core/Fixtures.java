@@ -27,6 +27,16 @@ public final class Fixtures {
 		public final Map<Pos, Integer> anchors = new HashMap<>();
 		public double exposure = 1.0;
 		public boolean losBlocked = false;
+		/** No default stone floor: only the blocks that were set exist (void below platforms). */
+		public boolean voidWorld = false;
+
+		/** Fills a box of cells (inclusive) with the given block. */
+		public FakeWorld fill(int x0, int y0, int z0, int x1, int y1, int z1, BlockTraits t) {
+			for (int x = x0; x <= x1; x++)
+				for (int y = y0; y <= y1; y++)
+					for (int z = z0; z <= z1; z++) set(x, y, z, t);
+			return this;
+		}
 		public final java.util.Set<Pos> sources = new java.util.HashSet<>();
 
 		public static BlockTraits solid(String id) {
@@ -91,7 +101,7 @@ public final class Fixtures {
 		public BlockTraits traitsAt(int x, int y, int z) {
 			BlockTraits t = blocks.get(new Pos(x, y, z));
 			if (t != null) return t;
-			return y <= 63 ? STONE : BlockTraits.AIR;
+			return y <= 63 && !voidWorld ? STONE : BlockTraits.AIR;
 		}
 
 		@Override
@@ -165,6 +175,7 @@ public final class Fixtures {
 	public static final ItemDescriptor WATER_BUCKET = ItemDescriptor.builder("minecraft:water_bucket").count(1, 1).build();
 	public static final ItemDescriptor LAVA_BUCKET = ItemDescriptor.builder("minecraft:lava_bucket").count(1, 1).build();
 	public static final ItemDescriptor BUCKET = ItemDescriptor.builder("minecraft:bucket").count(1, 16).build();
+	public static final ItemDescriptor BLOCKS = ItemDescriptor.builder("minecraft:cobblestone").count(64, 64).block().build();
 	public static final ItemDescriptor COBWEBS = ItemDescriptor.builder("minecraft:cobweb").count(8, 64).block().build();
 	public static final ItemDescriptor SPLASH_HEAL = ItemDescriptor.builder("minecraft:splash_potion").count(1, 1)
 			.throwablePotion().effects(new ItemDescriptor.Effect("minecraft:instant_health", 1, 1)).build();

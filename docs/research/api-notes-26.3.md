@@ -192,6 +192,80 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
   attacking, and `continueAttack` requires `!isUsingItem()`. Hold-attack does not repeat for items with
   `PIERCING_WEAPON` (spears).
 
+## Wind charges, explosions, boats, pearls, rods, elytra, TNT, beds, ladders, crystals (1.2.0-beta.3) — [code, probe round 18]
+
+All read from the deobfuscated 26.3 sources (genSources) in the *API probe* run on commit `8e1c1bd`.
+Two requests returned "source not found": `SpearItem` and `PowderSnowBucketItem` (wrong class names; not used).
+
+* **Wind charge (player):** `WindChargeItem.PROJECTILE_SHOOT_POWER = 1.5`. The charge spawns at the player's
+  feet x/z and eye y. On hitting an entity it deals 1.0 damage, then explodes. On hitting a block it explodes
+  0.25 blocks out from the face it hit. `WindCharge.explode` uses radius **1.2** with a
+  `SimpleExplosionDamageCalculator(explodesBlocks=true, damagesEntities=false, knockback 1.22)` and
+  `ExplosionInteraction.TRIGGER`. Wind charges cannot hit end crystals or other wind charges.
+  `AbstractWindCharge.JUMP_SCALE = 0.25`.
+* **Explosion knockback (`ServerExplosion.hurtEntities`):** `dist = |eye − centre| / (2·radius)` (for TNT the
+  entity position is used, not the eye). Entities with `dist > 1` are skipped. Knockback =
+  `normalize(eye − centre) · (1 − dist) · exposure · multiplier · (1 − EXPLOSION_KNOCKBACK_RESISTANCE)`, applied
+  with `pushFromExplosion`. For a wind charge (radius 1.2) the reach is 2.4 blocks from the centre to the
+  **eye**, and the multiplier is 1.22. So a charge exploding at the feet (eye 1.62 away) gives at most
+  `(1 − 1.62/2.4) · 1.22 ≈ 0.40` blocks/tick. This is a model value, not a measured jump height. The often-quoted
+  "~7 blocks" does not follow from this formula and remains unverified.
+* **Wind-charge fall damage:** `ServerPlayer` calls `setIgnoreFallDamageFromCurrentImpulse(true, …)` when the
+  explosion came from a wind charge. A mace smash does the same (`MaceItem` line 55). An ender-pearl teleport
+  calls `resetCurrentImpulseContext()`, so a pearl clears the wind-charge fall protection.
+* **Alien wind charge (pearl then wind charge):** the teleport uses `Vec3.ZERO` delta and `Relative.ROTATION`,
+  so a pearl sets the player's velocity to zero on landing. Nothing in the pearl code adds height. Any
+  extra height can only come from where the pearl lands (it teleports to the pearl's **old position**, the
+  tick before impact) followed by the normal wind-charge impulse. The user's "~1.5× height" is **not**
+  supported by the code read so far. It is treated as unverified, and the agent sequence is built only as
+  "pearl up, then wind charge at the feet once teleported".
+* **Ender pearl:** on hitting an entity it deals 0 damage (`hurt(thrown, 0)`). On teleport it calls
+  `resetFallDistance()`, then `resetCurrentImpulseContext()`, then `hurtServer(enderPearl, 5.0)`.
+  `EnderpearlItem.PROJECTILE_SHOOT_POWER = 1.5`. There is a 5 % endermite chance.
+* **Boats:** `AbstractBoat.checkFallDamage` resets the boat's fall distance on the ground. A passenger is
+  handled by `rideTick`, which resets the player's fall distance (probe 17). `canAddPassenger`: at most 2, and not
+  while the boat's eye is in water. `interact` mounts unless the player is sneaking (`isSecondaryUseActive`) or
+  `outOfControlTicks ≥ 60`. `BoatItem.use` ray-casts with `ClipContext.Fluid.ANY` and fails if the boat box
+  collides (`noCollision`). It is placed with the player's yaw.
+* **Fishing rod:** the hook has gravity 0.03 and inertia 0.92. On hitting an entity it hooks that entity, and
+  `retrieve` then pulls by `(owner − hook) · 0.1`. Rod damage is 5 for an entity and 3 for an item. The hook
+  stops if the rod is not in either hand or the owner is more than 32 blocks away (`distanceToSqr > 1024`).
+* **Snowball:** `hurt(thrown, 0)` on a player (3 on a blaze). Whether a 0-damage hit knocks a player back
+  depends on `LivingEntity.hurtServer`; not yet read.
+* **Elytra:** `Player.tryToStartFallFlying` requires not already gliding, `canGlide()` and not in a liquid.
+  `canGlide` requires: not on the ground, not a passenger, no Levitation, and a `GLIDER` item in its
+  `Equippable` slot whose next damage will not break it. `LocalPlayer` starts gliding on a **fresh** jump
+  press in the air (`!wasJumping`, not on a climbable). Glide physics: lift `cos²(pitch)`, gravity
+  `g·(−1 + 0.75·lift)`, drag `(0.99, 0.98, 0.99)`. Wall collision damage = `Δhorizontal·10 − 3`. Durability
+  costs 1 every 20 ticks of gliding.
+* **Firework rocket:** `use` while gliding attaches the rocket. Each tick it sets velocity
+  `v + look·0.1 + (look·1.5 − v)·0.5`. Its lifetime is `10·flight + rand(6) + rand(7)` ticks. Rockets with
+  explosions deal `5 + 2·n` to the holder. `useOn` (clicking a block) is **refused while gliding**.
+* **TNT:** a primed fuse lasts 80 ticks with power 4.0. Clicking TNT with flint and steel or a fire charge
+  primes it (`TntBlock.useItemOn`). A fire arrow or projectile on fire also primes it.
+* **TNT minecart:** power `4 + rand·1.5·min(speed, 5)`. It explodes on a horizontal collision when
+  `speed² ≥ 0.01`, on a fall of 3 or more, or when hit by a burning arrow. On an activator rail it primes an
+  80-tick fuse. When destroyed by fire or explosion damage it gets a random fuse of 0–38 ticks.
+* **Bed:** using a bed where the bed rule forbids sleep explodes it at the bed's centre with power 5 and
+  fire (`ExplosionInteraction.BLOCK`). This is `destroyOnUse`, decided by the `BED_RULE` environment attribute.
+* **Respawn anchor:** it explodes when used with charge > 0 where `RESPAWN_ANCHOR_WORKS` is false: power 5,
+  with fire. Water next to it or above it suppresses block damage (custom resistance), but not the entity
+  damage.
+* **End crystal:** any non-explosion damage removes it and explodes it with power 6. The item only places
+  on obsidian or bedrock and needs the block above to be empty.
+* **Ladder:** it survives only on a face that is sturdy in its direction. Placement picks the first horizontal
+  look direction that can survive. Clicking the side of a wall while looking at it works.
+* **Scaffolding:** survives while its distance is under 7. Its collision is empty for placement checks.
+* **Block placing:** `BlockItem.place` fails unless `canPlace` holds (the clicked block can be replaced, or
+  the cell beyond it can) **and** `isUnobstructed(state, pos, placementContext(player))`. So a block cannot
+  be placed into a cell that the player's own box overlaps. `EdgeClutch.intersectsBox` models this.
+* **Client right-click cadence:** `startUseItem` sets `rightClickDelay = 4`, and holding the use key repeats
+  only when `rightClickDelay == 0`. Separate fresh clicks (`consumeClick`) are each processed in the same
+  tick. While an item is in use, attack, use and pick clicks are drained.
+* **Totem:** `checkTotemDeathProtection` returns false for `BYPASSES_INVULNERABILITY` sources (void).
+  Otherwise it consumes the first `DEATH_PROTECTION` item, checking the **main hand first, then the off
+  hand**, and sets health to 1.0.
+
 ## Compile-time verification of the Minecraft-facing layer — [compile]
 
 Every class in `src/main/java/io/github/waldas1981/mineprism/client/` and the game test in
