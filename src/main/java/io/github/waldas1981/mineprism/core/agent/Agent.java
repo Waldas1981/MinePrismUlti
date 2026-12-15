@@ -2080,21 +2080,24 @@ public final class Agent {
 	}
 
 	private FallClutch.Choice fallClutch(Snapshot snap) {
-		return FallClutch.choose(fallInputs(snap));
+		FallClutch.Choice c = FallClutch.choose(fallInputs(snap));
+		SelfView s = snap.self();
+		// Explain a skipped water clutch where water evaporates, whether or not a web clutch replaces it (the agent
+		// only enters RECOVER when some clutch is possible, so this cannot live in recover()).
+		if (!s.onGround() && s.fallDistance() > FallClutch.MIN_FALL && hasRole(s, ItemRole.WATER_BUCKET)
+				&& PlacementTactics.waterEvaporates(snap) && tick - evaporationNotedTick > 100) {
+			evaporationNotedTick = tick;
+			log.add(tick, DecisionLog.Kind.INFO, "no water clutch: water evaporates here", "dimension " + s.dimension() + "; "
+					+ (c.method() == FallClutch.Method.COBWEB ? "using a cobweb instead"
+							: "the bucket would be emptied for nothing (" + c.reason() + ")"), Double.NaN);
+		}
+		return c;
 	}
 
 	private Object[] recover(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
 		FallClutch.Choice clutch = fallClutch(snap);
-		boolean evaporates = PlacementTactics.waterEvaporates(snap);
-		if (!s.onGround() && s.fallDistance() > 5 && evaporates && hasRole(s, ItemRole.WATER_BUCKET)
-				&& tick - evaporationNotedTick > 100) {
-			evaporationNotedTick = tick;
-			log.add(tick, DecisionLog.Kind.INFO, "no water clutch: water evaporates here",
-					"dimension " + s.dimension() + "; " + (clutch.method() == FallClutch.Method.COBWEB
-							? "using a cobweb instead" : "the bucket would be emptied for nothing"), Double.NaN);
-		}
 		if (clutch.method() == FallClutch.Method.COBWEB) {
 			double ground = w.groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 40);
 			b.rotation = new Rotation(s.yaw(), 90.0);

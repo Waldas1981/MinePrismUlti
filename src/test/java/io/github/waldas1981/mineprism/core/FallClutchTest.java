@@ -113,6 +113,28 @@ public class FallClutchTest {
 				&& e.facts().contains("water evaporates")));
 	}
 
+	/** Regression (CI game test 12, beta.3 draft): with only water in the Nether the skipped clutch must be explained. */
+	@Test
+	public void netherWithOnlyWaterLogsWhyThereIsNoClutch() {
+		DecisionLog log = new DecisionLog(256);
+		Agent a = new Agent(new AgentConfig(), log);
+		a.start(0, 9);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.WATER_BUCKET);
+		sb.dimension = "minecraft:the_nether";
+		sb.onGround = false;
+		double y = 80;
+		for (int t = 1; t <= 30; t++) {
+			sb.pos = new Vec3d(0.5, y, 0.5);
+			sb.fallDistance = 80 - y;
+			sb.vel = new Vec3d(0, -0.8, 0);
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w));
+			assertTrue("no bucket use in the Nether", !in.useOnce());
+			y -= 0.6;
+		}
+		assertTrue(log.recent(256).stream().anyMatch(e -> e.summary().contains("water evaporates")));
+	}
+
 	@Test
 	public void waterStaysFirstWhereItWorks() {
 		assertEquals("water clutch, not the web, in the Overworld", null,
