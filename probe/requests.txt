@@ -1,8 +1,3 @@
-# --- round 10 (v1.2.0 melee/mace): sprint-hit slowdown, jump boost, swap reset, mace bonus scaling, shields vs mace, i-frames
-src net.minecraft.world.entity.player.Player (resetAttackStrengthTicker|getAttackStrengthScale|0\.6|setSprinting\(false\)|getKnockback|getAttackDamageBonus|getEnchantedDamage|isSweepAttack|canCriticalAttack|lastItemInMainHand|ItemStack\.matches) 5
-src net.minecraft.world.entity.LivingEntity (jumpFromGround|getJumpPower|invulnerableTime|lastHurt|applyItemBlocking|resolveBlockedDamage|isDamageSourceBlocked|BYPASSES_SHIELD|public void knockback|hurtTime\s*=) 6
-src net.minecraft.data.tags.DamageTypeTagsProvider (BYPASSES_SHIELD|MACE_SMASH) 6
-src net.minecraft.world.item.MaceItem
-src net.minecraft.world.item.component.BlocksAttacks (bypassedBy|angle|Angle|resolveBlockedDamage|blockDelay|disable) 5
-grep MACE_SMASH net/minecraft/world
-grep (horizontalBlockingAngle|BLOCKING_ANGLE) net/minecraft
+# --- round 11: LivingEntity jump boost, i-frames, blocking angle; the tag holding MACE_SMASH
+src net.minecraft.world.entity.LivingEntity (jumpFromGround|getJumpPower|invulnerableTime|lastHurt\b|applyItemBlocking|resolveBlockedDamage|calculateBlockingAngle|getViewVector|voidknockback|void.knockback|hurtTime=|hurtDuration) 7
+src net.minecraft.data.tags.DamageTypeTagsProvider (this\.tag\() 1
