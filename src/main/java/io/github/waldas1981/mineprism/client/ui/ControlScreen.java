@@ -26,7 +26,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ControlScreen extends Screen {
 	private enum Tab {
-		CONTROL, COMBAT, TECHNIQUE, TACTICS, CATALOGUE, HUMAN, LIMITS, DIAGNOSTICS
+		CONTROL, PRACTICE, COMBAT, TECHNIQUE, TACTICS, CATALOGUE, HUMAN, LIMITS, DIAGNOSTICS
 	}
 
 	/** Which entries the catalogue tab lists. */
@@ -100,6 +100,7 @@ public final class ControlScreen extends Screen {
 		Layout l = new Layout(left, y, w);
 		switch (tab) {
 			case CONTROL -> initControl(l);
+			case PRACTICE -> initPractice(l);
 			case COMBAT -> initCombat(l);
 			case TECHNIQUE -> initTechnique(l);
 			case TACTICS -> initTactics(l);
@@ -175,6 +176,7 @@ public final class ControlScreen extends Screen {
 	}
 
 	private void changed() {
+		if (tab == Tab.PRACTICE) return; // drill settings are not agent config (and a drill's target mode must not be saved)
 		controller.applyConfig();
 	}
 
@@ -229,6 +231,90 @@ public final class ControlScreen extends Screen {
 		slider(l, "option.mineprism.maxEngageRange", 3, 128, 1, cfg().maxEngageRange, v -> cfg().maxEngageRange = v, "%.0f");
 		slider(l, "option.mineprism.maxChaseRange", 8, 256, 1, cfg().maxChaseRange, v -> cfg().maxChaseRange = v, "%.0f");
 		l.row();
+		Button practice = Button.builder(Component.translatable("screen.mineprism.openPractice"), b -> {
+			tab = Tab.PRACTICE;
+			lastTab = Tab.PRACTICE;
+			rebuildWidgets();
+		}).bounds(l.left, l.y, l.w, 20).build();
+		practice.setTooltip(Tooltip.create(Component.translatable("screen.mineprism.openPractice.tooltip")));
+		addRenderableWidget(practice);
+		l.y += 24;
+	}
+
+	private static io.github.waldas1981.mineprism.client.PracticeController practice() {
+		return io.github.waldas1981.mineprism.client.MinePrismClient.practice();
+	}
+
+	private int practiceTextY;
+
+	/**
+	 * Practice tab: a test mode separate from Start. It sets up a drill in a singleplayer world (named practice mobs,
+	 * a fall, a sky platform with a knockback hit), runs the agent, ends by itself and reports the techniques used.
+	 */
+	private void initPractice(Layout l) {
+		var pc = practice();
+		if (pc == null) return;
+		var ps = pc.setup();
+		boolean running = pc.running();
+		cycle(l, "option.mineprism.practiceDrill", ps.drill,
+				io.github.waldas1981.mineprism.core.practice.PracticeSetup.Drill.values(), v -> {
+					ps.drill = v;
+					rebuildWidgets();
+				});
+		cycle(l, "option.mineprism.practiceKit", ps.kit, io.github.waldas1981.mineprism.core.practice.PracticeSetup.Kit.values(),
+				v -> ps.kit = v);
+		if (ps.drill == io.github.waldas1981.mineprism.core.practice.PracticeSetup.Drill.MOB_FIGHT) {
+			cycle(l, "option.mineprism.practiceOpponent", ps.opponent,
+					io.github.waldas1981.mineprism.core.practice.PracticeSetup.Opponent.values(), v -> ps.opponent = v);
+			cycle(l, "option.mineprism.practiceArmor", ps.armor,
+					io.github.waldas1981.mineprism.core.practice.PracticeSetup.Armor.values(), v -> ps.armor = v);
+			addRenderableWidget(Button.builder(Component.translatable("option.mineprism.practiceCount", ps.count), b -> {
+				ps.count = ps.count % 3 + 1;
+				rebuildWidgets();
+			}).bounds(l.x(), l.y, l.cw(), 20).build());
+			l.next();
+			toggle(l, "option.mineprism.practiceMobAi", ps.mobAi, v -> ps.mobAi = v);
+		}
+		slider(l, "option.mineprism.practiceTimeLimit", 10, 600, 10, ps.timeLimitSeconds, v -> ps.timeLimitSeconds = (int) v,
+				"%.0f s");
+		l.row();
+		Button start = Button.builder(Component.translatable("screen.mineprism.practiceStart"), b -> {
+			String err = practice().start(this.minecraft);
+			if (err != null) {
+				setMessage(err, 0xFFFF5555);
+			} else {
+				onClose(); // the drill runs with the panel closed
+			}
+		}).bounds(l.left, l.y, l.w / 2 - 2, 20).build();
+		start.active = !running;
+		start.setTooltip(Tooltip.create(Component.translatable("screen.mineprism.practiceStart.tooltip")));
+		addRenderableWidget(start);
+		Button end = Button.builder(Component.translatable("screen.mineprism.practiceEnd"), b -> {
+			practice().end(this.minecraft, "ended from the panel");
+			rebuildWidgets();
+		}).bounds(l.left + l.w / 2, l.y, l.w / 2 - 2, 20).build();
+		end.active = running;
+		addRenderableWidget(end);
+		l.y += 26;
+		practiceTextY = l.y;
+	}
+
+	private List<String> practiceLines() {
+		var pc = practice();
+		java.util.ArrayList<String> out = new java.util.ArrayList<>();
+		if (pc == null) return out;
+		out.add("Singleplayer only. Summons/teleports with server commands and ADDS the kit to your inventory.");
+		out.add("Drills can hurt or kill you in survival. The agent fights only the practice mobs.");
+		out.add("Use the Techniques tab to switch techniques on or off before a drill.");
+		if (pc.running()) {
+			out.add("Running: " + pc.session().setup().describe());
+		} else if (!pc.lastReport().isEmpty()) {
+			out.add("Last drill:");
+			out.addAll(pc.lastReport());
+		} else {
+			out.add("Next: " + pc.setup().describe());
+		}
+		return out;
 	}
 
 	private void initCombat(Layout l) {
@@ -559,6 +645,17 @@ public final class ControlScreen extends Screen {
 			for (String s : lines) {
 				g.text(this.font, s, x, y, 0xFFE0E0E0, true);
 				y += this.font.lineHeight + 1;
+			}
+		}
+		if (tab == Tab.PRACTICE) {
+			int yy = practiceTextY;
+			int w = Math.min(420, this.width - 20);
+			for (String para : practiceLines()) {
+				for (String ln : wrap(para, w)) {
+					if (yy + this.font.lineHeight > this.height - 44) break;
+					g.text(this.font, ln, x, yy, 0xFFE0E0E0, true);
+					yy += this.font.lineHeight + 1;
+				}
 			}
 		}
 		if (tab == Tab.CATALOGUE) {

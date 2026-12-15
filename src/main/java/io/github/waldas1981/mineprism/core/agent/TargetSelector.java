@@ -23,6 +23,8 @@ public final class TargetSelector {
 			case NAMED_PLAYER -> e.kind() == EntityView.Kind.PLAYER && !c.targetName.isEmpty()
 					&& e.name().toLowerCase(Locale.ROOT).equals(c.targetName.toLowerCase(Locale.ROOT));
 			case NEAREST_LIVING -> e.kind() == EntityView.Kind.PLAYER || e.kind() == EntityView.Kind.HOSTILE;
+			case PRACTICE_DUMMY -> e.kind() != EntityView.Kind.PLAYER
+					&& io.github.waldas1981.mineprism.core.practice.PracticeSetup.DUMMY_NAME.equals(e.name());
 		};
 	}
 

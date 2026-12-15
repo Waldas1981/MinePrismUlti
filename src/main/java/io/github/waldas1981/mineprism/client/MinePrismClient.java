@@ -21,10 +21,15 @@ public final class MinePrismClient implements ClientModInitializer {
 	public static final String MOD_ID = "mineprism";
 	public static final Logger LOGGER = LoggerFactory.getLogger("MinePrism");
 	private static AgentController controller;
+	private static PracticeController practice;
 	private static KeyMapping openKey;
 
 	public static AgentController controller() {
 		return controller;
+	}
+
+	public static PracticeController practice() {
+		return practice;
 	}
 
 	public static KeyMapping openKey() {
@@ -46,19 +51,37 @@ public final class MinePrismClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		controller = new AgentController(LOGGER, new ConfigStore(LOGGER));
+		practice = new PracticeController(controller);
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mineprism.open_panel",
 				InputConstants.Type.KEYBOARD, InputConstants.KEY_LBRACKET, category));
 
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> controller.onClientTick(mc));
 		ClientTickEvents.END_CLIENT_TICK.register(MinePrismClient::handleKeys);
-		ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) -> controller.onDisconnect());
+		ClientTickEvents.END_CLIENT_TICK.register(MinePrismClient::practiceTick);
+		ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) -> {
+			practice.abandon(mc, "disconnected");
+			controller.onDisconnect();
+		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> controller.onDisconnect());
 
 		StatusHud hud = new StatusHud(controller);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(MOD_ID, "status"),
 				hud::extract);
 		LOGGER.info("MinePrism Ulti initialised; press the 'Open MinePrism control panel' key (default '[') in game.");
+	}
+
+	private static void practiceTick(Minecraft mc) {
+		try {
+			practice.tick(mc);
+		} catch (RuntimeException e) {
+			LOGGER.error("MinePrism practice update failed; ending the drill", e);
+			try {
+				practice.end(mc, "internal error: " + e.getClass().getSimpleName());
+			} catch (RuntimeException ignored) {
+				// already reported above
+			}
+		}
 	}
 
 	private static void handleKeys(Minecraft mc) {

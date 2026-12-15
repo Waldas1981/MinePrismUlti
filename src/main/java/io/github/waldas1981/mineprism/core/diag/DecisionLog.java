@@ -47,6 +47,28 @@ public final class DecisionLog {
 
 	private final long[] kindCounts = new long[Kind.values().length];
 
+	private final java.util.Map<String, Long> actionCounts = new java.util.TreeMap<>();
+
+	/**
+	 * Technique name of an action summary: the text before the first ':' or '(' ("block clutch: catch" -> "block
+	 * clutch"), lower case.
+	 */
+	public static String actionKey(String summary) {
+		String s = summary == null ? "" : summary;
+		int cut = s.length();
+		for (char c : new char[] {':', '(', '|'}) {
+			int i = s.indexOf(c);
+			if (i >= 0 && i < cut) cut = i;
+		}
+		String k = s.substring(0, cut).strip().toLowerCase(java.util.Locale.ROOT);
+		return k.isEmpty() ? "?" : k;
+	}
+
+	/** ACTION entries per technique ({@link #actionKey}) since this log was created (survives {@link #clear()}). */
+	public synchronized java.util.Map<String, Long> actionCounts() {
+		return new java.util.LinkedHashMap<>(actionCounts);
+	}
+
 	/** Entries of a kind added so far (after collapsing repeats), including ones already evicted. */
 	public synchronized long count(Kind kind) {
 		return kindCounts[kind.ordinal()];
@@ -56,6 +78,7 @@ public final class DecisionLog {
 		// Collapse identical consecutive entries within 20 ticks to keep the log readable.
 		if (summary.equals(lastSummary) && tick - lastTick < 20) return;
 		kindCounts[kind.ordinal()]++;
+		if (kind == Kind.ACTION) actionCounts.merge(actionKey(summary), 1L, Long::sum);
 		lastSummary = summary;
 		lastTick = tick;
 		Entry e = new Entry(tick, kind, summary, facts, expectedBenefit);

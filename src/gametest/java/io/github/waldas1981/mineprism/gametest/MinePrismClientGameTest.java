@@ -773,6 +773,81 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			});
 			sp.getServer().runCommand("kill @e[type=!minecraft:player]");
 
+			step("18 practice mode: begin");
+			// 18. Practice mode (Practice tab): separate from Start. (a) A mob drill summons a named, tagged husk with
+			// server commands, starts the agent restricted to practice mobs, ends by itself when the husk dies,
+			// removes the mobs and restores the target mode; an unnamed husk nearby is left alone. (b) An edge drill
+			// builds a sky platform, hits the agent off it and must see a block clutch attempt, then clears the
+			// platform and returns the player. Resistance V keeps a failed catch from killing the player.
+			arena(sp, context);
+			sp.getServer().runCommand("summon minecraft:husk 0.5 100 -5.5 {NoAI:1b,PersistenceRequired:1b,Silent:1b,Tags:[\"mpwild\"]}");
+			sp.getServer().runCommand("effect give @a minecraft:resistance 120 4 true");
+			context.waitTicks(5);
+			AgentConfig.TargetMode[] modeBefore = new AgentConfig.TargetMode[1];
+			context.runOnClient(mc -> {
+				var pc = MinePrismClient.practice();
+				check(pc != null && !pc.running(), "practice controller missing or busy");
+				var ps = pc.setup();
+				ps.drill = io.github.waldas1981.mineprism.core.practice.PracticeSetup.Drill.MOB_FIGHT;
+				ps.opponent = io.github.waldas1981.mineprism.core.practice.PracticeSetup.Opponent.HUSK;
+				ps.armor = io.github.waldas1981.mineprism.core.practice.PracticeSetup.Armor.NONE;
+				ps.kit = io.github.waldas1981.mineprism.core.practice.PracticeSetup.Kit.SWORD;
+				ps.count = 1;
+				ps.mobAi = false;
+				ps.timeLimitSeconds = 60;
+				modeBefore[0] = ctl().config().targetMode;
+				String err = pc.start(mc);
+				check(err == null, "practice start failed: " + err);
+				check(ctl().config().targetMode == AgentConfig.TargetMode.PRACTICE_DUMMY, "target mode not restricted");
+			});
+			context.waitFor(mc -> !MinePrismClient.practice().running(), 1400);
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				var pc = MinePrismClient.practice();
+				for (String line : pc.lastReport()) step("18a report " + line);
+				check(pc.session().outcome() == io.github.waldas1981.mineprism.core.practice.PracticeSession.Outcome.WON,
+						"mob drill not won: " + pc.session().outcome() + " " + lastLog(12));
+				check(ctl().agent().state() == Agent.State.STOPPED, "agent still running after the drill");
+				check(ctl().config().targetMode == modeBefore[0], "target mode not restored: " + ctl().config().targetMode);
+				int dummies = 0;
+				float wild = -1;
+				for (Entity e : mc.level.entitiesForRendering()) {
+					if (!(e instanceof LivingEntity le) || e instanceof Player) continue;
+					if (io.github.waldas1981.mineprism.core.practice.PracticeSetup.DUMMY_NAME.equals(e.getName().getString())) dummies++;
+					else if (e.getType().toString().contains("husk")) wild = le.getHealth();
+				}
+				check(dummies == 0, "practice mobs left behind: " + dummies);
+				check(wild == 20f, "unnamed husk was attacked or missing: health " + wild);
+				check(pc.lastReport().size() >= 3 && pc.lastReport().get(2).contains("attacks x"), "report lacks attacks");
+				step("18a mob drill won; wild husk untouched");
+			});
+			sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+			sp.getServer().runCommand("clear @a");
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				var ps = MinePrismClient.practice().setup();
+				ps.drill = io.github.waldas1981.mineprism.core.practice.PracticeSetup.Drill.EDGE_KNOCKBACK;
+				ps.kit = io.github.waldas1981.mineprism.core.practice.PracticeSetup.Kit.NONE; // gets 16 cobblestone
+				String err = MinePrismClient.practice().start(mc);
+				check(err == null, "edge drill start failed: " + err);
+			});
+			context.waitFor(mc -> !MinePrismClient.practice().running(), 600);
+			context.waitTicks(10);
+			context.runOnClient(mc -> {
+				var pc = MinePrismClient.practice();
+				for (String line : pc.lastReport()) step("18b report " + line);
+				var out = pc.session().outcome();
+				check(out == io.github.waldas1981.mineprism.core.practice.PracticeSession.Outcome.SURVIVED
+						|| out == io.github.waldas1981.mineprism.core.practice.PracticeSession.Outcome.FELL,
+						"edge drill did not run: " + out + " " + lastLog(12));
+				check(logContains("practice: knockback applied"), "edge drill knockback not applied");
+				check(String.join(" ", pc.lastReport()).contains("block clutches x"), "no block clutch attempt in the report");
+				check(mc.level.getBlockState(new BlockPos(0, 129, 0)).isAir(), "drill platform not removed");
+				check(mc.player.getY() < 110, "player not returned from the sky platform: y=" + mc.player.getY());
+				step("18b edge drill " + out + "; platform cleared");
+			});
+			sp.getServer().runCommand("effect clear @a");
+
 			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
@@ -796,7 +871,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 24 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 25 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

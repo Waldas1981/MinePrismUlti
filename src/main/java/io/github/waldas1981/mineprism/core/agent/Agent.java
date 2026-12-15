@@ -101,6 +101,8 @@ public final class Agent {
 	private int maceThreatLogged = -1;
 	private String lastChargeReason = "full charge";
 	private long jumpResets, hitSelects, earlySwings, sTaps, stunSlams, maceDodges, maceBlocks, swapsAvoided;
+	/** Attacks sent while the crit conditions held / while sprinting / W-taps after a sprint hit. */
+	private long critSwings, sprintHits, wTaps;
 	private String lastKeepLog;
 	private int critPhase; // 0 none, 1 stop sprint, 2 jump issued, 3 airborne waiting
 	private long critStarted;
@@ -452,6 +454,35 @@ public final class Agent {
 		return String.format(java.util.Locale.ROOT,
 				"jump-resets %d, hit-selects %d, early swings %d, s-taps %d, stun-slams %d, mace dodges %d, mace blocks %d, swaps avoided %d",
 				jumpResets, hitSelects, earlySwings, sTaps, stunSlams, maceDodges, maceBlocks, swapsAvoided);
+	}
+
+	/**
+	 * Every technique counter of this session by name (for the practice report and diagnostics). Counts only grow
+	 * while the agent object lives; a report takes differences.
+	 */
+	public java.util.Map<String, Long> techniqueCounters() {
+		java.util.Map<String, Long> m = new java.util.LinkedHashMap<>();
+		m.put("attacks", (long) attacksIssued);
+		m.put("crit swings", critSwings);
+		m.put("sprint hits", sprintHits);
+		m.put("w-taps", wTaps);
+		m.put("s-taps", sTaps);
+		m.put("jump resets", jumpResets);
+		m.put("hit selects", hitSelects);
+		m.put("early swings", earlySwings);
+		m.put("stun slams", stunSlams);
+		m.put("mace dodges", maceDodges);
+		m.put("mace blocks", maceBlocks);
+		m.put("combos taken", (long) combosDetected);
+		m.put("cobweb fall clutches", (long) webClutches);
+		m.put("block clutches", (long) blockClutches);
+		m.put("block clutch blocks", (long) blockClutchBlocks);
+		m.put("block clutches landed", (long) blockClutchesLanded);
+		m.put("bridge-back blocks", (long) bridgeBlocks);
+		m.put("trident throws", (long) tridentThrows);
+		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
+		m.put("goal switches", (long) goalSwitches);
+		return m;
 	}
 
 	/** Cobweb fall clutches started this session. */
@@ -829,6 +860,10 @@ public final class Agent {
 			} else {
 				lastAttackTick = tick;
 				attacksIssued++;
+				if (!self.onGround() && self.fallDistance() > 0 && !self.sprinting() && !self.inWater() && !self.onClimbable()) {
+					critSwings++;
+				}
+				if (self.sprinting()) sprintHits++;
 				if (ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE) && (g == Goal.COUNTER
 						|| victim.id() == targetId && victim.blocking() && shield.wantAxe())) shield.onAxeHit(tick);
 				if (victim.id() == targetId) swungAtTargetLastTick = true;
@@ -842,6 +877,7 @@ public final class Agent {
 						sTaps++;
 					} else {
 						wtapTicks = tap.ticks();
+						wTaps++;
 					}
 				}
 				if (stunSlamPhase == 1 && ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE)) {

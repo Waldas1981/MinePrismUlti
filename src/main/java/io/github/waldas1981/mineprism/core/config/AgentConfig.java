@@ -14,7 +14,9 @@ public final class AgentConfig {
 	public enum TargetMode {
 		NEAREST_PLAYER, LOWEST_HEALTH_PLAYER, CROSSHAIR_PLAYER, NAMED_PLAYER,
 		/** Players and hostile/neutral mobs. Useful for practice against mobs and for automated tests. */
-		NEAREST_LIVING
+		NEAREST_LIVING,
+		/** Only practice-mode mobs (named "MinePrism Dummy"); set by the Practice tab while a drill runs. */
+		PRACTICE_DUMMY
 	}
 
 	public enum KitMode {

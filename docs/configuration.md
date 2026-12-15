@@ -13,7 +13,7 @@ For example, offensive lava needs both `offensiveLava` and `allowLava`, and `all
 
 | Key | Default | Range / values | Meaning |
 |---|---|---|---|
-| `targetMode` | `NEAREST_PLAYER` | `NEAREST_PLAYER`, `LOWEST_HEALTH_PLAYER`, `CROSSHAIR_PLAYER`, `NAMED_PLAYER`, `NEAREST_LIVING` | Who to fight |
+| `targetMode` | `NEAREST_PLAYER` | `NEAREST_PLAYER`, `LOWEST_HEALTH_PLAYER`, `CROSSHAIR_PLAYER`, `NAMED_PLAYER`, `NEAREST_LIVING`, `PRACTICE_DUMMY` (only mobs named "MinePrism Dummy"; the Practice tab sets it while a drill runs and restores your choice afterwards) | Who to fight |
 | `targetName` | empty | max. 16 characters | Player name for `NAMED_PLAYER` |
 | `respectTeams` | `true` | | Never target teammates |
 | `maxEngageRange` | 32 | 3–128 blocks | Start fighting only within this distance |
