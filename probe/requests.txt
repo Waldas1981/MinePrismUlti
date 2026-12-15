@@ -1,6 +1,25 @@
-# --- round 16: does a weak (uncharged) axe hit still disable a shield? where is blocking resolved?
-src net.minecraft.world.entity.player.Player (blockUsingItem|getSecondsToDisableBlocking) 14
-src net.minecraft.world.entity.LivingEntity (getSecondsToDisableBlocking|blockUsingItem|applyItemBlocking|resolveBlockedDamage|isDamageSourceBlocked|getItemBlockingWith) 12
-src net.minecraft.world.item.component.Weapon 3
-grep disableBlockingForSeconds net/minecraft/
-grep getSecondsToDisableBlocking net/minecraft/
+# --- round 17: clutch and weapon mechanics (user clutch list + guide). Fall-damage reducers, wind-charge
+# fall handling, knockback vs sneaking, trident/spear, splash radius, eating vs attacking on the client.
+src net.minecraft.world.level.block.HayBlock fallOn 4
+src net.minecraft.world.level.block.SlimeBlock (fallOn|updateEntityMovementAfterFallOn|bounceUp) 6
+src net.minecraft.world.level.block.HoneyBlock (fallOn|causeFallDamage) 4
+src net.minecraft.world.level.block.BedBlock (fallOn|bounceUp) 4
+src net.minecraft.world.level.block.PowderSnowBlock (fallOn|entityInside|getCollisionShape) 6
+grep FALL_DAMAGE_RESETTING net/minecraft/
+src net.minecraft.data.tags.VanillaBlockTagsProvider FALL_DAMAGE_RESETTING 4
+src net.minecraft.world.entity.LivingEntity (causeFallDamage|calculateFallDamage|onClimbable|resetFallDistance|checkFallDamage|public\svoid\sknockback) 10
+src net.minecraft.world.entity.Entity (resetFallDistance\(\)|fallDistance\s\*=|lavaHurt\(\)|updateInWaterStateAndDoFluidPushing|checkFallDamage) 5
+src net.minecraft.world.entity.player.Player (ignoreFallDamageFromCurrentImpulse|currentImpulseImpactPos|causeFallDamage|tryResetCurrentImpulseContext|isIgnoringFallDamageFromCurrentImpulse) 6
+grep ignoreFallDamageFromCurrentImpulse net/minecraft/
+grep class\sAbstractWindCharge net/minecraft/
+grep class\sAbstractBoat net/minecraft/
+grep (checkFallDamage|causeFallDamage) net/minecraft/world/entity/vehicle
+src net.minecraft.world.item.TridentItem (releaseUsing|THROW_THRESHOLD|getUseDuration|isInWaterOrRain|createAttributes|RIPTIDE|riptide) 6
+grep (SPEAR|TRIDENT)\s= net/minecraft/world/item/Items
+grep spear\( net/minecraft/world/item/Item
+src net.minecraft.world.item.component.KineticWeapon
+src net.minecraft.world.item.component.PiercingWeapon
+src net.minecraft.world.item.component.AttackRange
+grep inflate\(4 net/minecraft/world/entity/projectile
+grep (applySplash|onHitAsPotion|distanceToSqr\(this\)) net/minecraft/world/entity/projectile
+src net.minecraft.client.Minecraft (isUsingItem\(\)|keyAttack\.consumeClick|startAttack\(\)|continueAttack) 3
