@@ -133,6 +133,27 @@ Evidence: [test-report.md](test-report.md).
 | Combo detection (3 hurts in 60 ticks without landing a hit) and response (spacing, combo-break web) | U |
 | Smooth aim with angular speed and acceleration limits | U |
 
+## Timing/resource openings, smooth aim, Techniques tab (1.2.0-beta.2, unreleased)
+
+**S** = exercised in DuelSim, a test-only model, not Minecraft.
+
+| Requirement | Status |
+|---|---|
+| Client capture of swings, totem pops, shield disable/block sounds, item breaks, pearl throw/landing, potions, wind charges (packet hooks) | C + **G** scenario 17 (swing, totem, pearl thrown, pearl landed) |
+| Fight memory: observed facts vs estimates with confidence and expiry | U + **G** (summary line in scenario 17) |
+| #56 whiff punish | U + S (SPAMMER 118–124 episodes). Known false positives from item-use swings |
+| #57 land timing, #62 cooldown read, #61 strafe intercept (now also steers CHASE) | U + S |
+| #58 gapple punish, #65 potion punish (drinking and splash) | U + S (HEALER, POTTER) |
+| #59 pearl follow (prediction without block collisions; landing from the teleport sound) | U + S (PEARLER: 10–13 of 43–47 re-engaged within 3 s) |
+| #60 block timing / shield bait | U + S (BLOCKER, SHIELDER) |
+| #63 shield-disable follow-up; axe swings at a raised shield regardless of charge (probe 16) | U + S (BLOCKER: 0 disables before the fix, 16 episodes after). **Not run in the real client** |
+| #64 totem follow-up, #69 force totem | U + S (TOTEMER). Totem capture is **G** |
+| #66 force pearl, #68 force gapple | U + S |
+| #67 force crystal | — (no observable trigger found) |
+| #70 "Force their WC" | — (unresolved: the user chose not to define it) |
+| Techniques tab: catalogue list, filter, details, honest status, per-technique switches, persisted | U (`TechniqueCatalogTest`, `TechniqueSwitchesTest`) + **G** scenario 16 |
+| Frame-rate-independent smooth aim, no single-frame snaps, mouse-look takeover | U (`AimBench`, 30–240 fps) + **G** scenario 5c |
+
 ## Inventory (1.1.0 additions)
 
 | Requirement | Status |

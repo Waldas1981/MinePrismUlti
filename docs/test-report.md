@@ -362,8 +362,11 @@ opponents. The simulator's limits are listed in `feature-audit.md`.
 
 ## 3g. Unreleased (1.2.0-beta.2 work): timing and resource openings, Techniques tab
 
-**Unit tests:** 167 in total, 0 failures (local core suite `scripts/local-core-test.sh`, 2026-12-14; the CI count
-appears in the build report). New: `OpeningsTest` (17), `OpeningsAgentTest` (6), `TechniqueCatalogTest` (3),
+**Unit tests:** 167 in total, 0 failures, both locally (`scripts/local-core-test.sh`) and in CI
+(run 49607910341, `eab9129`: `JUnit: tests=167 failures=0 errors=0 skipped=0`). The same run passed
+`MINEPRISM_GAMETEST_PASSED all 22 scenarios`. Final profile line: decide p95 0.846 ms (max 8.9 ms), perceive p95
+0.086 ms, client tick interval p50/p95 50.2/58.4 ms, 97 FPS, failed actions 0/0, web reaction median 4 t (n=1).
+Conditions: GitHub-hosted runner, software Vulkan (llvmpipe) under Xvfb, singleplayer, no network latency. New: `OpeningsTest` (17), `OpeningsAgentTest` (6), `TechniqueCatalogTest` (3),
 `TechniqueSwitchesTest` (3), `SimMatchTest#openingsMatrix`.
 
 **Real client (CI run 49603814376, `777b0ee`): `MINEPRISM_GAMETEST_PASSED all 22 scenarios`.**

@@ -6,19 +6,20 @@ inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ra
 (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental.** The jar builds in CI, the pure-Java decision core has 79 passing unit
-> tests (including benchmarks), and a real 26.3 client game test runs in CI (see [docs/test-report.md](docs/test-report.md)
-> for exactly what was and was not verified). Nobody has play-tested it against human opponents.
+> **Status: experimental (1.2.0-beta.2).** The jar builds in CI. The pure-Java decision core has 167 passing unit
+> tests (including benchmarks and a duel simulator), and 22 real 26.3 client game-test scenarios pass in CI. See
+> [docs/test-report.md](docs/test-report.md) for exactly what was and was not verified. Nobody has play-tested it
+> against human opponents. The simulator numbers come from a model, not from Minecraft matches.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
 
 ## Install
 
 1. Install **Fabric Loader ≥ 0.19.3** (tested with 0.19.5) for **Minecraft 26.3**, running on **Java 25**.
 2. Put **Fabric API 0.169.4+26.3** (or a newer 26.3 build) in `.minecraft/mods`.
-3. Put `mineprism-ulti-1.1.0.jar` in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
+3. Put `mineprism-ulti-<version>.jar` (for example `mineprism-ulti-1.2.0-beta.2.jar`) in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
    artifact of a successful *Build* workflow run, from a GitHub release (if one has been published),
    or by building it yourself (see below). Use the plain jar, **not** `-sources.jar`.
-4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-1.1.0.jar.sha256` (optional).
+4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-<version>.jar.sha256` (optional).
 
 ## Use
 
@@ -34,6 +35,11 @@ from an in-game panel opened with **`[`**.
   cobwebs and lava, water clutch / web escape / extinguishing, picking buckets back up, splash healing,
   combo response, placement reach and the profiler. Every key is listed in
   [docs/configuration.md](docs/configuration.md).
+- **Technique** tab (1.2.0): jump reset, S-tap, hit select, half swing, anti-mace, stun-slam.
+- **Techniques** tab (1.2.0-beta.2): the technique catalogue with filter, description, conditions, combos and an
+  honest status for each entry (implemented and tested / implemented but untested / unavailable / blocked).
+  It has switches for the timing and resource openings (whiff punish, pearl follow, shield-disable follow-up,
+  totem follow-up, force pearl/gapple/totem and others) and a master switch *Use openings*.
 - **Limits** tab: allow or deny block placing/breaking, webs, water, lava, explosives (off by default),
   pearls, potions and inventory moves; the path-search budget; pause on manual keys / mouse look; auto-respawn;
   stop on death; and the multiplayer confirmation.
@@ -58,16 +64,18 @@ Safety behaviour:
 
 Settings are saved to `config/mineprism-ulti.properties` (reference: [docs/configuration.md](docs/configuration.md)).
 
-What the agent does, in priority order (1.1.0):
+What the agent does, in priority order:
 1. **Survive**: water clutch on a dangerous fall (skipped where water evaporates, e.g. the Nether), get out of
    lava/fire, totem.
-2. **Escape traps**: cut a cobweb with shears or a sword, or walk out. Placing water does *not* clear cobwebs
-   in vanilla 26.3 (the game treats cobwebs as solid for fluids), so that path is only used where the live
-   block state allows it.
+2. **Escape traps**: get out of a cobweb by placing water *next to or above* it (flowing water washes webs away in
+   26.3; a bucket can't place water into the web cell itself), verifying that the web is gone, then picking the
+   water back up. Otherwise it uses shears, a sword, stepping out or (under threat) a pearl, whichever costs least.
 3. **Heal**: back off, then splash (aimed at its own feet with movement compensation), drink or eat.
 4. **Defend / counter**: shield, combo response (spacing, strafing, a web between you and the opponent).
 5. **Attack**: melee with 26.3 cooldowns, shield pressure (axe hit, verify the shield is disabled, sword
-   follow-up), ranged lead, offensive cobwebs and lava (lava is **off by default**).
+   follow-up), ranged lead, offensive cobwebs and lava (lava is **off by default**). Since 1.2.0-beta.2 it also
+   acts on observed openings: a missed swing, a gapple or potion in use, a pearl landing, a shield
+   disable or a totem pop. Each one is verified first and re-checked every tick, and never assumed guaranteed.
 
 Every placement is verified: the crosshair must hit the planned face (or fluid source) before it uses the
 item, and the result is confirmed from the block state and the item count a few ticks later. It picks up
