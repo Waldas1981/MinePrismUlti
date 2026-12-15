@@ -37,6 +37,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" "${{ steps.jar.outputs.path }}" "${{ steps.jar.outputs.path }}.sha256" \
+          # Tags with a pre-release suffix (v1.2.0-beta.1) are published as pre-releases, not as "latest".
+          PRE=""
+          case "${GITHUB_REF_NAME}" in *-*) PRE="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" "${{ steps.jar.outputs.path }}" "${{ steps.jar.outputs.path }}.sha256" $PRE \
             --title "MinePrism Ulti ${GITHUB_REF_NAME}" \
             --notes "Client-side Fabric mod for Minecraft Java Edition 26.3 (Fabric Loader >= 0.19.3, Fabric API 0.169.4+26.3, Java 25). Verify the jar with the attached .sha256 file. See README.md for usage and limitations."
