@@ -261,6 +261,7 @@ public class PracticeTest {
 	public void actionKeysGroupTheDecisionLogByTechnique() {
 		assertEquals("block clutch", DecisionLog.actionKey("Block clutch: catch (2 blocks)"));
 		assertEquals("w-tap", DecisionLog.actionKey("w-tap"));
+		assertEquals("opening #68 force gapple", DecisionLog.actionKey("opening #68 force gapple -> press"));
 		assertEquals("?", DecisionLog.actionKey(""));
 		DecisionLog log = new DecisionLog(16);
 		log.add(1, DecisionLog.Kind.ACTION, "melee: crit", "x", Double.NaN);

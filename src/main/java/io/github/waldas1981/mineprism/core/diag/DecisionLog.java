@@ -50,13 +50,13 @@ public final class DecisionLog {
 	private final java.util.Map<String, Long> actionCounts = new java.util.TreeMap<>();
 
 	/**
-	 * Technique name of an action summary: the text before the first ':' or '(' ("block clutch: catch" -> "block
-	 * clutch"), lower case.
+	 * Technique name of an action summary: the text before the first ':', '(', '|' or " -> " ("block clutch: catch"
+	 * gives "block clutch"), lower case.
 	 */
 	public static String actionKey(String summary) {
 		String s = summary == null ? "" : summary;
 		int cut = s.length();
-		for (char c : new char[] {':', '(', '|'}) {
+		for (String c : new String[] {":", "(", "|", " -> "}) {
 			int i = s.indexOf(c);
 			if (i >= 0 && i < cut) cut = i;
 		}

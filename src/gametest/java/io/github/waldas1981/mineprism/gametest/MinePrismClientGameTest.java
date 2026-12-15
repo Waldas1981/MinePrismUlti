@@ -813,7 +813,10 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				float wild = -1;
 				for (Entity e : mc.level.entitiesForRendering()) {
 					if (!(e instanceof LivingEntity le) || e instanceof Player) continue;
-					if (io.github.waldas1981.mineprism.core.practice.PracticeSetup.DUMMY_NAME.equals(e.getName().getString())) dummies++;
+					// Dead mobs stay in the level for their 20-tick death animation: count the living ones.
+					if (io.github.waldas1981.mineprism.core.practice.PracticeSetup.DUMMY_NAME.equals(e.getName().getString())) {
+						if (le.isAlive()) dummies++;
+					}
 					else if (e.getType().toString().contains("husk")) wild = le.getHealth();
 				}
 				check(dummies == 0, "practice mobs left behind: " + dummies);

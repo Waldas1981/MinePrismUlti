@@ -21,6 +21,41 @@ For example, offensive lava needs both `offensiveLava` and `allowLava`, and `all
 | `kitMode` | `AUTO` | `AUTO`, `SWORD`, `AXE_SHIELD`, `MACE`, `CRYSTAL`, `ANCHOR`, `RANGED`, `POTION`, `SURVIVAL`, `MIXED` | Kit detection or manual choice |
 | `strategy` | `BALANCED` | `AGGRESSIVE`, `BALANCED`, `DEFENSIVE` | Aggression bias of the planner |
 
+## Practice tab (new after 1.2.0-beta.3)
+
+A test mode, separate from **Start** (also reachable with *Test techniques (practice mode)...* on the Control tab).
+Singleplayer only: it sets the drill up with server commands on the integrated server, so it also works with cheats
+off. These settings are kept for the game session and are **not** written to the config file.
+
+| Setting | Values | Meaning |
+|---|---|---|
+| Drill | Fight practice mobs, Fall clutch (25 blocks), Knockback off an edge | What to test |
+| Kit | None (own items), Sword (diamond sword, shield, 8 golden apples, 16 steak), Clutch items (water bucket, 64 cobblestone, 8 cobwebs, 8 pearls), Everything (both, plus axe, mace, bow, 32 arrows, totem, 3 healing II splash potions) | **Added** to your inventory with `/give`; nothing is cleared. The fall drill always adds a water bucket and the edge drill 16 cobblestone when the kit has no clutch items |
+| Mob | zombie, husk, skeleton, spider, vindicator, wither skeleton, piglin brute, iron golem | Mob drill only |
+| Mob armour | none, iron, diamond, netherite | Full set on every practice mob |
+| Mobs | 1–3 | Summoned side by side, 6 blocks in front of you |
+| Mobs move and fight | on / off | Off = `NoAI` training dummies |
+| Time limit | 10–600 s (default 120) | The drill ends after this |
+
+How a drill works:
+
+1. **Start practice** checks the space (the fall drill needs 27 blocks of open sky above you, the edge drill a
+   13x8x13 box of air 30 blocks up), starts the AI if it is stopped (resumes it if paused), runs the commands and
+   closes the panel.
+2. In the mob drill the target mode is temporarily `PRACTICE_DUMMY`: the AI fights only mobs named
+   "MinePrism Dummy" (never players, not even one with that name). Practice mobs get infinite Fire Resistance so
+   daylight does not burn them.
+3. The drill ends by itself: **WON** (every practice mob died), **SURVIVED** (landed / caught alive), **FELL** (edge
+   drill: fell more than 6 blocks below the platform), **DIED**, **TIME_UP**, **SETUP_FAILED** (no mob appeared or
+   the teleport did not happen within 3 s), or **ABORTED** (*End practice*, leaving the world, or the AI stopped).
+4. Then the AI stops, your target mode is restored, practice mobs are removed (`kill @e[tag=mineprism_practice]`),
+   the edge drill's platform and everything placed around it is cleared and you are teleported back down.
+5. The report (chat, the Practice tab and the Diagnostics log) lists the outcome, time, health and the techniques
+   used during the drill: the agent's counters (`attacks`, `crit swings`, `sprint hits`, `w-taps`, `s-taps`,
+   `jump resets`, `hit selects`, `early swings`, `stun slams`, `mace dodges`, `mace blocks`, `combos taken`, cobweb
+   and block clutches, `trident throws`, `shields disabled`, `goal switches`) and the decision log's actions grouped
+   by technique.
+
 ## Combat tab
 
 | Key | Default | Range | Meaning |

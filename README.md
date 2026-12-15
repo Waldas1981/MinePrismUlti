@@ -26,7 +26,22 @@ from an in-game panel opened with **`[`**.
 - Press **`[`** in game to open the control panel. You can rebind it under *Options → Controls →
   Key Binds → MinePrism Ulti*.
 - **Control** tab: Start / Pause / Resume / Stop, target mode (nearest player, lowest-health player,
-  crosshair player, named player, nearest living), target name, kit (auto-detect or manual), strategy.
+  crosshair player, named player, nearest living), target name, kit (auto-detect or manual), strategy, and the
+  **Test techniques (practice mode)** button.
+- **Practice** tab (new, singleplayer only): a test mode that is separate from Start. Pick a drill and press
+  *Start practice*:
+  - **Fight practice mobs**: summons 1–3 mobs named "MinePrism Dummy" 6 blocks in front of you (zombie, husk,
+    skeleton, spider, vindicator, wither skeleton, piglin brute or iron golem; optional iron/diamond/netherite armour;
+    moving or standing still). The AI fights **only** these mobs, never other mobs or players.
+  - **Fall clutch**: teleports you 25 blocks up so you can watch the water / cobweb / block clutch.
+  - **Knockback off an edge**: builds a 3x3 stone platform 30 blocks up, stands you near its edge and gives you a
+    vanilla-strength hit, to test the block clutch.
+
+  The drill ends by itself (mobs defeated, landed, fell, died, or the time limit) and prints a report in chat and
+  on the tab: outcome, time, health, and every technique the AI used (attacks, crit swings, W-/S-taps, jump resets,
+  clutches, ...). It uses server commands, so it **adds** the chosen kit to your inventory and works even when
+  cheats are off; the practice mobs and the sky platform are removed afterwards. Isolate one technique by
+  switching others off in the Techniques tab first.
 - **Combat** tab: thresholds for healing and retreating, totem policy, crits, sprint hits and strafing,
   minimum attack charge, and a cap on attacks per second.
 - **Humanlike** tab: aim speed, acceleration, gain and noise, reaction delay, mistake chance, and a seed

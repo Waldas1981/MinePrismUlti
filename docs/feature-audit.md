@@ -113,6 +113,7 @@ implemented. "Audit" names the finding that changed it.
 | Hotbar sort keybind | `HotbarLayout` | `sortHotbar=false` | T-u | |
 | Opponent habit model | `OpponentModel` | on | T-u | |
 | Decision log / match log / profiler | `DecisionLog`, `MatchRecord`, `LatencyProfiler` | log on; match logs **off** (`recordMatchLogs=false`) | T-u, T-c (profile) | trace |
+| Practice mode (drills against named mobs, fall, edge knockback; report) | `client/PracticeController`, `core/practice/PracticeSetup`, `PracticeSession`, target mode `PRACTICE_DUMMY` | button / tab, singleplayer only | T-c (scenario 18: husk drill won with an unnamed husk untouched; edge drill hit and clutch attempt), T-u (`PracticeTest`, 14 tests) | |
 | Multiplayer gate | `client/AgentController` | **off** until `multiplayerPermissionConfirmed=true` | T-c | |
 | Spear, elytra flight, rod, TNT, speed bridging | — | — | **—** (not implemented; trident throw: `useTridentThrow`, T-u) | |
 
