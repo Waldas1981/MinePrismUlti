@@ -53,6 +53,8 @@ when minimum commitment holds back a better-scoring goal (`goalSwitchTraceListsR
 | + A A2 (a31fdb6) | 76-20-0 | 35-13 | 41-7 |
 | + W (5a3d209) | **82-14-0** | 35-13 | 47-1 |
 
+A WIN means the opponent's health reached 0 before the 2400-tick cap (a DRAW is a match that reached the cap);
+the "survival" column of the per-cell tables counts every non-lost match as the full 120 s.
 Decision time per `agent.tick` in these runs: p95 0.04–0.31 ms per cell (single-threaded, no Minecraft).
 The large baseline gap is mostly F3 (heal flip-flop): once eating slows movement to 20 % as in vanilla, the
 abandoned apples cost the baseline almost every match. Remaining weak cells: SWORD vs WEBBER 3-5 (no water, no

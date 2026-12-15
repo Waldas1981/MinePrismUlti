@@ -542,11 +542,13 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			});
 
 			step("15 webbed agent hits back: begin");
-			// 15. Audit finding A: stuck in a web (stone on three sides) with only an iron sword while a husk attacks
-			// from the open side. Attacking is not restricted in a web, so the agent must hit back from inside it
-			// (verified by the husk's synced health), not only work on getting out.
+			// 15. Audit finding A: stuck in a web (stone on three sides) with only an iron axe (a weapon that cannot cut
+			// webs, so the escape is walking out at web speed) while a husk attacks from the open side. Attacking is
+			// not restricted in a web, so the agent must hit back from inside it (verified by the husk's synced
+			// health while the player is still in the web cell), not only walk. With a sword the agent cuts the web
+			// in ~8 ticks first instead (first CI run of this scenario), which is the intended choice.
 			arena(sp, context);
-			sp.getServer().runCommand("give @a minecraft:iron_sword");
+			sp.getServer().runCommand("give @a minecraft:iron_axe");
 			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
 			for (String wall : new String[] {"1 100 0", "-1 100 0", "0 100 1", "1 101 0", "-1 101 0", "0 101 1"}) {
 				sp.getServer().runCommand("setblock " + wall + " minecraft:stone");
