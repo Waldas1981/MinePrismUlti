@@ -68,7 +68,20 @@ public class EdgeClutchAgentTest {
 				r.placed.add(target);
 			}
 			// Movement.
-			if (sb.onGround) {
+			if (sb.onGround && vy > 0) {
+				// A hit taken while standing: vanilla moves first, then applies the friction chosen before the move
+				// (the block's 0.546, since the player was on the ground), and is airborne from now on.
+				Vec3d next = sb.pos.add(vx, vy, vz);
+				if (blocked(w, new Vec3d(next.x(), sb.pos.y(), next.z()))) {
+					next = new Vec3d(sb.pos.x(), next.y(), sb.pos.z());
+					vx = vz = 0;
+				}
+				sb.pos = next;
+				sb.onGround = false;
+				vy = (vy - 0.08) * 0.98;
+				vx *= 0.546;
+				vz *= 0.546;
+			} else if (sb.onGround) {
 				Vec3d dir = Vec3d.ZERO;
 				if (in.forward()) dir = dir.add(Angles.direction(sb.yaw, 0));
 				if (in.back()) dir = dir.sub(Angles.direction(sb.yaw, 0));
@@ -161,6 +174,21 @@ public class EdgeClutchAgentTest {
 		assertEquals(1, r.agent.blockClutchCounts()[2]);
 	}
 
+	/**
+	 * The real case from the client game test: the hit arrives while standing (on the ground, 0.36 up). One wall block
+	 * on the floor would be flown over, so the agent must catch beyond the edge instead.
+	 */
+	@Test
+	public void hitWhileStandingAtTheEdgeIsCaughtNotWalled() {
+		for (double x : new double[] {-1.0, 0.0, 0.3}) {
+			Run r = run(EdgeClutchTest.platform(), player(new Vec3d(x, 100.0, 0.5), new Vec3d(0.4, 0.36, 0), true, 90),
+					new AgentConfig(), 80, true);
+			assertFalse("x=" + x + ": must not fall into the void; placed " + r.placed, r.fellIntoVoid);
+			assertTrue("x=" + x + ": landed on the platform level, y=" + r.landY, r.landY >= 99.99);
+			assertFalse("x=" + x + ": no useless wall on the floor: " + r.placed, r.placed.contains(new Pos(1, 100, 0)));
+		}
+	}
+
 	/** Corner block clutch: knocked diagonally off the platform's south-east corner, the catch goes out diagonally. */
 	@Test
 	public void diagonalKnockbackOffTheCornerIsCaught() {
@@ -219,12 +247,23 @@ public class EdgeClutchAgentTest {
 	 */
 	@Test
 	public void catchRateMatrix() {
+		assertCatchRate(false, 34);
+	}
+
+	/** The same matrix with the hit taken while standing (vanilla's usual case: friction applies after the 1st move). */
+	@Test
+	public void catchRateMatrixHitWhileStanding() {
+		assertCatchRate(true, 38);
+	}
+
+	private static void assertCatchRate(boolean standing, int floor) {
 		int ok = 0, total = 0;
 		StringBuilder misses = new StringBuilder();
 		for (double kb : new double[] {0.25, 0.32, 0.4, 0.45}) {
 			for (double x : new double[] {-1.5, -1.0, -0.5, 0.0, 0.3, 0.6}) {
 				for (double pitch : new double[] {10, 45}) {
-					Fixtures.SelfBuilder p = player(new Vec3d(x, 100.0, 0.5), new Vec3d(kb, 0.36, 0), false, 90);
+					if (standing && x > 0.3) continue; // standing with the centre past x = 0.8 is not possible
+					Fixtures.SelfBuilder p = player(new Vec3d(x, 100.0, 0.5), new Vec3d(kb, 0.36, 0), standing, 90);
 					p.pitch = pitch;
 					Run r = run(EdgeClutchTest.platform(), p, new AgentConfig(), 80, true);
 					total++;
@@ -233,8 +272,9 @@ public class EdgeClutchAgentTest {
 				}
 			}
 		}
-		System.out.println("block clutch catch matrix: " + ok + "/" + total + " caught; missed:" + misses);
-		assertTrue(ok + "/" + total + " caught; missed:" + misses, ok >= 34);
+		System.out.println("block clutch catch matrix" + (standing ? " (hit while standing)" : "") + ": " + ok + "/" + total
+				+ " caught; missed:" + misses);
+		assertTrue(ok + "/" + total + " caught; missed:" + misses, ok >= floor);
 	}
 
 	@Test

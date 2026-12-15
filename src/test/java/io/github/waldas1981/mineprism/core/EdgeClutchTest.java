@@ -87,7 +87,7 @@ public class EdgeClutchTest {
 		// Hit hard enough (east, small lift) to fly over the edge at x = 1; a block on the floor in the path stops it.
 		// (Sliding on the ground alone stops within ~3.5 blocks: ground friction 0.546 per tick.)
 		SelfView s = self(new Vec3d(-3.5, 100.2, 0.5), new Vec3d(0.9, 0.2, 0), false, -90, 50);
-		EdgeClutch.Landing l = EdgeClutch.predict(platform(), s.pos(), s.velocity(), true, 0);
+		EdgeClutch.Landing l = EdgeClutch.predict(platform(), s.pos(), s.velocity(), s.onGround(), 0);
 		assertTrue("prediction should leave the platform", l.voidBelow());
 		EdgeClutch.Plan p = EdgeClutch.plan(platform(), s, 4.5, 1, 4);
 		assertEquals(p.reason(), EdgeClutch.Kind.WALL, p.kind());

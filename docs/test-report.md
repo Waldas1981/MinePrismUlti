@@ -490,8 +490,8 @@ Full results (W-L-D 131-29-0 over 160 matches):
 
 ## 3i. Unreleased (1.2.0-beta.3 work): block clutch (`useBlockClutch`)
 
-**Unit tests (local, ECJ + JUnit 4): 196 run, 0 failures.** New: `EdgeClutchTest` (8, the planner) and
-`EdgeClutchAgentTest` (8, the whole agent in a tick simulation with block placement). DuelSim is unchanged:
+**Unit tests (local, ECJ + JUnit 4): 198 run, 0 failures.** New: `EdgeClutchTest` (8, the planner) and
+`EdgeClutchAgentTest` (10, the whole agent in a tick simulation with block placement). DuelSim is unchanged:
 89-7-0 on both `8e1c1bd` and the working tree (`scripts/sim-compare.sh`). The arena has no edges, so this was expected.
 
 - **Catch.** The agent predicts its fall each tick. When the path ends in the void or a fall of at least 4 damage, it
@@ -504,6 +504,8 @@ Full results (W-L-D 131-29-0 over 160 matches):
   0.25/0.32/0.40/0.45 blocks per tick, start position 1.5 blocks inside the edge to 0.6 overhanging, and pitch 10 or 45.
   Misses are mostly strong knockback (0.40–0.45) taken right at the edge, where 2–3 blocks must be built within about
   11 ticks while the view is still turning. The test fails below 34.
+- **Hit while standing** (`catchRateMatrixHitWhileStanding`, the usual vanilla case: the block's friction slows the
+  first airborne tick): **38 of 40 caught**; the misses are knockback 0.45 taken 0.7 blocks from the edge.
 - **Bugs found by the agent-level tests and fixed:**
   - **Aim speed.** Urgent aim turns about 10–18 degrees per tick, not the 35 the first plan assumed. The planner now
     simulates the aim controller (`EdgeClutch.aimTicks`), and catches give the controller a one-tick gain of 0.8
@@ -513,8 +515,16 @@ Full results (W-L-D 131-29-0 over 160 matches):
   - **Stuck while bridging back.** The agent stopped at the edge of the catch block. One box corner overhanging the
     platform by under 0.02 counted as "on the platform", so `stranded` turned false. `stranded` now flood-fills the
     connected floor island instead of checking the cells under the box.
-- **Real client:** game test 12c (pushed off a 4x3 sky platform with 16 stone) is added. It has **not run yet**; the
-  result comes from CI.
+- **Real client, first CI run (`7111e15`), game test 12c failed, and it found two problems.**
+  - The push started 1.7 blocks from the edge and the flight ended on the platform's edge (x=42.29), so no catch was
+    needed. The bridge-back check then failed.
+  - The agent first planned a wall block on the floor that it would have flown over. A hit taken while standing has
+    0.36 lift.
+  - **Fixes:**
+    - A wall is only planned where the body is below the wall's top.
+    - `predict` applies ground friction after the first move of a hit taken on the ground, as vanilla does.
+    - New tests: `hitWhileStandingAtTheEdgeIsCaughtNotWalled` and the standing matrix.
+    - The scenario now starts 0.7 blocks from the edge.
 
 ## 4. Not tested (blocked or out of scope)
 

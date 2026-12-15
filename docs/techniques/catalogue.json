@@ -2543,7 +2543,7 @@
    "timing": "one placement every 2 ticks; urgent aim turns ~10-18 degrees per tick, so the plan budgets the turn time (EdgeClutch.aimTicks)",
    "version": "26.3",
    "benefits": "Survives knockback off bridges and sky platforms without water or pearls.",
-   "risks": "Strong knockback right at the edge needs 2-3 blocks within ~11 ticks and can still miss (unit matrix: 34 of 48 cases caught).",
+   "risks": "Strong knockback right at the edge needs 2-3 blocks within ~11 ticks and can still miss (unit matrices: 38 of 40 hits taken while standing, 34 of 48 airborne starts).",
    "counters": [
     "Higher knockback (sprint hits, Knockback enchantment)",
     "Breaking the bridge"
@@ -2567,6 +2567,7 @@
      "core.EdgeClutchTest#slidingKnockbackOnTheFloorGetsAWallBeforeTheEdge",
      "core.EdgeClutchTest#strandedOnALoneBlockBridgesBackToTheNearestLand",
      "core.EdgeClutchAgentTest#knockedOffThePlatformTheAgentCatchesItselfWithBlocks",
+     "core.EdgeClutchAgentTest#hitWhileStandingAtTheEdgeIsCaughtNotWalled",
      "core.EdgeClutchAgentTest#diagonalKnockbackOffTheCornerIsCaught",
      "core.EdgeClutchAgentTest#strandedOnTheCatchBlockItBridgesBackSneaking",
      "core.EdgeClutchAgentTest#catchRateMatrix"

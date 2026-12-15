@@ -125,8 +125,11 @@ public final class EdgeClutch {
 				}
 			} else {
 				vy = (vy - GRAVITY) * DRAG_Y;
-				vx *= AIR_DRAG;
-				vz *= AIR_DRAG;
+				// Vanilla picks the friction before moving: a hit taken on the ground (on the ground last tick) is
+				// slowed by the block's friction after its first move although the player is then in the air.
+				double drag = k == 1 && onGround ? GROUND_DRAG : AIR_DRAG;
+				vx *= drag;
+				vz *= drag;
 			}
 		}
 		double ground = groundUnderBox(w, p, p.y() + 0.01, DEPTH);
@@ -203,6 +206,7 @@ public final class EdgeClutch {
 		for (Vec3d p : l.path()) {
 			k++;
 			if (p.y() < floorY + 1 - 0.05) break; // already falling past the floor level: too late for a wall
+			if (p.y() > floorY + 2 - 0.1) continue; // lifted above the wall's top here: it would fly over it
 			for (Pos c : boxColumns(p, floorY + 1)) {
 				// A floor cell the body is about to enter (not one it already overlaps): a block there stops it.
 				if (occupied.contains(c) || !w.isStandable(c.x(), floorY, c.z())) continue;

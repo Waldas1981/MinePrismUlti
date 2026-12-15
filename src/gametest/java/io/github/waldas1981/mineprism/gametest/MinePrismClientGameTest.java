@@ -508,8 +508,10 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 
 			step("12c block clutch over a drop: begin");
 			// 12c. Knocked off a small sky platform (4x3 stone at y=150, east edge x=42, nothing below for 10+ blocks):
-			// a vanilla-strength hit (0.4 horizontal, 0.36 up, what ClientboundSetEntityMotionPacket would set) throws
-			// the agent east over the edge. It must build a catch out of hotbar stone, land on it and then sneak-bridge
+			// a vanilla-strength hit (0.4 horizontal, 0.36 up, what ClientboundSetEntityMotionPacket would set) taken
+			// while standing 0.7 blocks from the edge throws the agent east over it. (First CI run: from 1.7 blocks the
+			// flight ended on the platform's edge, x=42.29, so nothing was tested; and a useless floor wall was planned
+			// that the agent would have flown over: fixed, see EdgeClutchAgentTest#hitWhileStandingAtTheEdgeIsCaughtNotWalled.) It must build a catch out of hotbar stone, land on it and then sneak-bridge
 			// back to the platform. The server keeps the chunks loaded with forceload.
 			sp.getServer().runCommand("forceload add 32 -8 48 8");
 			context.waitTicks(40);
@@ -520,7 +522,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("effect clear @a");
 			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
 			sp.getServer().runCommand("give @a minecraft:stone 16");
-			sp.getServer().runCommand("tp @a 40.0 151 0.5 90 10");
+			sp.getServer().runCommand("tp @a 41.3 151 0.5 90 10");
 			context.waitFor(mc -> mc.player.getY() > 150.5 && mc.player.onGround(), 200);
 			context.waitTicks(10);
 			context.runOnClient(mc -> check(ctl().start(mc) == null, "start for the block clutch failed"));
