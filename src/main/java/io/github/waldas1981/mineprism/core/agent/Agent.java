@@ -90,6 +90,8 @@ public final class Agent {
 	private final io.github.waldas1981.mineprism.core.tactics.OpeningStats openingStats = new io.github.waldas1981.mineprism.core.tactics.OpeningStats();
 	private io.github.waldas1981.mineprism.core.tactics.Openings.Opening activeOpening;
 	private int lastHitsOnThem;
+	private long pearlSeenAt = Long.MIN_VALUE, pearlLandJudgedAt = Long.MIN_VALUE;
+	private io.github.waldas1981.mineprism.core.math.Vec3d selfAtPearlThrow;
 	private int prevSelfHurt;
 	private int stunSlamPhase;
 	private long stunSlamStarted;
@@ -278,6 +280,9 @@ public final class Agent {
 		memory.reset(-1);
 		activeOpening = null;
 		lastHitsOnThem = 0;
+		pearlSeenAt = Long.MIN_VALUE;
+		pearlLandJudgedAt = Long.MIN_VALUE;
+		selfAtPearlThrow = null;
 		using = null;
 		sawUsing = false;
 		placedClutchWater = false;
@@ -341,11 +346,22 @@ public final class Agent {
 			}
 		}
 		lastHitsOnThem = hits;
-		// Pearl follow is confirmed when we reach the landing spot.
+		// Pearl follow (#59) is confirmed when we are back in melee reach of them within 60 t (3 s) of the observed
+		// landing; how close we got during the flight is logged for diagnosis.
 		io.github.waldas1981.mineprism.core.math.Vec3d land = memory.pearlLandPos();
-		if (land != null && land.horizontalDistanceTo(self.pos()) < 2.5
-				&& openingStats.confirm(io.github.waldas1981.mineprism.core.tactics.Openings.PEARL, tick, 40)) {
-			log.add(tick, DecisionLog.Kind.OUTCOME, "opening #59 confirmed", "reached their pearl landing spot", Double.NaN);
+		if (memory.pearlThrownAt() != pearlSeenAt) {
+			pearlSeenAt = memory.pearlThrownAt();
+			selfAtPearlThrow = self.pos();
+		}
+		if (land != null && memory.pearlLandedAt() != pearlLandJudgedAt && tick - memory.pearlLandedAt() <= 60
+				&& target.box().distanceTo(self.eye()) <= self.entityReach() + 0.5) {
+			pearlLandJudgedAt = memory.pearlLandedAt();
+			if (openingStats.confirm(io.github.waldas1981.mineprism.core.tactics.Openings.PEARL, tick, 60)) {
+				log.add(tick, DecisionLog.Kind.OUTCOME, "opening #59 confirmed", String.format(java.util.Locale.ROOT,
+						"back in reach %d t after their pearl landed (landing spot was %.1f blocks from us at the throw)",
+						tick - memory.pearlLandedAt(), selfAtPearlThrow == null ? Double.NaN : land.horizontalDistanceTo(selfAtPearlThrow)),
+						Double.NaN);
+			}
 		}
 	}
 
@@ -763,7 +779,8 @@ public final class Agent {
 			} else {
 				lastAttackTick = tick;
 				attacksIssued++;
-				if (g == Goal.COUNTER && ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE)) shield.onAxeHit(tick);
+				if (ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE) && (g == Goal.COUNTER
+						|| victim.id() == targetId && victim.blocking() && shield.wantAxe())) shield.onAxeHit(tick);
 				if (victim.id() == targetId) swungAtTargetLastTick = true;
 				if (self.sprinting() && config.useSprintHits) {
 					Vec3d toUs = self.pos().sub(victim.pos()).horizontal().normalize();
@@ -1111,6 +1128,15 @@ public final class Agent {
 		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.BAIT && t.blocking()
 				&& !ItemClassifier.roles(s.mainHand()).contains(ItemRole.AXE)) ready = false;
 		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.RESET && dist > 2.0) ready = false;
+		// Shield break inside ENGAGE (COUNTER rarely wins against ENGAGE's hysteresis mid-fight): once the breaker
+		// committed and the axe is in hand, swing at once. 26.3 (probe 16): any blocked hit that deals damage disables
+		// the shield; charge does not matter, so waiting for a full axe charge only lets the window pass.
+		boolean axeBreak = t.blocking() && shield.wantAxe() && ItemClassifier.roles(s.mainHand()).contains(ItemRole.AXE)
+				&& act != io.github.waldas1981.mineprism.core.tactics.Openings.Act.RESET;
+		if (axeBreak) {
+			ready = true;
+			waitForCrit = false;
+		}
 		if (ready && dist <= reach && !waitForCrit && !targetInvulnerable) {
 			b.attackEntity = t.id();
 			if (hitSelect) {
@@ -1178,7 +1204,8 @@ public final class Agent {
 			b.label("wind-charge launch");
 			return new Object[] {null, ItemRole.WIND_CHARGE};
 		}
-		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s%s%s%s%s)", t.name(), dist, strength * 100,
+		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s%s%s%s%s%s)", t.name(), dist, strength * 100,
+				axeBreak ? ", axe at the raised shield" : "",
 				critWindow ? ", crit" : "", shieldDown ? ", shield down" : "", webbed ? ", target webbed" : "",
 				comboed ? ", comboed" : "", charge.threshold() < config.minAttackCharge ? ", " + charge.reason() : ""));
 		return new Object[] {aimPoint, holdRole};
@@ -1274,14 +1301,22 @@ public final class Agent {
 		if (buff != null) return buff;
 		using = null;
 
-		Pos goal = Pos.of(t.pos());
-		boolean direct = visible && dist < 8 && Math.abs(t.pos().y() - s.pos().y()) < 1.5
-				&& safeStep(snap, t.pos().sub(s.pos())); // straight line would cross a hazard (e.g. our lava): path
+		// Openings are evaluated while chasing too: an INTERCEPT (pearl landing #59, strafe lead #61) moves the chase
+		// goal from their body to where they will be. Everything else waits for ENGAGE.
+		int readyNow = Math.max(0, MeleeRules.ticksUntilStrength(config.minAttackCharge, s.attackSpeed()) - s.attackTicker());
+		io.github.waldas1981.mineprism.core.tactics.Openings.Opening op = chooseOpening(s, t, s.entityReach(), readyNow);
+		boolean intercept = op != null && op.act() == io.github.waldas1981.mineprism.core.tactics.Openings.Act.INTERCEPT
+				&& op.moveTo() != null;
+		Vec3d chaseTo = intercept ? op.moveTo() : t.pos();
+		double chaseDist = chaseTo.distanceTo(s.pos());
+		Pos goal = Pos.of(chaseTo);
+		boolean direct = (visible || intercept) && chaseDist < 8 && Math.abs(chaseTo.y() - s.pos().y()) < 1.5
+				&& safeStep(snap, chaseTo.sub(s.pos())); // straight line would cross a hazard (e.g. our lava): path
 		Vec3d dir;
 		boolean jump = false;
 		if (direct) {
 			follower.clear();
-			dir = t.pos().sub(s.pos()).horizontal().normalize();
+			dir = chaseTo.sub(s.pos()).horizontal().normalize();
 			jump = s.horizontalCollision() && s.onGround();
 		} else {
 			boolean needPlan = !follower.hasPath() || follower.stuck() || tick - lastPlanTick > 40
@@ -1300,7 +1335,7 @@ public final class Agent {
 				}
 			}
 			PathFollower.Step st = follower.tick(s.pos(), s.onGround(), s.horizontalCollision());
-			dir = st.finished() ? t.pos().sub(s.pos()).horizontal().normalize() : st.direction();
+			dir = st.finished() ? chaseTo.sub(s.pos()).horizontal().normalize() : st.direction();
 			jump = st.jump();
 		}
 		if (!safeStep(snap, dir)) {
@@ -1310,7 +1345,8 @@ public final class Agent {
 		Movement.steer(b, s.yaw(), dir);
 		b.jump = jump;
 		b.sprint = b.forward && s.food() > 6;
-		b.label(String.format("chase %s (%.1fm%s)", t.name(), dist, follower.hasPath() ? ", path" : ""));
+		b.label(String.format("chase %s (%.1fm%s%s)", t.name(), dist, follower.hasPath() ? ", path" : "",
+				intercept ? String.format(java.util.Locale.ROOT, ", intercept #%d %.1fm", op.id(), chaseDist) : ""));
 		// Look where we go when the target is not visible; otherwise watch the target.
 		Vec3d look = visible ? t.eye() : s.eye().add(dir.scale(5));
 		return new Object[] {look, bestMeleeRole(s)};
@@ -1770,8 +1806,10 @@ public final class Agent {
 		double dist = t.box().distanceTo(s.eye());
 		if (dist > s.entityReach() - 0.3) Movement.steer(b, s.yaw(), t.pos().sub(s.pos()));
 		boolean axe = ItemClassifier.roles(s.mainHand()).contains(ItemRole.AXE);
-		double strength = MeleeRules.strength(s.attackTicker(), s.attackSpeed());
-		if (axe && strength >= config.minAttackCharge && dist <= s.entityReach()) b.attackEntity = t.id();
+		// 26.3 (probe 16): a blocked hit that deals any damage disables the shield when the weapon has
+		// disable_blocking_for_seconds > 0; attack charge does not matter. Waiting for a full axe charge (about 18 t
+		// after the swap) let most shield windows pass. Invulnerability frames still waste the hit.
+		if (axe && dist <= s.entityReach() && t.hurtTime() <= 2) b.attackEntity = t.id();
 		b.label("counter: axe vs shield");
 		return aimPoint;
 	}

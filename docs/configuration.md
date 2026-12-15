@@ -103,6 +103,36 @@ anti-cheat, and nothing here makes the agent look like a human.
 | `autoRespawn` | `false` | |
 | `multiplayerPermissionConfirmed` | `false` | Must be ticked before the agent runs outside singleplayer |
 
+## Techniques tab (new in 1.2.0-beta.2, unreleased)
+
+The tab lists the bundled technique catalogue (`docs/techniques/catalogue.json`, 88 entries), six per page. A
+**Show** filter offers all / implemented and tested / implemented but untested / unavailable / blocked. Selecting
+an entry shows:
+- its description, conditions (prerequisites) and timing;
+- compatible combos, or the reason none applies;
+- its honest status.
+
+What each status means:
+- **Implemented and tested:** catalogue status tested-unit or tested-client.
+- **Implemented but untested:** status implemented.
+- **Unavailable:** not implemented.
+- **Blocked:** out of scope or ambiguous.
+
+The on/off switch is offered only for entries that have code behind them and a config key.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `useOpenings` | `true` | Master switch for the timing/resource openings #56–#69: detect → verify → act → confirm, re-evaluated every tick, never assumed guaranteed. Survival, escape, healing and defence still come first. Off = the agent fights as before 1.2.0-beta.2 |
+| `disabledTechniques` | (empty) | Comma-separated catalogue ids switched off individually, e.g. `whiff-punish,force-pearl`. A disabled opening is still detected and shown in the decision trace as "disabled", but never acted on. Turning a technique on in the tab also turns `useOpenings` on |
+
+Switches whose `toggle` is an existing setting (e.g. `offensiveWebs`) change that setting directly. Changes are
+saved with the other settings and covered by **Roll back settings**.
+
+The Diagnostics tab adds three lines:
+- **Openings:** detected/acted/confirmed episodes per id.
+- **Fight memory:** observed facts kept separate from estimates, which are marked "(est.)" and expire.
+- **Events seen:** swing, totem, shield, pearl and potion events captured from packets.
+
 ## Diagnostics tab
 
 | Key | Default | Meaning |

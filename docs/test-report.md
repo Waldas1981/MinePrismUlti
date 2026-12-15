@@ -360,6 +360,97 @@ opponents. The simulator's limits are listed in `feature-audit.md`.
   rejected (see `feature-audit.md`, A3).
 - Profile: decide p95 1.06 ms (max 9.6 ms), 111 FPS, failed actions 0/0.
 
+## 3g. Unreleased (1.2.0-beta.2 work): timing and resource openings, Techniques tab
+
+**Unit tests:** 167 in total, 0 failures (local core suite `scripts/local-core-test.sh`, 2026-12-14; the CI count
+appears in the build report). New: `OpeningsTest` (17), `OpeningsAgentTest` (6), `TechniqueCatalogTest` (3),
+`TechniqueSwitchesTest` (3), `SimMatchTest#openingsMatrix`.
+
+**Real client (CI run 49603814376, `777b0ee`): `MINEPRISM_GAMETEST_PASSED all 22 scenarios`.**
+- **16 Techniques tab.** The tab rendered 88 catalogue entries. A per-technique switch (`whiff-punish`) was turned
+  off, saved, re-read from disk as off, then restored.
+- **17 Combat events from packets.** A husk holding a totem took 500 damage, then got `/swing`, a teleport sound
+  and a summoned ender pearl. The client captured `SWING=1, TOTEM_POP=1, PEARL_THROWN=1, PEARL_LANDED=1`.
+  Fight memory reported "swings 1 seen, 1 judged misses; totems 1 used (remaining unknown)". The husk swung
+  from beyond 3 blocks without hurting us, so the whiff judgement is right; it is labelled an estimate.
+- **Not tested in the client:** the agent *acting* on these openings against a moving opponent. That is only
+  tested in DuelSim and unit tests.
+
+**Bug found by the activation work and fixed (reproduced first):**
+- **Symptom.** In DuelSim the agent disabled **0** shields against any opponent, so #63 (shield-disable follow-up)
+  never fired.
+- **Causes.**
+  1. `counter()` swung the axe only at full charge, about 18 t after the swap. That is longer than most shield
+     windows.
+  2. The COUNTER goal (0.8) rarely beat ENGAGE plus its hysteresis mid-fight.
+- **26.3 code (probe 16).** A blocked hit that deals any damage disables the shield when the weapon has
+  `disable_blocking_for_seconds > 0`. Charge does not matter.
+- **Fix.** The axe swings at once inside ENGAGE once the shield breaker has committed.
+- **Test.** `OpeningsAgentTest#justSwappedAxeStillSwingsAtARaisedShield` failed before the fix and passes after.
+
+**Openings that never fired: investigation.** The baseline opponents never whiff, pearl, carry totems or use
+potions. The old SHIELDER only raised its shield once we were charged, so it never finished the 5-tick block delay
+in time. Five opponents were added for an openings matrix; the 192-match baseline uses only the original six, so it
+stays comparable:
+- **BLOCKER:** holds the shield while recharging.
+- **SPAMMER:** swings up to 1.2 blocks out of reach.
+- **PEARLER:** pearls away when low, with ballistic flight and the teleport sound.
+- **POTTER:** alternates drinking and splashing Instant Health II.
+- **TOTEMER:** keeps a visible off-hand totem and has 2 totems.
+
+The test asserts that each targeted opening is detected and acted on at least once.
+
+Openings matrix, 16 seeds per cell (detected / acted / confirmed episodes; DuelSim, not Minecraft):
+
+| kit | opponent | #56 whiff | #59 pearl | #60 block | #63 shield disabled | #64 totem | #65 potion | #69 force totem |
+|---|---|---|---|---|---|---|---|---|
+| SWORD | BLOCKER | 15/15/9 | – | 278/275/130 | – (no axe) | – | – | – |
+| SWORD | SPAMMER | 118/118/86 | – | – | – | – | – | – |
+| SWORD | PEARLER | 34/34/27 | 43/42/13 | – | – | – | – | – |
+| SWORD | POTTER | 7/7/7 | – | – | – | – | 21/21/18 | – |
+| SWORD | TOTEMER | 22/22/16 | – | – | – | 30/30/11 | – | 3/1/1 |
+| UTILITY | BLOCKER | 9/4/4 | – | 107/107/42 | 16/16/12 | – | – | – |
+| UTILITY | SPAMMER | 124/124/90 | – | – | – | – | – | – |
+| UTILITY | PEARLER | 36/36/28 | 47/44/10 | – | – | – | – | – |
+| UTILITY | POTTER | 6/6/6 | – | – | – | – | 34/34/26 | – |
+| UTILITY | TOTEMER | 26/23/14 | – | – | – | 48/48/24 | – | 8/7/7 |
+
+What the confirmations mean:
+- **#59:** back in reach within 60 t of the observed landing.
+- **Other openings:** our hit landed within 12 t of acting.
+
+Caveats:
+- **#56 false positives.** #56 also fires against PEARLER, POTTER and TOTEMER. Throwing an item swings the arm,
+  and a swing from beyond 3 blocks that does not hurt us is judged a miss. A real client has the same ambiguity.
+- **#67 force crystal** still has no detector.
+- **#70** is unresolved by the user's choice.
+- **Weakest cells.** SWORD vs TOTEMER **0-16** and UTILITY vs TOTEMER 6-10: two totems plus 45 s of
+  Regeneration II outheal the sword kit. There is no dedicated counter beyond the #64 press/reset reassessment.
+
+Full results (W-L-D 131-29-0 over 160 matches):
+
+```
+| kit | opponent | W-L-D | survival s | dmg dealt/taken | heal | hits/swings | failed | decide p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| SWORD | BLOCKER | 14-2-0 | 109.8 | 46.2 / 57.0 | 18.8 | 24.3 / 25.8 | 0.0 | 0.201 |
+| SWORD | SPAMMER | 16-0-0 | 120.0 | 21.6 / 7.9 | 0.1 | 9.6 / 9.6 | 0.0 | 0.098 |
+| SWORD | PEARLER | 16-0-0 | 120.0 | 15.6 / 16.0 | 2.7 | 8.3 / 8.4 | 0.0 | 0.081 |
+| SWORD | POTTER | 15-1-0 | 114.8 | 23.2 / 15.1 | 1.9 | 12.4 / 12.4 | 0.0 | 0.062 |
+| SWORD | TOTEMER | 0-16-0 | 41.6 | 49.8 / 68.8 | 20.4 | 27.6 / 27.6 | 0.0 | 0.059 |
+| UTILITY | BLOCKER | 16-0-0 | 120.0 | 21.8 / 23.7 | 13.5 | 11.3 / 12.8 | 0.3 | 0.106 |
+| UTILITY | SPAMMER | 16-0-0 | 120.0 | 20.9 / 7.9 | 0.5 | 9.5 / 9.5 | 0.3 | 0.083 |
+| UTILITY | PEARLER | 16-0-0 | 120.0 | 14.7 / 14.0 | 6.4 | 7.8 / 8.0 | 0.2 | 0.081 |
+| UTILITY | POTTER | 16-0-0 | 120.0 | 27.2 / 15.0 | 6.0 | 14.3 / 14.3 | 0.2 | 0.062 |
+| UTILITY | TOTEMER | 6-10-0 | 77.2 | 65.6 / 82.3 | 41.1 | 36.4 / 36.4 | 0.3 | 0.072 |
+```
+
+**Baseline matrix, same simulator, 16 seeds (192 matches), `scripts/sim-compare.sh 777b0ee` + worktree:**
+- Result: **178-14 → 180-12**.
+- The only changed cell is SWORD vs KITER, 13-3 → 15-1. Intercept openings now also steer CHASE (#61 strafe
+  lead).
+- 2 matches in 16 is within noise. **No improvement is claimed.**
+- UTILITY vs SHIELDER: 16-0 either way, now with 1 axe disable where there were 0.
+
 ## 4. Not tested (blocked or out of scope)
 
 - Fights against real or moving opponents, including other players. The only live target was a

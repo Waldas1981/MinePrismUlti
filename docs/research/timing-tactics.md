@@ -29,6 +29,7 @@ Nothing here is hidden information: every input is something vanilla already sen
 - **Conflicts:** an in-reach swing that did not hurt us could have been blocked, or we were invulnerable. Those are not judged as misses.
 - **Implication:** a miss is judged only for a swing that started beyond 3.0 blocks with no hurt on us for 3 ticks. The opening lasts 10 ticks, with confidence ≤ 0.85.
 - **Test:** `OpeningsTest#whiffIsJudgedOnlyAfterTheSwingMissed`, `#aSwingThatHurtUsIsNotAWhiff`.
+- **Observed false positives (DuelSim):** throwing a pearl or potion from beyond 3 blocks swings the arm, so it is judged a miss. Each such whiff is labelled an estimate, and its opening only presses for 10 t.
 
 ## #57 Hit on landing
 - **Sources:** https://minecraft.wiki/w/Melee_attack
@@ -49,7 +50,11 @@ Nothing here is hidden information: every input is something vanilla already sen
 - **Sources:** probe:12, probe:14 (ThrownEnderpearl: teleport + 5 damage, sound at the spot). https://minecraft.wiki/w/Ender_Pearl (1 s cooldown, stack of 16).
 - **Findings:** the landing spot is only known when the teleport sound arrives. Before that, a ballistic estimate (gravity 0.03, drag 0.99) ignores blocks.
 - **Confidence:** observed landing high; prediction low.
-- **Implication:** INTERCEPT toward the estimate (0.45), then toward the observed spot (0.8). There is no fixed window: the opening expires after 60 ticks.
+- **Implication:** INTERCEPT toward the estimate (0.45), then toward the observed spot (0.8).
+  - There is no fixed window: the opening expires 60 t after the throw, or 10 t after the observed landing. After that they are visible and the normal chase applies.
+  - The intercept point steers CHASE as well as ENGAGE.
+  - Confirmed = back in melee reach within 60 t of the landing.
+  - DuelSim (PEARLER): 10–13 confirmed out of 43–47 detected.
 - **Test:** `OpeningsTest#pearlFollowPrefersObservedLandingOverPrediction`.
 
 ## #60 Block timing
@@ -73,7 +78,12 @@ Nothing here is hidden information: every input is something vanilla already sen
 - **Test:** `OpeningsTest#strafeInterceptAndCooldownAndForcePearl`.
 
 ## #63 Shield-disable follow-up
-- **Sources:** probe:13 (BlocksAttacks.disable: cooldown = round(base·scale·20), stopUsingItem, disableSound), probe:15 (`SHIELD_BREAK`), https://minecraft.wiki/w/Shield (5 s).
+- **Sources:** probe:13 (BlocksAttacks.disable: cooldown = round(base·scale·20), stopUsingItem, disableSound), probe:15 (`SHIELD_BREAK`), probe:16 (when a disable happens), https://minecraft.wiki/w/Shield (5 s).
+- **Question 2:** does an under-charged axe hit still disable a shield?
+  - **Answer (probe 16, code, high confidence): yes.** Any blocked, non-projectile hit that deals damage disables the shield, provided the attacker is living and its active weapon has `disable_blocking_for_seconds > 0`. Charge does not matter.
+  - **Conflict:** none found. The wiki does not discuss charge.
+  - **Implication:** the agent no longer waits for a full axe charge. Before, it waited about 18 t after the swap, which missed most shield windows: 0 disables in DuelSim. The swing now happens inside ENGAGE, because the COUNTER goal rarely won against ENGAGE's hysteresis.
+  - **Test:** `OpeningsAgentTest#justSwappedAxeStillSwingsAtARaisedShield` (failed before the fix); `SimMatchTest#openingsMatrix` (BLOCKER).
 - **Findings:** disabled, lowered and broken are different observable states: a sound, no sound, or entity event 48.
 - **Confidence:** medium. The disable time depends on the attacker's weapon, so 100 t is an estimate at 0.7 confidence.
 - **Implication:** SWITCH_DPS (axe → sword) and press until they are seen blocking again or the estimate runs out.

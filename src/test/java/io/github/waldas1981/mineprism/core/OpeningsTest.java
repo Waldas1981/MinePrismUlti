@@ -148,6 +148,8 @@ public class OpeningsTest {
 		Opening observed = find(eval(231, s, t, m, 0, 0, 0, 5), Openings.PEARL);
 		assertTrue(observed.confidence() > predicted.confidence());
 		assertEquals(30, observed.moveTo().z(), 1e-9);
+		// once they have landed and are visible again, the opening ends (normal chase) instead of running to an empty spot
+		assertNull(find(eval(241, s, t, m, 0, 0, 0, 5), Openings.PEARL));
 		// a pearl far from the opponent is not theirs
 		FightMemory m2 = new FightMemory();
 		m2.onEvent(new CombatEvent(200, CombatEvent.Kind.PEARL_THROWN, -1, new Vec3d(20, 70, 20), new Vec3d(0, 0.5, 1)), t, s);

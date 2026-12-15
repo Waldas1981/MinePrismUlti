@@ -37,10 +37,15 @@ public class SimMatchTest {
 		}
 	}
 
+	/** The baseline matrix: both kits against the six original opponents (comparable across versions). */
 	public static List<Row> runMatrix(AgentConfig base, int seeds) {
+		return runMatrix(base, seeds, DuelSim.Style.BASELINE);
+	}
+
+	public static List<Row> runMatrix(AgentConfig base, int seeds, List<DuelSim.Style> styles) {
 		List<Row> rows = new ArrayList<>();
 		for (DuelSim.Kit kit : DuelSim.Kit.values()) {
-			for (DuelSim.Style st : DuelSim.Style.values()) {
+			for (DuelSim.Style st : styles) {
 				Row r = new Row(st, kit);
 				for (int s = 1; s <= seeds; s++) {
 					AgentConfig c = base.copy();
@@ -107,5 +112,45 @@ public class SimMatchTest {
 		}
 		// Loose sanity bounds only; the numbers are reported, not promised.
 		for (Row r : rows) assertTrue(r.kit + " vs " + r.style + ": no swings at all", r.swings > 0);
+	}
+
+	private static int open(List<Row> rows, DuelSim.Style st, DuelSim.Kit kit, int id, String field) {
+		int n = 0;
+		for (Row r : rows)
+			if (r.style == st && (kit == null || r.kit == kit)) n += r.open.getOrDefault("#" + id + " " + field, 0);
+		return n;
+	}
+
+	/**
+	 * Activation of the openings that the baseline opponents never offer. Each targeted opponent must make the agent
+	 * detect (and act on) its opening at least once over the seeds; how often it is confirmed is reported, not promised.
+	 */
+	@Test
+	public void openingsMatrix() {
+		List<Row> rows = runMatrix(new AgentConfig(), SEEDS, DuelSim.Style.OPENINGS);
+		String report = format(rows);
+		for (String line : report.split("\n")) System.out.println("MinePrism sim-openings " + line);
+		File f = new File("build/mineprism-sim-openings.txt");
+		f.getParentFile().mkdirs();
+		try (FileWriter wr = new FileWriter(f)) {
+			wr.write(report);
+		} catch (IOException ignored) {
+			// reporting only
+		}
+		Object[][] expect = {
+				{DuelSim.Style.SPAMMER, null, 56},
+				{DuelSim.Style.PEARLER, null, 59},
+				{DuelSim.Style.BLOCKER, DuelSim.Kit.UTILITY, 63},
+				{DuelSim.Style.BLOCKER, null, 60},
+				{DuelSim.Style.POTTER, null, 65},
+				{DuelSim.Style.TOTEMER, null, 64},
+				{DuelSim.Style.TOTEMER, null, 69}};
+		for (Object[] e : expect) {
+			DuelSim.Style st = (DuelSim.Style) e[0];
+			DuelSim.Kit kit = (DuelSim.Kit) e[1];
+			int id = (Integer) e[2];
+			assertTrue("#" + id + " never detected vs " + st, open(rows, st, kit, id, "episodes") > 0);
+			assertTrue("#" + id + " detected but never acted on vs " + st, open(rows, st, kit, id, "actedEpisodes") > 0);
+		}
 	}
 }

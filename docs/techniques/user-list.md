@@ -138,7 +138,7 @@ table above. Each one detects, verifies the opening, acts and confirms (`core/ta
 | 67 | Force crystal | `force-crystal` | **not implemented**: no detector (mechanic verified only) |
 | 68 | Force gapple | `force-gapple` | tested-unit |
 | 69 | Force totem | `force-totem` | tested-unit |
-| 70 | Force their WC | `force-wc` | **unresolved**: wind charge or water clutch? Asked, not guessed |
+| 70 | Force their WC | `force-wc` | **unresolved by the user's choice** (asked 2026-12-14: wind charge or water clutch). Not implemented |
 
 ## Other sections of the list (headings only)
 

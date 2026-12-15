@@ -131,7 +131,8 @@ public final class Openings {
 					m.potionThrownAt() + 6));
 		}
 		// #59 pearl: a pearl spawned next to them; head for where it landed (observed) or will land (predicted).
-		if (m.pearlThrownAt() != Long.MIN_VALUE && now - m.pearlThrownAt() <= 60) {
+		boolean landedLongAgo = m.pearlLandPos() != null && m.pearlLandedAt() != Long.MIN_VALUE && now - m.pearlLandedAt() > 10;
+		if (m.pearlThrownAt() != Long.MIN_VALUE && now - m.pearlThrownAt() <= 60 && !landedLongAgo) {
 			Vec3d land = m.pearlLandPos();
 			double conf = 0.8;
 			String why = "pearl landed (teleport sound) " + (land == null ? "" : String.format(Locale.ROOT, "at %.0f %.0f %.0f", land.x(), land.y(), land.z()));

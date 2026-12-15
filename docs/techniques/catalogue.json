@@ -757,22 +757,25 @@
    "confidence": "high",
    "sources": [
     "probe:8",
-    "https://minecraft.wiki/w/Shield"
+    "https://minecraft.wiki/w/Shield",
+    "probe:16"
    ],
    "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
-     "core.agent.ShieldBreaker#onAxeHit"
+     "core.agent.ShieldBreaker#onAxeHit",
+     "core.agent.Agent#engage"
     ],
     "tests": [
-     "core.TacticsTest#shieldBreakerVerifiesTheDisableBeforeTheSwordFollowUp"
+     "core.TacticsTest#shieldBreakerVerifiesTheDisableBeforeTheSwordFollowUp",
+     "core.OpeningsAgentTest#justSwappedAxeStillSwingsAtARaisedShield"
     ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client.",
+   "notes": "26.3 code (probe 16): LivingEntity.applyItemBlocking -> Player.blockUsingItem disables the shield whenever a living attacker's blocked, non-projectile hit dealt damage and its weapon has disable_blocking_for_seconds > 0; attack charge does not matter. Fixed 2026-12-14: the agent waited for a full axe charge (about 18 t after the swap) and COUNTER rarely won against ENGAGE's hysteresis, so in DuelSim it disabled 0 shields; it now swings the axe at once inside ENGAGE. Verifies the disable from the client-visible shield state. Not yet tested in the client.",
    "combos": [
     "shield held -> axe hit disables it -> shield-disable follow-up with sword"
    ],
@@ -3044,13 +3047,16 @@
     "tests": [
      "core.OpeningsTest#whiffIsJudgedOnlyAfterTheSwingMissed",
      "core.OpeningsTest#aSwingThatHurtUsIsNotAWhiff",
-     "core.OpeningsTest#swingFromAnotherEntityIsIgnored"
+     "core.OpeningsTest#swingFromAnotherEntityIsIgnored",
+     "core.sim.SimMatchTest#openingsMatrix"
     ],
-    "gametests": []
+    "gametests": [
+     "17 combat events from packets"
+    ]
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Other players' swings reach the client as ClientboundSwingAnimationPacket (probe 15); the client hook records main-hand swings only. A swing may be a block placement or item use, so a whiff is only judged for swings that started beyond 3 blocks and did not hurt us.",
+   "notes": "Other players' swings reach the client as ClientboundSwingAnimationPacket (probe 15); the client hook records main-hand swings only. A swing may be a block placement or item use, so a whiff is only judged for swings that started beyond 3 blocks and did not hurt us. Known false positives: item uses swing the arm too, so in DuelSim a pearl or potion thrown from beyond 3 blocks is also judged a miss (est.). Gametest 17 confirms swing capture in the real 26.3 client.",
    "combos": [
     "their swing misses -> close (PRESS) -> strike when charged -> reposition (normal strafing)"
    ],
@@ -3194,13 +3200,14 @@
      "core.agent.Agent#chooseOpening"
     ],
     "tests": [
-     "core.OpeningsTest#pearlFollowPrefersObservedLandingOverPrediction"
+     "core.OpeningsTest#pearlFollowPrefersObservedLandingOverPrediction",
+     "core.sim.SimMatchTest#openingsMatrix"
     ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Pathing to the spot uses the normal movement/hazard checks; the opening only sets the intercept point.",
+   "notes": "The intercept point also steers CHASE (it used to apply only in ENGAGE). The flight prediction ignores blocks; once the landing is observed the opening lasts 10 t, then the normal chase applies. Confirmed = back in reach within 60 t of the landing. DuelSim (PEARLER, 16 seeds): 43/42/13 and 47/44/10 detected/acted/confirmed.",
    "combos": [
     "pearl appears near them -> INTERCEPT toward the predicted spot -> switch to the observed landing when the teleport sound arrives -> re-engage"
    ],
@@ -3245,7 +3252,8 @@
     ],
     "tests": [
      "core.OpeningsTest#raisedShieldIsBaitedNotHit",
-     "core.OpeningsTest#shieldDisabledIsDistinctFromLoweredAndBroken"
+     "core.OpeningsTest#shieldDisabledIsDistinctFromLoweredAndBroken",
+     "core.sim.SimMatchTest#openingsMatrix"
     ],
     "gametests": []
    },
@@ -3382,7 +3390,8 @@
     "probe:13",
     "probe:14",
     "https://minecraft.wiki/w/Shield",
-    "probe:15"
+    "probe:15",
+    "probe:16"
    ],
    "status": "tested-unit",
    "policy": "allowed",
@@ -3393,13 +3402,15 @@
      "core.agent.Agent#chooseOpening"
     ],
     "tests": [
-     "core.OpeningsTest#shieldDisabledIsDistinctFromLoweredAndBroken"
+     "core.OpeningsTest#shieldDisabledIsDistinctFromLoweredAndBroken",
+     "core.sim.SimMatchTest#openingsMatrix",
+     "core.OpeningsAgentTest#justSwappedAxeStillSwingsAtARaisedShield"
     ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Disabled (sound) vs lowered (no sound) vs broken (off-hand break event 48) are tracked separately. The disable sound is SoundEvents.SHIELD_BREAK (Items.SHIELD BlocksAttacks disableSound, probe 15).",
+   "notes": "Disabled (sound) vs lowered (no sound) vs broken (off-hand break event 48) are tracked separately. The disable sound is SoundEvents.SHIELD_BREAK (Items.SHIELD BlocksAttacks disableSound, probe 15). Rare in play until the axe fix (probe 16): any damaging axe hit on a raised shield disables it, so the agent no longer waits for a full charge. DuelSim openings matrix (BLOCKER, axe kit, 16 seeds): 16 detected, 16 acted, 12 confirmed.",
    "combos": [
     "axe disables shield -> SWITCH_DPS to sword -> PRESS -> back to axe when the shield is up again"
    ],
@@ -3445,9 +3456,12 @@
     "tests": [
      "core.OpeningsTest#totemPopIsReassessedFromVisibleHealth",
      "core.OpeningsAgentTest#totemPopIsObservedAndActedOnWithinOneTick",
-     "core.OpeningsAgentTest#survivalGoalsAreNotOverriddenByAnOpening"
+     "core.OpeningsAgentTest#survivalGoalsAreNotOverriddenByAnOpening",
+     "core.sim.SimMatchTest#openingsMatrix"
     ],
-    "gametests": []
+    "gametests": [
+     "17 combat events from packets"
+    ]
    },
    "ambiguous": false,
    "meanings": [],
@@ -3493,7 +3507,8 @@
      "core.agent.Agent#chooseOpening"
     ],
     "tests": [
-     "core.OpeningsTest#potionPunishOnlyNearThemAndBriefly"
+     "core.OpeningsTest#potionPunishOnlyNearThemAndBriefly",
+     "core.sim.SimMatchTest#openingsMatrix"
     ],
     "gametests": []
    },
@@ -3670,7 +3685,8 @@
      "core.agent.Agent#chooseOpening"
     ],
     "tests": [
-     "core.OpeningsTest#forceTotemOnlyWhenTotemVisibleAndHitWouldBeLethal"
+     "core.OpeningsTest#forceTotemOnlyWhenTotemVisibleAndHitWouldBeLethal",
+     "core.sim.SimMatchTest#openingsMatrix"
     ],
     "gametests": []
    },
@@ -3717,7 +3733,7 @@
     "wind charge (make them spend a wind charge, 0.5 s cooldown, finite stack)",
     "water clutch / water bucket (make them spend their water; a placed water can usually be picked back up, so it may not consume a limited resource)"
    ],
-   "notes": "Pending the user's confirmation of the meaning; not guessed.",
+   "notes": "Asked the user on 2026-12-14; they chose to leave it unresolved. Not implemented and not guessed; status stays catalogued/ambiguous.",
    "combos": [],
    "noComboReason": "meaning unresolved",
    "toggle": ""

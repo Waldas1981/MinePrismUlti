@@ -104,4 +104,44 @@ public class OpeningsAgentTest {
 		assertTrue(!back.techniqueEnabled("force-pearl"));
 		assertTrue(back.techniqueEnabled("unknown-id"));
 	}
+
+	/**
+	 * 26.3 (probe round 16): LivingEntity.applyItemBlocking -> Player.blockUsingItem disables the shield whenever a
+	 * living attacker's blocked hit dealt damage and its weapon has disable_blocking_for_seconds > 0. Attack charge
+	 * does not matter, so waiting for a full axe charge (about 18 t after the swap) wastes most shield windows.
+	 * Reproduced in DuelSim: zero shield disables against a shield-holding opponent before the fix.
+	 */
+	@Test
+	public void justSwappedAxeStillSwingsAtARaisedShield() {
+		Agent a = new Agent(new AgentConfig(), new DecisionLog(256));
+		a.start(0, 3);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder();
+		sb.slot(0, Fixtures.axe("diamond", 9));
+		sb.slot(1, Fixtures.sword("diamond", 7));
+		sb.slot(40, Fixtures.SHIELD);
+		sb.selected = 0;
+		sb.attackDamage = 9;
+		sb.attackSpeed = 1.0;
+		int axeSwings = 0;
+		for (int t = 1; t <= 40; t++) {
+			sb.attackTicker = 2; // just swapped: strength about 0.13 for an axe
+			EntityView foe = new EntityView(ID, "Enemy", EntityView.Kind.PLAYER, new Vec3d(0.5, 64, 3), Vec3d.ZERO,
+					io.github.waldas1981.mineprism.core.math.Box.ofCenterFeet(new Vec3d(0.5, 64, 3), 0.6, 1.8), 1.62, 20, 20, 0,
+					20, true, false, false, true, true, 0, false, false, Fixtures.sword("diamond", 7), Fixtures.SHIELD, 180, 0);
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w, foe));
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+			if (in.attackEntity() == ID && sb.selected == 0) axeSwings++;
+			if (in.inventoryOp() instanceof io.github.waldas1981.mineprism.core.inventory.InventoryOp.Select sel) {
+				sb.selected = sel.hotbar();
+				boolean axe = sb.selected == 0;
+				sb.attackDamage = axe ? 9 : 7;
+				sb.attackSpeed = axe ? 1.0 : 1.6;
+			}
+		}
+		assertTrue("the axe never swung at the raised shield while under-charged", axeSwings >= 1);
+	}
 }

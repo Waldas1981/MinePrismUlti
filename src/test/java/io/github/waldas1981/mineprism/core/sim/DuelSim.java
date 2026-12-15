@@ -50,8 +50,28 @@ public final class DuelSim {
 		/** Aggressive sprint hits with extra knockback (Knockback I sword), keeps us comboed. */
 		COMBOER,
 		/** Retreats and eats golden apples when low. */
-		HEALER
+		HEALER,
+		// ---- Opening-matrix opponents (not part of the baseline matrix, see BASELINE) ----
+		/** Holds the shield up while its own weapon recharges within 4.5 blocks; drops it to hit when charged. */
+		BLOCKER,
+		/** Rusher that often swings as soon as it is charged, even up to 1.2 blocks out of reach (whiffs). */
+		SPAMMER,
+		/** Rusher that throws an ender pearl away from us when low (3 pearls, 20 t cooldown); ballistic flight. */
+		PEARLER,
+		/** Rusher that heals with potions when low: alternates drinking Instant Health II (32 t, retreating; interrupted when hit) and splashing at its feet. */
+		POTTER,
+		/** Rusher with a totem visibly in its off hand (2 totems); re-equips the second one 10 t after a pop. */
+		TOTEMER;
+
+		/** The original six styles; the 192-match baseline table uses only these so it stays comparable. */
+		public static final java.util.List<Style> BASELINE = java.util.List.of(RUSHER, SHIELDER, KITER, WEBBER, COMBOER, HEALER);
+		/** Styles built to exercise openings that the baseline opponents never offer (#56, #59, #63, #64, #65, #69). */
+		public static final java.util.List<Style> OPENINGS = java.util.List.of(BLOCKER, SPAMMER, PEARLER, POTTER, TOTEMER);
 	}
+
+	/** Drinkable Instant Health II potion (the opponent's, visible in its main hand while drinking). */
+	static final ItemDescriptor DRINK_HEAL = ItemDescriptor.builder("minecraft:potion").count(1, 1).consumable()
+			.effects(new ItemDescriptor.Effect("minecraft:instant_health", 1, 1)).build();
 
 	public enum Kit {
 		/** Sword, shield, gapples, food. */
@@ -135,6 +155,10 @@ public final class DuelSim {
 	final Map<String, Double> cooldowns = new HashMap<>();
 	// opponent resources
 	int foeGapples = 4, foeWebs, foeLava, foeEating;
+	int foeTotems, foePearls, foePotions, foeDrinking;
+	boolean foeTotemInHand;
+	long foePearlReady, foeTotemBackAt = Long.MAX_VALUE, foeSplashHealAt = -1, foePotionNext;
+	Vec3d foePearlPos, foePearlVel;
 	long foeNextWeb = 200, foeWtapUntil, foeShieldUntil, foeStuckSince = -1;
 	final double foeSwordDamage, foeKnockbackBonus;
 	final int foeId = 2;
@@ -160,6 +184,12 @@ public final class DuelSim {
 			foeWebs = 6;
 			foeLava = 1;
 		}
+		if (style == Style.TOTEMER) {
+			foeTotems = 2;
+			foeTotemInHand = true;
+		}
+		if (style == Style.PEARLER) foePearls = 3;
+		if (style == Style.POTTER) foePotions = 4;
 		for (int i = 0; i < 42; i++) inv.add(ItemDescriptor.EMPTY);
 		inv.set(0, Fixtures.sword("diamond", 7));
 		inv.set(40, Fixtures.SHIELD);
@@ -210,10 +240,11 @@ public final class DuelSim {
 
 	EntityView foeView() {
 		ItemDescriptor sword = Fixtures.sword("diamond", (int) foeSwordDamage);
+		ItemDescriptor main = foeEating > 0 ? Fixtures.GAPPLE : foeDrinking > 0 ? DRINK_HEAL : sword;
+		ItemDescriptor off = style == Style.TOTEMER ? (foeTotemInHand ? Fixtures.TOTEM : ItemDescriptor.EMPTY) : Fixtures.SHIELD;
 		return new EntityView(foeId, "Opponent", EntityView.Kind.PLAYER, foe.pos, foe.vel, foe.box(), 1.62,
 				Math.max(0, foe.health), 20, foe.absorption, foe.armor, foe.onGround, foe.sprinting, false, foe.blocking,
-				foe.blocking || foeEating > 0, foe.hurtTime, false, false, foeEating > 0 ? Fixtures.GAPPLE : sword,
-				Fixtures.SHIELD, foe.yaw, foe.pitch);
+				foe.blocking || foeEating > 0 || foeDrinking > 0, foe.hurtTime, false, false, main, off, foe.yaw, foe.pitch);
 	}
 
 	// ------------------------------------------------------------------ world helpers
@@ -324,6 +355,18 @@ public final class DuelSim {
 		b.absorption -= fromAbs;
 		b.health -= dmg - fromAbs;
 		if (b == foe && foeEating > 0) foeEating = 0; // taking damage does not cancel eating in vanilla; the bot flinches
+		if (b == foe && foeDrinking > 0) foeDrinking = 0;
+		if (b == foe && b.health <= 0 && foeTotemInHand) {
+			// Totem of Undying (wiki): health 1, effects cleared, Absorption II 5 s (8 HP), Regeneration II 45 s.
+			b.health = 1;
+			b.absorption = 8;
+			b.regenTicks = 900;
+			foeTotems--;
+			foeTotemInHand = false;
+			foeTotemBackAt = foeTotems > 0 ? tick + 10 : Long.MAX_VALUE;
+			count("foe:totem popped", result.outcomes);
+			emit("TOTEM_POP", foeId, foe.pos); // entity event 35, broadcast to every nearby client
+		}
 		return dmg;
 	}
 
@@ -555,6 +598,7 @@ public final class DuelSim {
 		boolean sprint = true, jump = false;
 		double s = MeleeRules.strength(foe.ticker, 1.6);
 		boolean ready = s >= 0.95;
+		foeResources(to, dist);
 		// stuck in our web: cut it with the sword (8 ticks on the ground)
 		if (inWeb(foe)) {
 			if (foeStuckSince < 0) foeStuckSince = tick;
@@ -571,6 +615,30 @@ public final class DuelSim {
 			}
 		} else {
 			foeStuckSince = -1;
+		}
+		// potter: drink at range (32 t, retreating), splash at its feet up close
+		if (style == Style.POTTER && foePotions > 0 && foe.health < 10 && tick >= foePotionNext) {
+			if (dist >= 4 || foeDrinking > 0 || foePotions % 2 == 0) { // alternates drinking and splashing
+				foeDrinking++;
+				if (foeDrinking >= 32) {
+					foePotions--;
+					foe.health = Math.min(20, foe.health + 8);
+					foeDrinking = 0;
+					foePotionNext = tick + 20;
+					count("foe:drank heal", result.outcomes);
+				}
+				foe.usingItem = true;
+				move(foe, dir.scale(-1), false, false, false);
+				return;
+			}
+			foePotions--;
+			foePotionNext = tick + 20;
+			foeSplashHealAt = tick + 4;
+			emit("SWING", foeId, foe.pos);
+			emit("POTION_THROWN", -1, foe.eye());
+			count("foe:threw splash heal", result.outcomes);
+		} else {
+			foeDrinking = 0;
 		}
 		// healer: retreat and eat when low
 		if (style == Style.HEALER && foe.health < 9 && foeGapples > 0) {
@@ -612,6 +680,17 @@ public final class DuelSim {
 				boolean ourThreat = MeleeRules.strength(me.ticker, 1.6) > 0.8 && dist < 4.0;
 				if (ourThreat && !ready && tick >= foe.shieldDisabledUntil && rnd.chance(0.9)) foeShieldUntil = tick + 6;
 			}
+			case BLOCKER -> {
+				if (!ready && dist < 4.5 && tick >= foe.shieldDisabledUntil) foeShieldUntil = tick + 2;
+			}
+			case SPAMMER -> {
+				if (ready && dist > REACH && dist <= REACH + 1.2 && !foe.blocking && rnd.chance(0.5)) {
+					emit("SWING", foeId, foe.pos);
+					melee(foe, me, foeSwordDamage, 1.6, false, 0); // out of reach: misses, still resets its charge
+					count("foe:whiffed", result.outcomes);
+					ready = false;
+				}
+			}
 			case WEBBER -> {
 				if (foeWebs > 0 && tick >= foeNextWeb && dist < 4.0 && me.onGround && !inWeb(me)) {
 					Pos feet = Pos.of(me.pos);
@@ -647,10 +726,63 @@ public final class DuelSim {
 				result.hitsTaken++;
 				result.damageTaken += d;
 			}
-			if (style == Style.RUSHER || style == Style.COMBOER || style == Style.WEBBER) foeWtapUntil = tick + 3;
+			if (style != Style.SHIELDER && style != Style.KITER && style != Style.HEALER && style != Style.BLOCKER) foeWtapUntil = tick + 3;
 		}
 		if (dist < 1.2) dir = Vec3d.ZERO;
 		move(foe, dir, sprint && !foe.blocking, jump, false);
+	}
+
+	/** Pearls in flight, splash heals landing and totem re-equips (run every tick before the opponent decides). */
+	void foeResources(Vec3d to, double dist) {
+		if (foeSplashHealAt >= 0 && tick >= foeSplashHealAt) {
+			foe.health = Math.min(20, foe.health + 8); // Instant Health II at full splash intensity
+			foeSplashHealAt = -1;
+			count("foe:splash healed", result.outcomes);
+		}
+		if (!foeTotemInHand && foeTotems > 0 && tick >= foeTotemBackAt) {
+			foeTotemInHand = true;
+			count("foe:re-equipped totem", result.outcomes);
+		}
+		if (foePearlPos != null) {
+			// Vanilla throwable order: move, then drag 0.99 and gravity 0.03.
+			foePearlPos = foePearlPos.add(foePearlVel);
+			foePearlVel = new Vec3d(foePearlVel.x() * 0.99, foePearlVel.y() * 0.99 - 0.03, foePearlVel.z() * 0.99);
+			if (foePearlVel.y() < 0 && foePearlPos.y() <= GROUND_Y) {
+				Vec3d land = new Vec3d(Math.max(-30, Math.min(30, foePearlPos.x())), GROUND_Y,
+						Math.max(-30, Math.min(30, foePearlPos.z())));
+				foe.pos = land;
+				foe.vel = Vec3d.ZERO;
+				foe.fallDistance = 0;
+				foePearlPos = null;
+				emit("PEARL_LANDED", -1, land); // player-teleport sound at the landing spot
+				hurt(foe, 5, null, true); // ender pearl teleport damage
+				count("foe:pearl landed", result.outcomes);
+			}
+		} else if (style == Style.PEARLER && foePearls > 0 && tick >= foePearlReady && foe.health < 8 && dist < 6) {
+			Vec3d away = to.scale(-1).normalize();
+			foePearlPos = foe.eye();
+			// Like a player aiming at a spot: the highest of a few pitches whose landing stays inside the arena (the
+			// arena has no walls; bodies are clamped at +-30). Shoot power 1.5.
+			foePearlVel = null;
+			for (double pitch : new double[] {30, 20, 10, 0, -10, -20}) {
+				double r = Math.toRadians(pitch);
+				Vec3d v = new Vec3d(away.x() * 1.5 * Math.cos(r), 1.5 * Math.sin(r), away.z() * 1.5 * Math.cos(r))
+						.add(foe.vel.horizontal());
+				Vec3d p = foePearlPos, w = v;
+				for (int i = 0; i < 200; i++) {
+					p = p.add(w);
+					w = new Vec3d(w.x() * 0.99, w.y() * 0.99 - 0.03, w.z() * 0.99);
+					if (w.y() < 0 && p.y() <= GROUND_Y) break;
+				}
+				foePearlVel = v;
+				if (Math.abs(p.x()) <= 29 && Math.abs(p.z()) <= 29) break;
+			}
+			foePearls--;
+			foePearlReady = tick + 20;
+			emit("SWING", foeId, foe.pos);
+			emit("PEARL_THROWN", -1, foePearlPos, foePearlVel);
+			count("foe:threw pearl", result.outcomes);
+		}
 	}
 
 	// ------------------------------------------------------------------ match loop
@@ -734,12 +866,19 @@ public final class DuelSim {
 	 */
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private void emit(String kind, int entityId, Vec3d pos) {
+		emit(kind, entityId, pos, null);
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private void emit(String kind, int entityId, Vec3d pos, Vec3d velocity) {
 		if (currentAgent == null) return;
 		try {
 			Class<?> ce = Class.forName("io.github.waldas1981.mineprism.core.model.CombatEvent");
 			Class k = Class.forName("io.github.waldas1981.mineprism.core.model.CombatEvent$Kind");
-			Object ev = ce.getMethod("of", long.class, k, int.class, Vec3d.class).invoke(null, (long) tick,
-					Enum.valueOf(k, kind), entityId, pos);
+			Object ev = velocity == null
+					? ce.getMethod("of", long.class, k, int.class, Vec3d.class).invoke(null, (long) tick, Enum.valueOf(k, kind), entityId, pos)
+					: ce.getConstructor(long.class, k, int.class, Vec3d.class, Vec3d.class).newInstance((long) tick,
+							Enum.valueOf(k, kind), entityId, pos, velocity);
 			Agent.class.getMethod("observe", ce).invoke(currentAgent, ev);
 		} catch (ReflectiveOperationException ignored) {
 			// older decision core without event input

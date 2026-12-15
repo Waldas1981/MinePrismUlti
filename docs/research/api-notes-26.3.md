@@ -124,6 +124,13 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
 * Shield disable: the attacking weapon's `disable_blocking_for_seconds` component (default 0) sets the duration;
   ticks = round(seconds × scale × 20). The axe's value was **not** read from code (wiki: 5 s); the agent
   verifies the disable by observation instead of assuming it.
+* **When** a shield is disabled (probe 16): `LivingEntity.applyItemBlocking` calls `blockUsingItem` if
+  `damageBlocked > 0`, the source is not a projectile and the direct entity is a `LivingEntity`. `Player.blockUsingItem`
+  then calls `BlocksAttacks.disable(...)` if `attacker.getSecondsToDisableBlocking() > 0`. That value is the
+  weapon's `Weapon.disableBlockingForSeconds`, and only when the weapon item is the attacker's active item
+  (`record Weapon(int itemDamagePerAttack, float disableBlockingForSeconds)`; only the Warden overrides it).
+  **Attack charge plays no part.** Shields only block after `blockDelayTicks` of use (`getItemBlockingWith`).
+  Piercing arrows bypass blocking.
 * Key bindings: `KeyMapping.setKey` + `KeyMapping.resetMapping()` is how vanilla's Controls screen rebinds;
   `KeyMapping.click(key)` increments the click count that `consumeClick()` reads.
 * Powder snow: multiplier (0.9, 1.5, 0.9); solid only for entities wearing leather boots (from above, not
