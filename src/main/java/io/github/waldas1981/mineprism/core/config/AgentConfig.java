@@ -79,6 +79,26 @@ public final class AgentConfig {
 	 * Actions are then checked against the rotation the camera has actually reached. false = legacy per-tick.
 	 */
 	public boolean frameAim = true;
+	/** Use the timing/resource openings (#56-#69) at all. */
+	public boolean useOpenings = true;
+	/** Comma-separated technique catalogue ids switched off in the Techniques tab. */
+	public String disabledTechniques = "";
+
+	/** Whether a technique (catalogue id) is enabled in the Techniques tab. */
+	public boolean techniqueEnabled(String id) {
+		if (id == null || disabledTechniques.isEmpty()) return true;
+		for (String x : disabledTechniques.split(",")) if (x.trim().equals(id)) return false;
+		return true;
+	}
+
+	/** Switches a technique on or off (persisted with the config). */
+	public void setTechniqueEnabled(String id, boolean on) {
+		java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+		for (String x : disabledTechniques.split(",")) if (!x.isBlank()) set.add(x.trim());
+		if (on) set.remove(id);
+		else set.add(id);
+		disabledTechniques = String.join(",", set);
+	}
 	public int reactionTicksMin = 2;
 	public int reactionTicksMax = 5;
 	public double mistakeChance = 0.03; // probability of a deliberately sub-optimal (but safe) choice
@@ -206,6 +226,8 @@ public final class AgentConfig {
 		p.setProperty("aimNoise", Double.toString(aimNoise));
 		p.setProperty("aimOvershoot", Double.toString(aimOvershoot));
 		p.setProperty("frameAim", Boolean.toString(frameAim));
+		p.setProperty("useOpenings", Boolean.toString(useOpenings));
+		p.setProperty("disabledTechniques", disabledTechniques);
 		p.setProperty("aimModel", Integer.toString(AIM_MODEL));
 		p.setProperty("reactionTicksMin", Integer.toString(reactionTicksMin));
 		p.setProperty("reactionTicksMax", Integer.toString(reactionTicksMax));
@@ -278,6 +300,8 @@ public final class AgentConfig {
 		aimNoise = dbl(p, "aimNoise", aimNoise);
 		aimOvershoot = dbl(p, "aimOvershoot", aimOvershoot);
 		frameAim = bool(p, "frameAim", frameAim);
+		useOpenings = bool(p, "useOpenings", useOpenings);
+		disabledTechniques = p.getProperty("disabledTechniques", disabledTechniques).replaceAll("[^a-z0-9,\\-]", "");
 		if (p.getProperty("aimModel") == null && p.getProperty("aimNoise") != null) {
 			// Files written before aim model 2 stored the old defaults (noise 0.35, gain 0.45) whether or not the user
 			// chose them. Only those exact old defaults are migrated; any other value is the user's choice and is kept.

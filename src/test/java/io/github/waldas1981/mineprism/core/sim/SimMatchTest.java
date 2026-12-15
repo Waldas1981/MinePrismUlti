@@ -28,7 +28,7 @@ public class SimMatchTest {
 		public final DuelSim.Kit kit;
 		public int win, loss, draw, n;
 		public double survival, dealt, taken, healed, hits, taken_hits, swings, failures;
-		public final Map<String, Integer> act = new TreeMap<>(), out = new TreeMap<>();
+		public final Map<String, Integer> act = new TreeMap<>(), out = new TreeMap<>(), open = new TreeMap<>();
 		final LatencyProfiler lat = new LatencyProfiler(200000, 2_000_000);
 
 		Row(DuelSim.Style s, DuelSim.Kit k) {
@@ -63,6 +63,7 @@ public class SimMatchTest {
 					r.failures += res.failures;
 					res.activations.forEach((k, v) -> r.act.merge(k, v, Integer::sum));
 					res.outcomes.forEach((k, v) -> r.out.merge(k, v, Integer::sum));
+					res.openings.forEach((k, v) -> r.open.merge(k, v, Integer::sum));
 				}
 				rows.add(r);
 			}
@@ -87,6 +88,7 @@ public class SimMatchTest {
 		for (Row r : rows) {
 			b.append("\n").append(r.kit).append(" vs ").append(r.style).append(": activations ").append(r.act)
 					.append("\n    outcomes ").append(r.out);
+			if (!r.open.isEmpty()) b.append("\n    openings ").append(r.open);
 		}
 		return b.toString();
 	}

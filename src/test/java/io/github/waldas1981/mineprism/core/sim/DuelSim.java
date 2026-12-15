@@ -72,6 +72,8 @@ public final class DuelSim {
 		public int hitsLanded, hitsTaken, swings, failures;
 		public final Map<String, Integer> activations = new TreeMap<>();
 		public final Map<String, Integer> outcomes = new TreeMap<>();
+		/** Opening episodes per tactic: detected / acted / confirmed (see OpeningStats). */
+		public final Map<String, Integer> openings = new TreeMap<>();
 		public final LatencyProfiler latency = new LatencyProfiler(4000, 2_000_000);
 		public String lastLabels = "";
 	}
@@ -136,6 +138,7 @@ public final class DuelSim {
 	long foeNextWeb = 200, foeWtapUntil, foeShieldUntil, foeStuckSince = -1;
 	final double foeSwordDamage, foeKnockbackBonus;
 	final int foeId = 2;
+	private Agent currentAgent;
 	long tick;
 
 	public DuelSim(AgentConfig config, Style style, Kit kit, long seed) {
@@ -337,6 +340,8 @@ public final class DuelSim {
 					t.blocking = false;
 					t.blockingFor = 0;
 					t.shieldDisabledUntil = tick + 100;
+					// Every nearby client hears the shield's disable sound at the holder's position.
+					if (t == foe) emit("SHIELD_DISABLED", -1, foe.pos);
 					return 0.0001; // shield disabled; no damage
 				}
 				return 0;
@@ -635,6 +640,7 @@ public final class DuelSim {
 		if (tick < foeWtapUntil) sprint = false;
 		if (style == Style.RUSHER && ready && dist < 3.6 && foe.onGround && rnd.chance(0.04)) jump = true;
 		if (ready && dist <= REACH && !foe.blocking && rnd.chance(0.85)) {
+			emit("SWING", foeId, foe.pos);
 			double kb = foeKnockbackBonus;
 			double d = melee(foe, me, foeSwordDamage, 1.6, false, kb);
 			if (d > 0) {
@@ -668,6 +674,7 @@ public final class DuelSim {
 			}
 		});
 		Agent agent = new Agent(config, log);
+		currentAgent = agent;
 		agent.start(0, rnd.rangeInt(1, 1 << 30));
 		String lastClass = "";
 		LinkedHashMap<String, Integer> recent = new LinkedHashMap<>();
@@ -716,7 +723,43 @@ public final class DuelSim {
 		if (result.outcome == null) result.outcome = Outcome.DRAW;
 		result.ticks = (int) Math.min(tick, maxTicks);
 		agent.stop(tick, "match over");
+		collectOpenings(agent, result);
+		currentAgent = null;
 		return result;
+	}
+
+	/*
+	 * Events and opening statistics go through reflection so scripts/sim-compare.sh can still run this simulator
+	 * against decision cores from before the event input existed (they simply receive no events).
+	 */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private void emit(String kind, int entityId, Vec3d pos) {
+		if (currentAgent == null) return;
+		try {
+			Class<?> ce = Class.forName("io.github.waldas1981.mineprism.core.model.CombatEvent");
+			Class k = Class.forName("io.github.waldas1981.mineprism.core.model.CombatEvent$Kind");
+			Object ev = ce.getMethod("of", long.class, k, int.class, Vec3d.class).invoke(null, (long) tick,
+					Enum.valueOf(k, kind), entityId, pos);
+			Agent.class.getMethod("observe", ce).invoke(currentAgent, ev);
+		} catch (ReflectiveOperationException ignored) {
+			// older decision core without event input
+		}
+	}
+
+	private static void collectOpenings(Agent agent, Result result) {
+		try {
+			Object stats = Agent.class.getMethod("openingStats").invoke(agent);
+			Map<?, ?> all = (Map<?, ?>) stats.getClass().getMethod("all").invoke(stats);
+			for (Map.Entry<?, ?> e : all.entrySet()) {
+				Object c = e.getValue();
+				for (String f : new String[] {"episodes", "actedEpisodes", "confirmed"}) {
+					long v = c.getClass().getField(f).getLong(c);
+					result.openings.merge("#" + e.getKey() + " " + f, (int) v, Integer::sum);
+				}
+			}
+		} catch (ReflectiveOperationException ignored) {
+			// older decision core without openings
+		}
 	}
 
 	static String firstWords(String s, int n) {

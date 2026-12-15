@@ -56,6 +56,7 @@ public final class OpponentModel {
 	private int pearls;
 	private int approachObs, approaching;
 	private long lastHitOnUs = Long.MIN_VALUE;
+	private long lastSwing = Long.MIN_VALUE;
 	private int hitsOnUs;
 	private double weaponSpeed = 4.0;
 
@@ -69,6 +70,7 @@ public final class OpponentModel {
 		swings = swingsBlocked = hitsOnThem = jumpResets = pearls = approachObs = approaching = hitsOnUs = 0;
 		jumpWatchUntil = Long.MIN_VALUE;
 		lastHitOnUs = Long.MIN_VALUE;
+		lastSwing = Long.MIN_VALUE;
 		weaponSpeed = 4.0;
 	}
 
@@ -151,9 +153,23 @@ public final class OpponentModel {
 	 * Estimated ticks until they can land a full-strength hit. 0 when unknown (no hit on us seen yet): assume they
 	 * are ready, which is the safe assumption for spacing.
 	 */
+	/**
+	 * An observed main-hand swing animation of this opponent. A swing may be an attack, a miss, a block placement or
+	 * an item use; vanilla's client resets its own attack charge on a miss and the server resets it on an attack, so
+	 * the swing is used as an upper bound on when their weapon was last discharged (uncertain).
+	 */
+	public void onSwing(long tick) {
+		lastSwing = tick;
+	}
+
+	public int hitsOnThem() {
+		return hitsOnThem;
+	}
+
 	public int theirReadyIn(long tick) {
-		if (lastHitOnUs == Long.MIN_VALUE) return 0;
-		double left = weaponCycleTicks() * 0.9 - (tick - lastHitOnUs);
+		long last = Math.max(lastHitOnUs, lastSwing);
+		if (last == Long.MIN_VALUE) return 0;
+		double left = weaponCycleTicks() * 0.9 - (tick - last);
 		return (int) Math.max(0, Math.ceil(left));
 	}
 

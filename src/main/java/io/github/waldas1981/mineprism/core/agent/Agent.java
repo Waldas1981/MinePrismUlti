@@ -85,6 +85,11 @@ public final class Agent {
 	private final OpponentModel opponent = new OpponentModel();
 	private final io.github.waldas1981.mineprism.core.model.MotionTracker motion = new io.github.waldas1981.mineprism.core.model.MotionTracker();
 	private boolean swungAtTargetLastTick;
+	private final io.github.waldas1981.mineprism.core.model.FightMemory memory = new io.github.waldas1981.mineprism.core.model.FightMemory();
+	private final java.util.ArrayDeque<io.github.waldas1981.mineprism.core.model.CombatEvent> pendingEvents = new java.util.ArrayDeque<>();
+	private final io.github.waldas1981.mineprism.core.tactics.OpeningStats openingStats = new io.github.waldas1981.mineprism.core.tactics.OpeningStats();
+	private io.github.waldas1981.mineprism.core.tactics.Openings.Opening activeOpening;
+	private int lastHitsOnThem;
 	private int prevSelfHurt;
 	private int stunSlamPhase;
 	private long stunSlamStarted;
@@ -269,6 +274,10 @@ public final class Agent {
 		maceThreatSince = Long.MIN_VALUE;
 		maceThreatLogged = -1;
 		swungAtTargetLastTick = false;
+		pendingEvents.clear();
+		memory.reset(-1);
+		activeOpening = null;
+		lastHitsOnThem = 0;
 		using = null;
 		sawUsing = false;
 		placedClutchWater = false;
@@ -283,6 +292,93 @@ public final class Agent {
 		if (planner != null) planner.reset(tick);
 		if (inventory != null) inventory.reset();
 	}
+
+	/**
+	 * Queues something the client saw or heard (swing, totem, shield sound, projectile); consumed on the next tick.
+	 * Safe to call from the client thread between ticks.
+	 */
+	public void observe(io.github.waldas1981.mineprism.core.model.CombatEvent e) {
+		if (e != null && pendingEvents.size() < 256) pendingEvents.add(e);
+	}
+
+	public io.github.waldas1981.mineprism.core.model.FightMemory fightMemory() {
+		return memory;
+	}
+
+	public io.github.waldas1981.mineprism.core.tactics.OpeningStats openingStats() {
+		return openingStats;
+	}
+
+	/** The opening acted on this tick, or null. */
+	public io.github.waldas1981.mineprism.core.tactics.Openings.Opening activeOpening() {
+		return activeOpening;
+	}
+
+	private void ingestEvents(EntityView target, SelfView self) {
+		for (io.github.waldas1981.mineprism.core.model.CombatEvent e; (e = pendingEvents.poll()) != null;) {
+			memory.onEvent(e, target, self);
+			if (target != null && e.kind() == io.github.waldas1981.mineprism.core.model.CombatEvent.Kind.SWING
+					&& e.entityId() == target.id()) {
+				opponent.onSwing(e.tick());
+			}
+		}
+		if (target == null) return;
+		memory.observe(tick, target, self);
+		// Confirmation: our hit landed (their hurt animation restarted after our swing) while an opening was acted on.
+		int hits = opponent.hitsOnThem();
+		if (hits > lastHitsOnThem) {
+			for (int id = 56; id <= 69; id++) {
+				if (id == io.github.waldas1981.mineprism.core.tactics.Openings.PEARL) continue;
+				if (openingStats.confirm(id, tick, 12)) {
+					log.add(tick, DecisionLog.Kind.OUTCOME, "opening #" + id + " confirmed", "our hit landed while it was acted on",
+							Double.NaN);
+				}
+			}
+		}
+		lastHitsOnThem = hits;
+		// Pearl follow is confirmed when we reach the landing spot.
+		io.github.waldas1981.mineprism.core.math.Vec3d land = memory.pearlLandPos();
+		if (land != null && land.horizontalDistanceTo(self.pos()) < 2.5
+				&& openingStats.confirm(io.github.waldas1981.mineprism.core.tactics.Openings.PEARL, tick, 40)) {
+			log.add(tick, DecisionLog.Kind.OUTCOME, "opening #59 confirmed", "reached their pearl landing spot", Double.NaN);
+		}
+	}
+
+	/** Picks the opening to act on this tick (re-evaluated every tick), counts detections and logs alternatives. */
+	private io.github.waldas1981.mineprism.core.tactics.Openings.Opening chooseOpening(SelfView s, EntityView t, double reach,
+			int readyIn) {
+		activeOpening = null;
+		if (!config.useOpenings || t == null) return null;
+		var all = io.github.waldas1981.mineprism.core.tactics.Openings.evaluate(new io.github.waldas1981.mineprism.core.tactics.Openings.Inputs(
+				tick, s, t, memory, reach, readyIn, opponent.theirReadyIn(tick), tracker == null ? 0 : tracker.strafeRate(),
+				tracker == null ? null : tracker.velocity(), expectedDamageOn(s, t, 1.0), kit == KitMode.CRYSTAL));
+		io.github.waldas1981.mineprism.core.tactics.Openings.Opening best = null;
+		StringBuilder rejected = new StringBuilder();
+		for (var o : all) {
+			openingStats.detected(o.id(), tick);
+			boolean enabled = config.techniqueEnabled(io.github.waldas1981.mineprism.core.tactics.Openings.catalogId(o.id()));
+			if (best == null && enabled) {
+				best = o;
+			} else {
+				if (rejected.length() > 0) rejected.append("; ");
+				rejected.append('#').append(o.id()).append(enabled ? " lower confidence" : " disabled");
+			}
+		}
+		if (best != null) {
+			openingStats.acted(best.id(), tick);
+			if (lastOpeningLogged != best.id() || tick - lastOpeningLogTick > 40) {
+				log.add(tick, DecisionLog.Kind.ACTION, "opening " + best.format(),
+						rejected.length() == 0 ? "no alternatives" : "rejected: " + rejected, Double.NaN);
+				lastOpeningLogged = best.id();
+				lastOpeningLogTick = tick;
+			}
+		}
+		activeOpening = best;
+		return best;
+	}
+
+	private int lastOpeningLogged = -1;
+	private long lastOpeningLogTick;
 
 	private AimController.Settings aimSettings() {
 		return new AimController.Settings(config.aimMaxSpeed, config.aimMaxAccel, config.aimGain, config.aimNoise, config.aimOvershoot,
@@ -442,6 +538,7 @@ public final class Agent {
 		if (target != null) tracker.observe(tick, target, self.pos());
 		if (target != null) opponent.observe(tick, target, self, swungAtTargetLastTick);
 		swungAtTargetLastTick = false;
+		ingestEvents(target, self);
 
 		kit = config.kitMode == KitMode.AUTO ? KitDetector.detect(self, config.allowExplosives) : config.kitMode;
 
@@ -908,18 +1005,39 @@ public final class Agent {
 		int readyIn = Math.max(0, MeleeRules.ticksUntilStrength(charge.threshold(), s.attackSpeed()) - s.attackTicker());
 		boolean ready = strength >= charge.threshold();
 		boolean hitSelect = charge.reason().startsWith("hit-select");
+		io.github.waldas1981.mineprism.core.tactics.Openings.Opening op = chooseOpening(s, t, reach, readyIn);
+		io.github.waldas1981.mineprism.core.tactics.Openings.Act act = op == null ? null : op.act();
+		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.STRIKE_READY && hitSelect) {
+			hitSelect = false; // swing on the normal threshold instead of holding for a hit-select
+			ready = strength >= config.minAttackCharge;
+		}
+		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.SWITCH_DPS && weapon == ItemRole.AXE
+				&& hasRole(s, ItemRole.SWORD)) {
+			weapon = ItemRole.SWORD; // their shield is (probably) disabled: the axe's job is done
+		}
 
 		// Spacing ("outspacing"): from our readiness and the opponent's estimated readiness (their visible weapon
 		// and when they last hit us; unknown = assume ready).
 		double desired = MeleeTactics.desiredDistance(readyIn, opponent.theirReadyIn(tick), reach,
 				MeleeTactics.DEFAULT_OPPONENT_REACH, comboed);
 		Vec3d toTarget = t.pos().sub(s.pos()).horizontal().normalize();
+		if (act != null) {
+			switch (act) {
+				case PRESS, SWITCH_DPS -> desired = Math.min(desired, Math.max(1.6, reach - 0.4));
+				case BAIT -> desired = Math.max(desired, io.github.waldas1981.mineprism.core.model.FightMemory.OPPONENT_REACH + 0.4);
+				case RESET -> desired = Math.max(desired, reach + 3.0);
+				default -> {
+				}
+			}
+		}
 		Vec3d move = Vec3d.ZERO;
 		if (dist > desired + 0.25) move = toTarget;
 		else if (dist < desired - 0.7) move = toTarget.scale(-1);
+		boolean intercept = act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.INTERCEPT && op.moveTo() != null;
+		if (intercept) move = op.moveTo().sub(s.pos()).horizontal().normalize();
 
 		// Strafing around the opponent.
-		if (config.useStrafing) {
+		if (config.useStrafing && !intercept) {
 			if (tick >= strafeUntil || s.horizontalCollision()) {
 				strafeDir = rnd.chance(0.5) ? 1 : -1;
 				strafeUntil = tick + rnd.rangeInt(8, 25);
@@ -984,6 +1102,10 @@ public final class Agent {
 		boolean waitForCrit = critPhase != 0 && !critWindow && !hitSelect;
 		// Do not waste a charged hit into invulnerability frames.
 		boolean targetInvulnerable = t.hurtTime() > 2;
+		// Shield bait: do not swing a non-axe into a raised shield; a reset backs off unless they are on top of us.
+		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.BAIT && t.blocking()
+				&& !ItemClassifier.roles(s.mainHand()).contains(ItemRole.AXE)) ready = false;
+		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.RESET && dist > 2.0) ready = false;
 		if (ready && dist <= reach && !waitForCrit && !targetInvulnerable) {
 			b.attackEntity = t.id();
 			if (hitSelect) {
