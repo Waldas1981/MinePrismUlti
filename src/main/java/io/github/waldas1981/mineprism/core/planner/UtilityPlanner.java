@@ -84,6 +84,10 @@ public final class UtilityPlanner {
 		} else if (s.lowFood() && s.canHeal()) {
 			heal = s.hasTarget() && s.distance() < 8 ? 0.15 : 0.4;
 		}
+		// Audit F3: finishing a consumption that is under way costs only its remaining use time, while abandoning it
+		// wastes the time spent and (with the slot swap) the attack charge. Commit to it, but stay below the
+		// emergencies (RECOVER 0.95) even with hysteresis: 0.62..0.78 + 0.15 < 0.95.
+		if (s.consumeProgress() > 0 && s.canHeal()) heal = Math.max(heal, Math.min(0.78, 0.62 + 0.2 * s.consumeProgress()));
 		m.put(Goal.HEAL, heal);
 
 		double engage = 0, chase = 0, disengage = 0, defend = 0, counter = 0, reposition = 0;

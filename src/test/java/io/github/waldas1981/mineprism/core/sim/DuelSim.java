@@ -83,7 +83,7 @@ public final class DuelSim {
 	static final class Body {
 		Vec3d pos, vel = Vec3d.ZERO;
 		double yaw, pitch;
-		boolean onGround = true, sprinting, blocking;
+		boolean onGround = true, sprinting, blocking, usingItem;
 		double health = 20, absorption, armor, toughness;
 		int hurtTime, damageCooldown;
 		double lastHurt;
@@ -199,6 +199,7 @@ public final class DuelSim {
 		for (int i = 0; i < 42; i++) sb.slot(i, inv.get(i));
 		sb.cooldowns.putAll(cooldowns);
 		if (me.regenTicks > 0) sb.effects.put("minecraft:regeneration", me.regenTicks);
+		if (me.absorption > 0) sb.effects.put("minecraft:absorption", 2400);
 		return sb;
 	}
 
@@ -253,14 +254,18 @@ public final class DuelSim {
 
 	// ------------------------------------------------------------------ physics
 
+	/**
+	 * Vanilla order (LivingEntity#travel): add input acceleration (ground 0.1, air 0.02; sprint x1.3, sneak x0.3,
+	 * using an item x0.2), move by the velocity (scaled by 0.25/0.05/0.25 inside a cobweb, after which the velocity
+	 * is zeroed), then apply friction (0.546 on the ground, 0.91 in the air) and gravity ((vy - 0.08) x 0.98).
+	 */
 	void move(Body b, Vec3d dir, boolean sprint, boolean jump, boolean sneak) {
 		boolean web = inWeb(b);
-		double accel = b.onGround ? 0.098 : 0.02;
+		double accel = b.onGround ? 0.1 : 0.02;
 		if (sprint && dir.lengthSq() > 0) accel *= 1.3;
 		if (sneak) accel *= 0.3;
-		if (b.blocking) accel *= 0.2; // using an item slows to 20 %
-		double drag = b.onGround ? 0.546 : 0.91;
-		double vx = (b.vel.x() + dir.x() * accel) * drag, vz = (b.vel.z() + dir.z() * accel) * drag;
+		if (b.blocking || b.usingItem) accel *= 0.2; // using an item (shield, eating) slows to 20 %
+		double vx = b.vel.x() + dir.x() * accel, vz = b.vel.z() + dir.z() * accel;
 		double vy = b.vel.y();
 		if (jump && b.onGround) {
 			vy = 0.42;
@@ -271,12 +276,14 @@ public final class DuelSim {
 			}
 			b.onGround = false;
 		}
-		Vec3d step = new Vec3d(vx, vy, vz);
-		if (web) step = new Vec3d(vx * 0.25, vy * 0.05, vz * 0.25);
+		Vec3d step = web ? new Vec3d(vx * 0.25, vy * 0.05, vz * 0.25) : new Vec3d(vx, vy, vz);
+		if (web) {
+			vx = vz = vy = 0;
+		}
 		Vec3d np = b.pos.add(step);
-		vy = (vy - 0.08) * 0.98;
+		boolean wasGround = b.onGround;
 		if (np.y() <= GROUND_Y) {
-			if (!b.onGround && b.fallDistance > 3 && !web) hurt(b, Math.ceil(b.fallDistance - 3), null, true);
+			if (!wasGround && b.fallDistance > 3 && !web) hurt(b, Math.ceil(b.fallDistance - 3), null, true);
 			np = new Vec3d(np.x(), GROUND_Y, np.z());
 			vy = 0;
 			b.onGround = true;
@@ -284,14 +291,12 @@ public final class DuelSim {
 		} else {
 			b.onGround = false;
 			if (step.y() < 0) b.fallDistance -= step.y();
+			vy = (vy - 0.08) * 0.98;
 		}
-		if (web) {
-			b.fallDistance = 0;
-			vx *= 0;
-			vz *= 0;
-			vy = 0;
-		}
-		// arena bounds
+		if (web) b.fallDistance = 0;
+		double friction = b.onGround ? 0.546 : 0.91;
+		vx *= friction;
+		vz *= friction;
 		np = new Vec3d(Math.max(-30, Math.min(30, np.x())), np.y(), Math.max(-30, Math.min(30, np.z())));
 		b.pos = np;
 		b.vel = new Vec3d(vx, vy, vz);
@@ -424,6 +429,7 @@ public final class DuelSim {
 			usingId = null;
 			useTicks = 0;
 		}
+		me.usingItem = usingId != null;
 		me.blockingFor = shieldUse ? me.blockingFor + 1 : 0;
 		me.blocking = me.blockingFor >= 5;
 		if (in.useOnce()) {
@@ -570,6 +576,7 @@ public final class DuelSim {
 				foeEating = 0;
 				count("foe:ate gapple", result.outcomes);
 			}
+			foe.usingItem = true;
 			move(foe, dir, true, false, false);
 			return;
 		}
@@ -582,10 +589,12 @@ public final class DuelSim {
 				foeEating = 0;
 				count("foe:ate gapple", result.outcomes);
 			}
+			foe.usingItem = true;
 			move(foe, dir.scale(-1), true, false, false);
 			return;
 		}
 		foeEating = 0;
+		foe.usingItem = false;
 		switch (style) {
 			case KITER -> {
 				Vec3d side = new Vec3d(-dir.z(), 0, dir.x()).scale((tick / 30) % 2 == 0 ? 1 : -1);

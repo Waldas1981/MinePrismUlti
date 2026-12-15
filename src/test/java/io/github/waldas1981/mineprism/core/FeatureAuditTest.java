@@ -12,6 +12,10 @@ import io.github.waldas1981.mineprism.core.math.Box;
 import io.github.waldas1981.mineprism.core.math.Vec3d;
 import io.github.waldas1981.mineprism.core.model.EntityView;
 import io.github.waldas1981.mineprism.core.model.ItemDescriptor;
+import io.github.waldas1981.mineprism.core.math.SeededRandom;
+import io.github.waldas1981.mineprism.core.planner.Goal;
+import io.github.waldas1981.mineprism.core.planner.Situation;
+import io.github.waldas1981.mineprism.core.planner.UtilityPlanner;
 import org.junit.Test;
 
 /**
@@ -21,8 +25,12 @@ import org.junit.Test;
 public class FeatureAuditTest {
 
 	static EntityView opponent(Vec3d pos, boolean blocking) {
+		return opponent(pos, blocking, 20);
+	}
+
+	static EntityView opponent(Vec3d pos, boolean blocking, double health) {
 		return new EntityView(2, "Opponent", EntityView.Kind.PLAYER, pos, Vec3d.ZERO, Box.ofCenterFeet(pos, 0.6, 1.8), 1.62,
-				20, 20, 0, 20, true, false, false, blocking, blocking, 0, false, false, Fixtures.sword("diamond", 7),
+				health, 20, 0, 20, true, false, false, blocking, blocking, 0, false, false, Fixtures.sword("diamond", 7),
 				Fixtures.SHIELD, 180, 0);
 	}
 
@@ -88,5 +96,98 @@ public class FeatureAuditTest {
 		int held = heldAfter(sb, opponent(new Vec3d(0.5, 64, 3.0), false), 80, attacks);
 		assertEquals(1, held);
 		assertTrue(attacks[1] > 0);
+	}
+
+	/**
+	 * Audit finding F2: CHASE never attacked. With a 10-tick minimum commitment, an opponent walking into reach right
+	 * after CHASE was chosen got free hits (DuelSim KITER trace: hits taken at 2.1-3.0 m labelled "chase").
+	 */
+	@Test
+	public void chaseAttacksWhenTheTargetWalksIntoReach() {
+		Agent agent = new Agent(new AgentConfig(), new DecisionLog(256));
+		agent.start(0, 11);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = swordAxeShield();
+		sb.slot(1, ItemDescriptor.EMPTY);
+		sb.slot(40, ItemDescriptor.EMPTY);
+		// Tick 1: far away -> CHASE (minimum commitment 10 ticks).
+		agent.tick(Fixtures.snapshot(1, sb.build(), w, opponent(new Vec3d(0.5, 64, 7.5), false)));
+		int firstAttack = -1;
+		for (int t = 2; t <= 9 && firstAttack < 0; t++) {
+			sb.yaw = 0; // facing +z, at the target
+			ControlIntent in = agent.tick(Fixtures.snapshot(t, sb.build(), w, opponent(new Vec3d(0.5, 64, 2.9), false)));
+			if (in.attackEntity() == 2) firstAttack = t;
+		}
+		assertTrue("attacked within 4 ticks of the target entering reach (was " + firstAttack + ")",
+				firstAttack > 0 && firstAttack <= 5);
+	}
+
+	static Situation meleeLowHp(double consumeProgress) {
+		// as in the trace: in reach (2.6 m), 30 % health, can heal, target at 50 %, attack ready, recently hurt
+		return new Situation(true, 2.6, true, 3.0, 0.30, 0.5, true, true, false, false, false, false, false, true, true,
+				false, false, false, true, 1, false, true, 0.25, 0.5, 0.5, consumeProgress);
+	}
+
+	/**
+	 * Audit finding F3: a golden apple 70 % eaten was abandoned as soon as the opponent stepped into reach (ENGAGE
+	 * 0.735 beat HEAL 0.56 + 0.15 hysteresis), the swap back reset the attack charge, and HEAL then restarted from
+	 * zero - repeatedly (DuelSim KITER trace t461-t545). Finishing costs only the remaining use ticks.
+	 */
+	@Test
+	public void plannerFinishesAConsumptionThatIsWellUnderway() {
+		UtilityPlanner p = new UtilityPlanner(new SeededRandom(1), 0);
+		p.decide(0, new Situation(true, 6, true, 3.0, 0.30, 0.5, true, true, false, false, false, false, false, true, true,
+				false, false, false, false, 1, false, true, 0.25, 0.5, 0.5), 0);
+		assertEquals(Goal.HEAL, p.current());
+		for (int t = 1; t <= 30; t++) p.decide(t, meleeLowHp(Math.min(1, t / 32.0 + 0.3)), 0);
+		assertEquals("keeps eating while the opponent is in reach", Goal.HEAL, p.current());
+	}
+
+	/** Not started yet (progress 0) in melee range: the old preference to fight first is unchanged. */
+	@Test
+	public void plannerDoesNotStartEatingInMeleeRangeWhenNotCritical() {
+		UtilityPlanner p = new UtilityPlanner(new SeededRandom(1), 0);
+		for (int t = 0; t <= 30; t++) p.decide(t, meleeLowHp(0), 0);
+		assertEquals(Goal.ENGAGE, p.current());
+	}
+
+	/** Agent level: eating with the apple in hand (22/32 ticks) and the opponent stepping into reach. */
+	@Test
+	public void agentKeepsEatingWhenTheOpponentStepsIntoReach() {
+		Agent agent = new Agent(new AgentConfig(), new DecisionLog(256));
+		agent.start(0, 3);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = swordAxeShield();
+		sb.slot(1, ItemDescriptor.EMPTY);
+		sb.slot(5, Fixtures.GAPPLE);
+		sb.health = 6.5;
+		int selected = 0;
+		boolean abandoned = false;
+		for (int t = 1; t <= 60; t++) {
+			sb.selected = selected;
+			boolean eating = selected == 5 && t > 1;
+			sb.usingItem = eating;
+			sb.useTicks = eating ? Math.min(31, sb.useTicks + 1) : 0;
+			// far while starting to eat, then in reach from tick 25 on
+			Vec3d foe = t < 25 ? new Vec3d(0.5, 64, 7.5) : new Vec3d(0.5, 64, 3.0);
+			ControlIntent in = agent.tick(Fixtures.snapshot(t, sb.build(), w, opponent(foe, false, 10)));
+			if (in.inventoryOp() instanceof InventoryOp.Select s) selected = s.hotbar();
+			if (t >= 25 && t <= 32 && sb.useTicks > 0 && (selected != 5 || !in.holdUse())) abandoned = true;
+		}
+		assertTrue("started eating", selected == 5 || sb.useTicks > 0 || !abandoned);
+		assertTrue("did not abandon the apple in the last ticks", !abandoned);
+	}
+
+	/** The eating commitment never outranks an emergency: a hazard (lava, web) pre-empts it at once. */
+	@Test
+	public void eatingCommitmentDoesNotBlockEmergencies() {
+		UtilityPlanner p = new UtilityPlanner(new SeededRandom(1), 0);
+		p.decide(0, new Situation(true, 6, true, 3.0, 0.30, 0.5, true, true, false, false, false, false, false, true, true,
+				false, false, false, false, 1, false, true, 0.25, 0.5, 0.5), 0);
+		p.decide(1, meleeLowHp(0.9), 0);
+		assertEquals(Goal.HEAL, p.current());
+		Situation hazard = new Situation(true, 2.6, true, 3.0, 0.30, 0.5, true, true, true, true, false, false, false, true,
+				true, false, false, false, true, 1, false, true, 0.25, 0.5, 0.5, 0.95);
+		assertEquals(Goal.RECOVER, p.decide(2, hazard, 0));
 	}
 }

@@ -726,10 +726,13 @@ public final class Agent {
 			case BALANCED -> 0.5;
 			case DEFENSIVE -> 0.2;
 		};
+		// Audit F3: progress of a heal consumption under way (client-visible use ticks; 32 for apples, potions, food).
+		double consumeProgress = planner.current() == Goal.HEAL && using != null && s.usingItem()
+				? Math.max(0.05, Math.min(1.0, s.useTicks() / 32.0)) : 0;
 		return new Situation(hasTarget, dist, visible, s.entityReach(), hp, hasTarget ? Math.min(1, t.healthFraction()) : 0,
 				canHeal, healReady, hazard, s.inLava() || feetHazard(snap) || s.onFire(), fall, s.food() <= 6, ranged, ready,
 				s.hurtTime() > 0 || comboed, blocking, breaker, shield, attacking, enemies, invWork, true, config.retreatThreshold,
-				config.healThreshold, aggression);
+				config.healThreshold, aggression, consumeProgress);
 	}
 
 	private static boolean feetHazard(Snapshot snap) {
@@ -1113,6 +1116,9 @@ public final class Agent {
 		if (lastMace != null && lastMace.smashLikely()) return engage(snap, t, b);
 		double dist = t.pos().distanceTo(s.pos());
 		boolean visible = snap.world().lineOfSight(s.eye(), t.eye());
+		// Audit F2: the target is already in melee reach (e.g. it walked in during CHASE's minimum commitment).
+		// Walking on without swinging gave free hits away; fight exactly like ENGAGE does.
+		if (visible && t.box().distanceTo(s.eye()) <= s.entityReach()) return engage(snap, t, b);
 
 		// Ranged option at medium range.
 		boolean rangedKit = kit == KitMode.RANGED || kit == KitMode.MIXED;
