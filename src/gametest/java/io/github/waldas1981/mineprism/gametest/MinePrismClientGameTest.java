@@ -500,6 +500,47 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				ctl().stop("scenario done");
 			});
 
+			step("14 anti-mace dodge: begin");
+			// 14. A husk holding a mace drops from 19 blocks, 2 blocks to the side. The agent (no shield) must
+			// notice the falling mace after its reaction delay and run out of reach before the husk lands. The
+			// husk keeps its AI: mobs without AI do not fall.
+			arena(sp, context);
+			context.runOnClient(mc -> {
+				ctl().config().antiMace = true;
+				ctl().applyConfig();
+				check(ctl().start(mc) == null, "start failed");
+			});
+			context.waitTicks(3);
+			sp.getServer().runCommand("summon minecraft:husk 2.5 119 0.5 {PersistenceRequired:1b,Silent:1b,Tags:[\"mpmace\"]}");
+			sp.getServer().runCommand("item replace entity @e[tag=mpmace] weapon.mainhand with minecraft:mace");
+			context.runOnClient(mc -> t0[0] = ctl().tick());
+			double[] sep = {Double.NaN};
+			float[] hp14 = {0};
+			for (int i = 0; i < 120; i++) {
+				context.waitTicks(1);
+				boolean[] landed = new boolean[1];
+				context.runOnClient(mc -> {
+					for (Entity e : mc.level.entitiesForRendering()) {
+						if (e instanceof LivingEntity le && !(e instanceof Player) && e.getType().toString().contains("husk")
+								&& (le.onGround() || le.getY() < 101)) {
+							landed[0] = true;
+							sep[0] = Math.hypot(e.getX() - mc.player.getX(), e.getZ() - mc.player.getZ());
+							hp14[0] = mc.player.getHealth();
+						}
+					}
+				});
+				if (landed[0]) break;
+			}
+			context.runOnClient(mc -> {
+				String dodge = logLine("anti-mace:");
+				step("14 husk landed after " + (ctl().tick() - t0[0]) + " ticks, horizontal separation " + String.format("%.2f", sep[0])
+						+ ", health " + hp14[0] + "; " + dodge + "; " + ctl().agent().techniqueSummary());
+				check(!Double.isNaN(sep[0]), "husk never landed (log: " + lastLog(8) + ")");
+				check(dodge.startsWith("anti-mace: dodge"), "no anti-mace dodge decided (log: " + lastLog(8) + ")");
+				check(sep[0] >= 2.0, "agent still under the husk when it landed: separation " + sep[0]);
+				ctl().stop("scenario done");
+			});
+
 			context.runOnClient(mc -> {
 				step("profile " + ctl().profileSummary());
 				check(ctl().start(mc) == null, "restart before scenario 6 failed");
@@ -529,7 +570,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 18 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 19 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

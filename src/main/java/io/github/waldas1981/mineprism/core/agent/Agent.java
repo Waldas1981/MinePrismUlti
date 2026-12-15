@@ -83,6 +83,7 @@ public final class Agent {
 	private int wtapTicks;
 	private int stapTicks;
 	private final OpponentModel opponent = new OpponentModel();
+	private final io.github.waldas1981.mineprism.core.model.MotionTracker motion = new io.github.waldas1981.mineprism.core.model.MotionTracker();
 	private boolean swungAtTargetLastTick;
 	private int prevSelfHurt;
 	private int stunSlamPhase;
@@ -494,8 +495,9 @@ public final class Agent {
 		boolean noticingWeb = g == Goal.RECOVER && self.inWeb() && tick - webStuckSince < webReactDelay;
 		// Mace smash from above: dodge out of reach, or block with the shield, after a humanlike reaction delay.
 		AntiMace.Threat maceThreat = null;
+		List<EntityView> measured = motion.update(tick, snap.entities());
 		if (config.antiMace && !self.inWeb() && !self.inWater()) {
-			AntiMace.Threat seen = AntiMace.assess(self, snap.entities(), shieldReady(self), true, 0);
+			AntiMace.Threat seen = AntiMace.assess(self, measured, shieldReady(self), true, 0);
 			if (seen == null) {
 				maceThreatSince = Long.MIN_VALUE;
 			} else {
@@ -504,7 +506,7 @@ public final class Agent {
 					maceThreatDelay = rnd.rangeInt(config.reactionTicksMin, config.reactionTicksMax);
 				}
 				if (tick - maceThreatSince >= maceThreatDelay) {
-					maceThreat = AntiMace.assess(self, snap.entities(), shieldReady(self), true, 0);
+					maceThreat = AntiMace.assess(self, measured, shieldReady(self), true, 0);
 				}
 			}
 		}

@@ -258,6 +258,38 @@ public class MeleeTechniqueTest {
 				new Vec3d(1.0, 66.4, 0.5), new Vec3d(0, -0.15, 0), false, false, 0, mace(), false)), true, true, 2));
 	}
 
+	@Test
+	public void motionTrackerMeasuresFallsTheClientReportsAsStill() {
+		io.github.waldas1981.mineprism.core.model.MotionTracker mt = new io.github.waldas1981.mineprism.core.model.MotionTracker();
+		EntityView a = entity(5, EntityView.Kind.HOSTILE, new Vec3d(1.5, 90, 0.5), Vec3d.ZERO, false, false, 0, mace(), false);
+		EntityView b = entity(5, EntityView.Kind.HOSTILE, new Vec3d(1.5, 89.2, 0.5), Vec3d.ZERO, false, false, 0, mace(), false);
+		assertEquals(0, mt.update(1, List.of(a)).get(0).velocity().y(), EPS);
+		assertEquals(-0.8, mt.update(2, List.of(b)).get(0).velocity().y(), 1e-9);
+		// A gap in observations or a teleport does not produce a velocity.
+		EntityView c = entity(5, EntityView.Kind.HOSTILE, new Vec3d(30.5, 89.2, 0.5), Vec3d.ZERO, false, false, 0, mace(), false);
+		assertEquals(0, mt.update(3, List.of(c)).get(0).velocity().length(), EPS);
+		assertEquals(0, mt.update(5, List.of(b)).get(0).velocity().length(), EPS);
+	}
+
+	@Test
+	public void agentDodgesAMaceMobWhoseReportedVelocityIsZero() {
+		AgentConfig c = new AgentConfig();
+		c.reactionTicksMin = 0;
+		c.reactionTicksMax = 0;
+		Agent a = agent(c);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("diamond", 7));
+		double y = 90, vy = -0.6;
+		String label = "";
+		for (int t = 1; t <= 4 && !label.startsWith("anti-mace"); t++) {
+			EntityView mob = entity(5, EntityView.Kind.HOSTILE, new Vec3d(2.0, y, 0.5), Vec3d.ZERO, false, false, 0, mace(), false);
+			label = a.tick(Fixtures.snapshot(t, sb.build(), w, mob)).label();
+			vy = (vy - 0.08) * 0.98;
+			y += vy;
+		}
+		assertTrue(label, label.startsWith("anti-mace: dodge"));
+	}
+
 	// ------------------------------------------------------------------ agent integration
 
 	static Agent agent(AgentConfig c) {

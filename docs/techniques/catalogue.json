@@ -2644,7 +2644,9 @@
      "core.MeleeTechniqueTest#agentBlocksAMaceSmashWithTheShieldWhenBoxedIn",
      "core.MeleeTechniqueTest#agentFallsBackToShieldWhenEveryDodgeIsUnsafe"
     ],
-    "gametests": []
+    "gametests": [
+     "14 anti-mace dodge"
+    ]
    },
    "ambiguous": false,
    "meanings": [],
