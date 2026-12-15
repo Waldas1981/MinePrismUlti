@@ -462,6 +462,15 @@ Full results (W-L-D 131-29-0 over 160 matches):
 
 ## 3h. 1.2.0-beta.3 (pre-release): Techniques-tab states, cobweb fall clutch, trident throw
 
+Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismUlti/releases/tag/v1.2.0-beta.3>.
+- **Tag:** `v1.2.0-beta.3` on `864f3ce`. The Build workflow passed for that commit: unit tests, and
+  `MINEPRISM_GAMETEST_PASSED all 24 scenarios`.
+- **Jar:** `mineprism-ulti-1.2.0-beta.3.jar`, 461850 bytes, built by the release workflow.
+- **Local copy:** the jar exported earlier from `b249cc4` has SHA-256
+  `1c6acac8d04cda42ba4d501ae24e6aec9f2cdaa2bc9a97d5d9b2094628da523c`. That commit differs from the tag only in
+  README and docs, and the size matches. The release assets could not be downloaded from this sandbox, so the
+  hashes were not compared; the attached `.sha256` is authoritative.
+
 **Real client (CI run 49634831684, `175b14c`): all game-test scenarios passed, including the new 12b.** Unit tests 181/0.
 - **12b Nether: cobweb clutch.** The agent fell 16 blocks in the Nether holding 4 cobwebs and a water bucket. It
   did not use the bucket (water evaporates) and placed a web on the landing block: "landed in web=1 web block at
