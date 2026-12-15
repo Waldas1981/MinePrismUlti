@@ -47,7 +47,7 @@ public final class ActionApplier {
 
 	/** true: the view moves every frame toward each tick's rotation; false: legacy, set once per tick. */
 	public void setFrameAim(boolean on) {
-		if (!on && frameAim) camera.stop();
+		if (!on && frameAim) camera.forget();
 		frameAim = on;
 	}
 
@@ -67,8 +67,8 @@ public final class ActionApplier {
 				p.setYRot((float) intent.rotation().yaw());
 				p.setXRot((float) Math.max(-90, Math.min(90, intent.rotation().pitch())));
 			}
-		} else {
-			camera.stop();
+		} else if (frameAim) {
+			camera.idle(p);
 		}
 		if (intent.respawn() && p.isDeadOrDying()) {
 			p.respawn();
@@ -105,7 +105,7 @@ public final class ActionApplier {
 
 	/** Releases every input the agent may hold and restores the keyboard input. Safe to call repeatedly. */
 	public void release(Minecraft mc) {
-		camera.stop();
+		camera.forget();
 		input.set(ControlIntent.NEUTRAL);
 		if (holdingUse) {
 			mc.options.keyUse.setDown(false);

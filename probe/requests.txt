@@ -46,3 +46,11 @@ grep (SHIELD|TOTEM_OF_UNDYING|GOLDEN_APPLE)\s*=.*registerItem net/minecraft/worl
 grep (blocksAttacks|BlocksAttacks\() net/minecraft/world/item/Items.java
 grep (GOLDEN_APPLE|ENCHANTED_GOLDEN_APPLE|consumeSeconds) net/minecraft/world/item/component/Consumables.java
 src net.minecraft.world.entity.player.Player (attack\(|sweepAttack|crit|knockback|PLAYER_ATTACK|isSprinting|getAttackStrengthScale) 2
+# --- round 15: how other players' swings reach the client in 26.3; shield sounds; projectile owner on the client
+grep (ClientboundAnimatePacket\(|Swing\w*Packet\(|SwingAnimation\.) net/minecraft/
+list net/minecraft/network/protocol/game/Clientbound\w*(Swing|Animate|Attack)\w*
+src net.minecraft.world.entity.LivingEntity (void\sswing|swingTime|attackAnim|SwingAnimation|getAttackAnim|swinging) 4
+src net.minecraft.client.multiplayer.ClientPacketListener (Swing|swing|handleAnimate) 8
+src net.minecraft.world.item.Items (SHIELD\s=|new\sBlocksAttacks|SHIELD_BLOCK|SHIELD_BREAK|ITEM_BREAK) 10
+src net.minecraft.world.entity.projectile.Projectile (getOwner|recreateFromPacket|getAddEntityPacket|ownerId|setOwner) 4
+src net.minecraft.world.entity.LivingEntity (breakItem|ITEM_BREAK|entityEventForEquipmentBreak|playSound\(.*BREAK) 3

@@ -39,14 +39,22 @@ public final class CameraDriver {
 		framedThisTick = false;
 	}
 
-	/** Per-frame update; a no-op unless a segment is active. */
+	/**
+	 * Per-frame update. Foreign rotation is noted on every frame (also while idle, so mouse look is detected when the
+	 * agent is not aiming); the view is only moved while a segment is active.
+	 */
 	public void onFrame(Minecraft mc) {
 		LocalPlayer p = mc.player;
-		if (!driving || p == null || mc.isPaused()) return;
+		if (p == null || mc.isPaused()) return;
+		if (Float.isNaN(lastYaw)) {
+			lastYaw = p.getYRot();
+			lastPitch = p.getXRot();
+		}
 		if (noteForeign(p)) {
 			driving = false; // someone else turned the view: respect it until the next tick
 			return;
 		}
+		if (!driving) return;
 		double[] r = aim.sample(System.nanoTime());
 		if (r == null) return;
 		write(p, r[0], r[1]);
@@ -54,11 +62,30 @@ public final class CameraDriver {
 		frames++;
 	}
 
-	/** Stops driving (agent paused/stopped, world change). */
+	/**
+	 * Stops moving the view (the agent has no look target this tick) but keeps watching for rotation made by
+	 * someone else, so manual mouse look is still reported.
+	 */
 	public void stop() {
 		driving = false;
 		aim.reset();
+	}
+
+	/** Stops and forgets the reference view (agent paused/stopped, frame aim switched off, world change). */
+	public void forget() {
+		stop();
 		lastYaw = lastPitch = Float.NaN;
+		foreignDegrees = 0;
+	}
+
+	/** Starts watching from the current view without moving it (used when the agent has no look target). */
+	public void idle(LocalPlayer p) {
+		noteForeign(p);
+		stop();
+		if (Float.isNaN(lastYaw)) {
+			lastYaw = p.getYRot();
+			lastPitch = p.getXRot();
+		}
 	}
 
 	/** Degrees of rotation made by someone else since the last call (mouse or server). */
