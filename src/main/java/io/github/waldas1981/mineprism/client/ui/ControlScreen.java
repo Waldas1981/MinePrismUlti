@@ -593,8 +593,8 @@ public final class ControlScreen extends Screen {
 			if (controller.scanReport() != null) out.add("Block scan: " + controller.scanReport().summary());
 			out.add("Last action: " + controller.lastAction());
 			long[] cam = controller.cameraCounters();
-			out.add(String.format("Camera: %s, %d frames over %d ticks (%d ticks without a frame)",
-					controller.config().frameAim ? "per-frame" : "per-tick", cam[0], cam[1], cam[2]));
+			out.add(String.format("Camera: %s, %d frames over %d ticks (%d ticks without a frame, %d finished at tick start)",
+					controller.config().frameAim ? "per-frame" : "per-tick", cam[0], cam[1], cam[2], cam[3]));
 			if (!controller.lastError().isEmpty()) out.add("Last error: " + controller.lastError());
 			out.add(trim("Profile: " + controller.profileSummary(), 110));
 			out.add(String.format("Placements verified %d, failed %d, recovered %d · shields disabled %d (observed) · combos %d",

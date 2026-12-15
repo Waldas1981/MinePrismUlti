@@ -487,6 +487,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> {
 				if (ctl().agent().webClutchesLanded() < 1) {
 					for (String tr : webTrace) step("12b trace " + tr);
+					step("12b camera counters " + java.util.Arrays.toString(ctl().cameraCounters()));
 					for (var e : ctl().log().recent(15)) step("12b log " + e.format());
 				}
 				boolean inWebBlock = mc.level.getBlockState(mc.player.blockPosition()).is(Blocks.COBWEB);

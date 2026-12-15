@@ -26,6 +26,7 @@ public final class FrameAim {
 	private long lastBegin = Long.MIN_VALUE;
 	private double tickNanos = DEFAULT_TICK_NANOS;
 	private boolean active;
+	private double shownT; // furthest point of this segment a frame has shown (0..1)
 
 	public void reset() {
 		active = false;
@@ -69,12 +70,14 @@ public final class FrameAim {
 		vp1 = p1 - p0;
 		start = now;
 		active = true;
+		shownT = 0;
 	}
 
 	/** Rotation to show at time {@code now}: {yaw, pitch}. Holds the target once the tick's time has passed. */
 	public double[] sample(long now) {
 		if (!active) return null;
 		double t = Math.min(1.0, Math.max(0.0, (now - start) / tickNanos));
+		shownT = Math.max(shownT, t);
 		double t2 = t * t, t3 = t2 * t;
 		double h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
 		double yaw = h00 * y0 + h10 * vy0 + h01 * y1 + h11 * vy1;
@@ -97,6 +100,19 @@ public final class FrameAim {
 		double t2 = t * t;
 		double d00 = 6 * t2 - 6 * t, d10 = 3 * t2 - 4 * t + 1, d01 = -6 * t2 + 6 * t, d11 = 3 * t2 - 2 * t;
 		return new double[] {d00 * y0 + d10 * vy0 + d01 * y1 + d11 * vy1, d00 * p0 + d10 * vp0 + d01 * p1 + d11 * vp1};
+	}
+
+	/**
+	 * The end of the current segment if no frame has shown it yet, else {@code null}. The agent decides each tick
+	 * from the view as it is at the start of that tick and assumes the previous tick's rotation was reached (actions
+	 * are sent from it). When the last frame of a tick came before the tick's time was up (low frame rate, or a
+	 * frame rendered right after the tick as in the client game test), the view would otherwise lag behind the
+	 * curve. The caller applies this at the start of the next tick: it is the point of the same continuous curve
+	 * that time has reached, so the next frame continues the curve; the remaining part of one tick's step is
+	 * bounded by the controller's speed limit, like the per-tick mode.
+	 */
+	public double[] pendingTarget() {
+		return active && shownT < 1.0 ? new double[] {y1, p1} : null;
 	}
 
 	/** End rotation of the current segment: {yaw, pitch}. */

@@ -365,6 +365,7 @@ public final class AgentController {
 		lastProcessedTick = tick;
 		try {
 			world.bind(mc.level, mc.player, config.allowWater, config.allowWebs);
+			if (config.frameAim) applier.camera().catchUp(mc.player); // view = last tick's chosen rotation
 			Snapshot snap = perception.capture(mc, tick, world);
 			long t1 = System.nanoTime();
 			perceiveProf.record(t1 - t0);

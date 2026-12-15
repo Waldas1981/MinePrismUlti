@@ -21,14 +21,34 @@ public final class CameraDriver {
 	private boolean framedThisTick;
 	private float lastYaw = Float.NaN, lastPitch = Float.NaN;
 	private double foreignDegrees;
-	private long frames, ticks, ticksWithoutFrames;
+	private long frames, ticks, ticksWithoutFrames, catchUps;
+
+	/**
+	 * Called at the start of each client tick, before perception reads the view: finishes the previous tick's
+	 * segment if no frame has shown its end yet (no frame at all, or only frames early in the tick), so the agent
+	 * decides and acts from the rotation it chose for that tick. Rotation made by someone else is respected.
+	 */
+	public void catchUp(LocalPlayer p) {
+		if (noteForeign(p)) {
+			driving = false;
+			return;
+		}
+		if (!driving) return;
+		if (!framedThisTick) ticksWithoutFrames++;
+		double[] t = aim.pendingTarget();
+		if (t != null) {
+			write(p, t[0], t[1]);
+			catchUps++;
+		}
+		framedThisTick = true; // the segment's end is shown now; beginTick must not count this tick again
+	}
 
 	/** Starts this tick's segment from the current view toward {@code toYaw/toPitch}. */
 	public void beginTick(LocalPlayer p, double toYaw, double toPitch) {
 		noteForeign(p);
 		if (driving && !framedThisTick) {
 			ticksWithoutFrames++;
-			double[] t = aim.target();
+			double[] t = aim.pendingTarget();
 			if (t != null) write(p, t[0], t[1]);
 		}
 		ticks++;
@@ -99,9 +119,9 @@ public final class CameraDriver {
 		return driving;
 	}
 
-	/** {frames driven, ticks, ticks in which no frame was driven} for the diagnostics tab. */
+	/** {frames driven, ticks, ticks in which no frame was driven, ticks that started by finishing the segment}. */
 	public long[] counters() {
-		return new long[] {frames, ticks, ticksWithoutFrames};
+		return new long[] {frames, ticks, ticksWithoutFrames, catchUps};
 	}
 
 	private boolean noteForeign(LocalPlayer p) {
