@@ -31,3 +31,18 @@ javap net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 src net.minecraft.client.renderer.GameRenderer (public void render|renderLevel|pick) 2
 src net.minecraft.client.Camera (setup\(|getViewYRot|getViewXRot|setRotation) 3
 src net.minecraft.client.player.LocalPlayer (swing\(|startUsingItem|getUseItemRemainingTicks|handleEntityEvent) 3
+# --- round 14: client-visible combat events (no spaces inside regexes: the tool splits on spaces)
+src net.minecraft.client.Minecraft (handleAccumulatedMovement|mouseHandler\.|gameRenderer\.render) 3
+src net.minecraft.world.entity.Entity (float\syRotO|float\sxRotO|void\sturn|baseTick|setOldPosAndRot|xRotO\s=) 3
+src net.minecraft.client.multiplayer.ClientPacketListener (handleSoundEvent|handleSoundEntityEvent|handleEntityEvent|case\s35|TOTEM|handleAnimate|handleAddEntity|handleDamageEvent|handleHurtAnimation) 8
+javap net.minecraft.network.protocol.game.ClientboundSoundPacket
+javap net.minecraft.network.protocol.game.ClientboundSoundEntityPacket
+javap net.minecraft.network.protocol.game.ClientboundEntityEventPacket
+javap net.minecraft.network.protocol.game.ClientboundAnimatePacket
+javap net.minecraft.network.protocol.game.ClientboundDamageEventPacket
+src net.minecraft.world.entity.LivingEntity (public\sboolean\sswinging|public\sint\sswingTime|public\sfloat\sattackAnim|oAttackAnim|getCurrentSwingDuration|void\sswing|updateSwingTime|hurtTime|invulnerableTime) 3
+grep (SHIELD_BLOCK|SHIELD_BREAK|TOTEM_USE|PLAYER_TELEPORT|GENERIC_EAT|GENERIC_DRINK|ENDER_PEARL_THROW|PLAYER_ATTACK_CRIT|PLAYER_ATTACK_SWEEP|PLAYER_ATTACK_KNOCKBACK|PLAYER_ATTACK_STRONG|PLAYER_ATTACK_WEAK|PLAYER_ATTACK_NODAMAGE|SPLASH_POTION_THROW|SPLASH_POTION_BREAK|WIND_CHARGE_THROW|END_CRYSTAL|BUCKET_EMPTY\b|MACE_SMASH)\w*\s*= net/minecraft/sounds/SoundEvents.java
+grep (SHIELD|TOTEM_OF_UNDYING|GOLDEN_APPLE)\s*=.*registerItem net/minecraft/world/item/Items.java
+grep (blocksAttacks|BlocksAttacks\() net/minecraft/world/item/Items.java
+grep (GOLDEN_APPLE|ENCHANTED_GOLDEN_APPLE|consumeSeconds) net/minecraft/world/item/component/Consumables.java
+src net.minecraft.world.entity.player.Player (attack\(|sweepAttack|crit|knockback|PLAYER_ATTACK|isSprinting|getAttackStrengthScale) 2
