@@ -83,7 +83,21 @@ public final class TechniqueCatalog {
 			String summary, List<String> prerequisites, List<String> steps, String timing, String version,
 			String benefits, String risks, List<String> counters, Evidence evidence, String confidence,
 			List<String> sources, Status status, Policy policy, List<String> code, List<String> tests,
-			List<String> gametests, boolean ambiguous, List<String> meanings, String notes) {
+			List<String> gametests, boolean ambiguous, List<String> meanings, String notes, List<String> combos,
+			String noComboReason, String toggle) {
+
+		/**
+		 * Kind of runtime switch: {@code "technique:<id>"} = the per-technique toggle stored in
+		 * {@code AgentConfig.disabledTechniques}; any other non-empty value = a boolean {@code AgentConfig} key (which may be
+		 * shared with other entries); empty = no separate switch.
+		 */
+		public boolean hasToggle() {
+			return !toggle.isEmpty();
+		}
+
+		public boolean perTechniqueToggle() {
+			return toggle.startsWith("technique:");
+		}
 
 		/** All searchable text, lower case. */
 		String haystack() {
@@ -100,6 +114,19 @@ public final class TechniqueCatalog {
 	public interface SourceTree {
 		/** Content of a repository-relative file, or null if it does not exist. */
 		String read(String relativePath);
+	}
+
+	/** Boolean config keys a catalogue entry may name as its switch. */
+	static final Set<String> CONFIG_KEYS = booleanConfigKeys();
+
+	private static Set<String> booleanConfigKeys() {
+		Set<String> out = new HashSet<>();
+		java.util.Properties p = new io.github.waldas1981.mineprism.core.config.AgentConfig().toProperties();
+		for (String k : p.stringPropertyNames()) {
+			String v = p.getProperty(k);
+			if (v.equals("true") || v.equals("false")) out.add(k);
+		}
+		return out;
 	}
 
 	private final Map<String, Technique> byId = new LinkedHashMap<>();
@@ -133,7 +160,8 @@ public final class TechniqueCatalog {
 						str(t.get("confidence")), strings(t.get("sources")), Status.parse(str(t.get("status"))),
 						Policy.parse(t.get("policy") == null ? "allowed" : str(t.get("policy"))),
 						strings(impl.get("code")), strings(impl.get("tests")), strings(impl.get("gametests")),
-						Boolean.TRUE.equals(t.get("ambiguous")), strings(t.get("meanings")), str(t.get("notes")));
+						Boolean.TRUE.equals(t.get("ambiguous")), strings(t.get("meanings")), str(t.get("notes")),
+						strings(t.get("combos")), str(t.get("noComboReason")), str(t.get("toggle")));
 				if (c.byId.containsKey(id)) c.loadProblems.add("duplicate id " + id);
 				c.byId.put(id, tech);
 			} catch (IllegalArgumentException ex) {
@@ -283,6 +311,16 @@ public final class TechniqueCatalog {
 				for (String label : t.gametests()) {
 					if (gt == null || !gt.contains(label)) p.add(w + "game test step '" + label + "' not found");
 				}
+			}
+			if (t.combos().isEmpty() && t.noComboReason().isBlank())
+				p.add(w + "needs at least one combo or a noComboReason");
+			if (lvl >= Status.IMPLEMENTED.ordinal() && t.combos().isEmpty() && !t.noComboReason().equals("standalone behaviour"))
+				p.add(w + "implemented entries need a combo (or noComboReason 'standalone behaviour')");
+			if (t.perTechniqueToggle()) {
+				if (!t.toggle().equals("technique:" + t.id())) p.add(w + "per-technique toggle must be technique:" + t.id());
+				if (lvl < Status.IMPLEMENTED.ordinal()) p.add(w + "a toggle on an unimplemented entry would be a dead control");
+			} else if (t.hasToggle() && !CONFIG_KEYS.contains(t.toggle())) {
+				p.add(w + "toggle '" + t.toggle() + "' is not a boolean AgentConfig key");
 			}
 			for (String src : t.sources()) {
 				if (!(src.startsWith("https://") || src.startsWith("probe:") || src.startsWith("docs/")))

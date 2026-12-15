@@ -383,7 +383,17 @@ public final class FightMemory {
 	}
 
 	/** Everything we hold about this opponent, observed facts first, then estimates; expired estimates dropped. */
-	public List<Fact> facts(long tick) {
+	/** Compact one-line summary of the current facts (diagnostics). */
+	public String summary(long tick) {
+		List<Fact> f = facts(tick);
+		if (f.isEmpty()) return "nothing observed yet";
+		StringBuilder b = new StringBuilder();
+		for (Fact x : f) b.append(b.length() == 0 ? "" : "; ").append(x.key()).append(' ').append(x.text())
+				.append(x.source() == Source.OBSERVED ? "" : " (est.)");
+		return b.toString();
+	}
+
+		public List<Fact> facts(long tick) {
 		List<Fact> out = new ArrayList<>();
 		if (swingsSeen > 0) out.add(new Fact("swings", swingsSeen + " seen, " + whiffsSeen + " judged misses", Source.OBSERVED,
 				1.0, lastSwing, Long.MAX_VALUE));

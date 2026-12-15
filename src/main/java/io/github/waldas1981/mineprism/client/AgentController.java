@@ -195,7 +195,12 @@ public final class AgentController {
 		saveConfig();
 	}
 
-	public boolean saveConfig() {
+	/** The config file on disk (settings, including technique switches, persist here). */
+	public java.nio.file.Path configFile() {
+		return store.file();
+	}
+
+		public boolean saveConfig() {
 		return store.save(config);
 	}
 
@@ -304,6 +309,8 @@ public final class AgentController {
 	/** Called from {@code ClientTickEvents.START_CLIENT_TICK}. */
 	public void onClientTick(Minecraft mc) {
 		tick++;
+		io.github.waldas1981.mineprism.client.perception.CombatEvents.beginTick(tick);
+		if (agent.state() != Agent.State.RUNNING) io.github.waldas1981.mineprism.client.perception.CombatEvents.clear();
 		if (mc.level != lastLevel) {
 			lastLevel = mc.level;
 			onLevelChange(mc);
@@ -362,6 +369,12 @@ public final class AgentController {
 			long t1 = System.nanoTime();
 			perceiveProf.record(t1 - t0);
 			lastSnapshot = snap;
+			if (config.useOpenings) {
+				io.github.waldas1981.mineprism.client.perception.CombatEvents.scanProjectiles(mc.level, mc.player);
+				io.github.waldas1981.mineprism.client.perception.CombatEvents.drain(agent::observe);
+			} else {
+				io.github.waldas1981.mineprism.client.perception.CombatEvents.clear();
+			}
 			ControlIntent intent = agent.tick(snap);
 			long t2 = System.nanoTime();
 			decideProf.record(t2 - t1);

@@ -241,6 +241,40 @@ public class OpeningsTest {
 	}
 
 	@Test
+	public void potionPunishOnlyNearThemAndBriefly() {
+		FightMemory m = new FightMemory();
+		SelfView s = self(20, 0);
+		EntityView t = foe(3);
+		m.onEvent(new CombatEvent(100, CombatEvent.Kind.POTION_THROWN, -1, t.eye(), new Vec3d(0, -0.2, 0)), t, s);
+		Opening o = find(eval(101, s, t, m, 0, 0, 0, 5), Openings.POTION);
+		assertEquals(Act.PRESS, o.act());
+		assertTrue(o.confidence() < 0.6);
+		assertNull("no universal window: gone after a few ticks", find(eval(110, s, t, m, 0, 0, 0, 5), Openings.POTION));
+		FightMemory far = new FightMemory();
+		far.onEvent(new CombatEvent(100, CombatEvent.Kind.POTION_THROWN, -1, new Vec3d(30, 64, 30), Vec3d.ZERO), t, s);
+		assertNull("someone else's potion", find(eval(101, s, t, far, 0, 0, 0, 5), Openings.POTION));
+	}
+
+	@Test
+	public void forceGappleNeedsMidHealthAndOurSafety() {
+		FightMemory m = new FightMemory();
+		EntityView mid = foe(2.5, 10, true, false, false, ItemDescriptor.EMPTY, ItemDescriptor.EMPTY, Vec3d.ZERO);
+		assertEquals(Act.PRESS, find(eval(5, self(20, 0), mid, m, 0, 0, 0, 5), Openings.FORCE_GAPPLE).act());
+		assertNull("we are low", find(eval(5, self(8, 0), mid, m, 0, 0, 0, 5), Openings.FORCE_GAPPLE));
+		assertNull("they are healthy", find(eval(5, self(20, 0), foe(2.5), m, 0, 0, 0, 5), Openings.FORCE_GAPPLE));
+		EntityView eating = foe(2.5, 10, true, false, true, Fixtures.GAPPLE, ItemDescriptor.EMPTY, Vec3d.ZERO);
+		m.observe(4, eating, self(20, 0));
+		assertNull("already eating", find(eval(5, self(20, 0), eating, m, 0, 0, 0, 5), Openings.FORCE_GAPPLE));
+	}
+
+	@Test
+	public void forceCrystalHasNoDetector() {
+		FightMemory m = new FightMemory();
+		for (Opening o : eval(5, self(20, 0), foe(2.5, 6, true, false, false, ItemDescriptor.EMPTY, ItemDescriptor.EMPTY, Vec3d.ZERO), m,
+				0, 8, 0.6, 9)) assertTrue(o.id() != Openings.FORCE_CRYSTAL);
+	}
+
+	@Test
 	public void competingOpeningsAreOrderedByConfidence() {
 		FightMemory m = new FightMemory();
 		SelfView s = self(20, 0);

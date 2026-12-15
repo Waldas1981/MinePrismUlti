@@ -10,7 +10,8 @@
                                                       JUnit test TechniqueCatalogTest, which reads the real sources)
   python3 scripts/techniques.py md                    regenerate docs/techniques/catalogue.md
 
-Offline, standard library only. The mod never reads this file at runtime.
+Offline, standard library only. The mod bundles this file (assets/mineprism/catalogue.json) for the in-game
+Techniques tab; it only reads it, never writes it.
 """
 import argparse
 import json
@@ -154,6 +155,10 @@ def markdown(doc):
                 summ += " Meanings: " + "; ".join(t["meanings"]).replace("|", "\\|")
             if t.get("notes"):
                 summ += " — " + t["notes"].replace("|", "\\|")
+            if t.get("combos"):
+                summ += " <br>Combos: " + "; ".join(t["combos"]).replace("|", "\\|")
+            if t.get("toggle"):
+                summ += " <br>Switch: `" + t["toggle"] + "`"
             out.append("| %s | %s | %s / %s | %s |" % (name, t["status"], t["evidence"], t["confidence"], summ))
         out.append("")
     return "\n".join(out)
@@ -194,7 +199,7 @@ def main():
             "steps": [], "timing": "", "version": "", "benefits": "", "risks": "", "counters": [],
             "evidence": "unresolved", "confidence": "none", "sources": [], "status": "catalogued", "policy": "allowed",
             "implementation": {"code": [], "tests": [], "gametests": []}, "ambiguous": False, "meanings": [],
-            "notes": ns.note})
+            "notes": ns.note, "combos": [], "noComboReason": "not implemented", "toggle": ""})
         save(doc)
         print("added " + tid + " (catalogued, unresolved); run `md` to refresh the Markdown view")
     elif ns.cmd == "validate":

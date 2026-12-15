@@ -301,7 +301,12 @@ public final class Agent {
 		if (e != null && pendingEvents.size() < 256) pendingEvents.add(e);
 	}
 
-	public io.github.waldas1981.mineprism.core.model.FightMemory fightMemory() {
+	/** Tick of the last decision. */
+	public long lastTick() {
+		return tick;
+	}
+
+		public io.github.waldas1981.mineprism.core.model.FightMemory fightMemory() {
 		return memory;
 	}
 

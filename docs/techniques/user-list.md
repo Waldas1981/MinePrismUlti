@@ -116,6 +116,30 @@ Elytra flight, TNT/Cart, Bridging and Clicking have **no behaviour** (catalogue 
 | 79 | Shield "stealth nerf" | `claim-shield-stealth-nerf` | researched (unconfirmed) |
 | 80 | Sculk / terrain | `hazard-aware-pathing` (terrain), sculk not modelled | partial |
 
+## Timing and resource tactics (second list, numbered 56–70 in that request)
+
+These numbers belong to the later "timing and resource tactics" request and are **not** the same as #56–#70 in the
+table above. Each one detects, verifies the opening, acts and confirms (`core/tactics/Openings`,
+`core/model/FightMemory`). An opening is never treated as guaranteed. Research: `docs/research/timing-tactics.md`.
+
+| # | Name in the list | Catalogue id | Status |
+|---|---|---|---|
+| 56 | Punish their whiff | `whiff-punish` | tested-unit (sim + unit). Real-client swing capture is in gametest 17 |
+| 57 | Land timing (crit/KB) | `land-timing` | tested-unit |
+| 58 | Punish gapple | `gapple-punish` | tested-unit |
+| 59 | Pearl follow | `pearl-follow` | tested-unit. The landing prediction ignores blocks |
+| 60 | Block timing | `block-timing` | tested-unit |
+| 61 | Strafe intercept | `strafe-intercept` | tested-unit (heuristic, low confidence) |
+| 62 | Cooldown read | `cooldown-read` | tested-unit (estimate) |
+| 63 | Shield-disable follow-up | `shield-disable-follow-up` | tested-unit |
+| 64 | Totem follow-up | `totem-follow-up` | tested-unit + agent test. Event capture is in gametest 17 |
+| 65 | Potion punish | `potion-punish` | tested-unit |
+| 66 | Force pearl | `force-pearl` | tested-unit |
+| 67 | Force crystal | `force-crystal` | **not implemented**: no detector (mechanic verified only) |
+| 68 | Force gapple | `force-gapple` | tested-unit |
+| 69 | Force totem | `force-totem` | tested-unit |
+| 70 | Force their WC | `force-wc` | **unresolved**: wind charge or water clutch? Asked, not guessed |
+
 ## Other sections of the list (headings only)
 
 - **Specifics:** Density vs Breach split at 7 blocks (`mace-density-breach`, our model uses the probe-verified

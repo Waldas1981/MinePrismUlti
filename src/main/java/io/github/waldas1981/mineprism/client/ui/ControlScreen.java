@@ -2,6 +2,8 @@ package io.github.waldas1981.mineprism.client.ui;
 
 import io.github.waldas1981.mineprism.client.AgentController;
 import io.github.waldas1981.mineprism.core.agent.Agent;
+import io.github.waldas1981.mineprism.core.catalog.TechniqueCatalog;
+import io.github.waldas1981.mineprism.core.catalog.TechniqueSwitches;
 import io.github.waldas1981.mineprism.core.config.AgentConfig;
 import io.github.waldas1981.mineprism.core.diag.DecisionLog;
 import io.github.waldas1981.mineprism.core.model.EntityView;
@@ -24,8 +26,20 @@ import net.minecraft.network.chat.Component;
  */
 public final class ControlScreen extends Screen {
 	private enum Tab {
-		CONTROL, COMBAT, TECHNIQUE, TACTICS, HUMAN, LIMITS, DIAGNOSTICS
+		CONTROL, COMBAT, TECHNIQUE, TACTICS, CATALOGUE, HUMAN, LIMITS, DIAGNOSTICS
 	}
+
+	/** Which entries the catalogue tab lists. */
+	private enum Filter {
+		ALL, TESTED, UNTESTED, UNAVAILABLE, BLOCKED
+	}
+
+	private static final int CAT_ROWS = 6;
+	private static TechniqueCatalog catalogue;
+	private static String catalogueError = "";
+	private static int catPage;
+	private static Filter catFilter = Filter.ALL;
+	private static String catSelected = "";
 
 	private static Tab lastTab = Tab.CONTROL;
 	private final AgentController controller;
@@ -40,7 +54,26 @@ public final class ControlScreen extends Screen {
 		this.parent = parent;
 	}
 
-	private AgentConfig cfg() {
+	/** Makes the next opened panel show the named tab (e.g. "CATALOGUE"); unknown names are ignored. */
+	public static void selectTab(String name) {
+		for (Tab t : Tab.values()) if (t.name().equalsIgnoreCase(name)) lastTab = t;
+	}
+
+	/** Loads the bundled technique catalogue; returns null and sets {@link #catalogueError()} on failure. */
+	public static TechniqueCatalog bundledCatalogue() {
+		return catalogue();
+	}
+
+	public static String catalogueError() {
+		return catalogueError;
+	}
+
+	/** Selects a catalogue entry for the details view. */
+	public static void selectTechnique(String id) {
+		catSelected = id == null ? "" : id;
+	}
+
+		private AgentConfig cfg() {
 		return controller.config();
 	}
 
@@ -68,6 +101,7 @@ public final class ControlScreen extends Screen {
 			case COMBAT -> initCombat(l);
 			case TECHNIQUE -> initTechnique(l);
 			case TACTICS -> initTactics(l);
+			case CATALOGUE -> initCatalogue(l);
 			case HUMAN -> initHuman(l);
 			case LIMITS -> initLimits(l);
 			case DIAGNOSTICS -> initDiagnostics(l);
@@ -259,6 +293,145 @@ public final class ControlScreen extends Screen {
 		l.y += 24;
 	}
 
+	private static TechniqueCatalog catalogue() {
+		if (catalogue == null && catalogueError.isEmpty()) {
+			try (java.io.InputStream in = ControlScreen.class.getResourceAsStream("/assets/mineprism/catalogue.json")) {
+				if (in == null) throw new java.io.IOException("catalogue.json missing from the mod jar");
+				catalogue = TechniqueCatalog.parse(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+			} catch (java.io.IOException | RuntimeException e) {
+				catalogueError = e.getMessage() == null ? e.toString() : e.getMessage();
+			}
+		}
+		return catalogue;
+	}
+
+	private List<TechniqueCatalog.Technique> catalogueEntries() {
+		TechniqueCatalog c = catalogue();
+		if (c == null) return List.of();
+		java.util.ArrayList<TechniqueCatalog.Technique> out = new java.util.ArrayList<>();
+		for (TechniqueCatalog.Technique t : c.all()) {
+			TechniqueSwitches.Shown s = TechniqueSwitches.shown(t);
+			if (catFilter == Filter.ALL || s.name().equals(catFilter.name())) out.add(t);
+		}
+		return out;
+	}
+
+	/**
+	 * Technique catalogue: every entry with its honest status; a switch only where it changes real behaviour (the
+	 * per-technique toggle of an opening, or the config key the behaviour reads). Details of the selected entry are
+	 * drawn below the list.
+	 */
+	private void initCatalogue(Layout l) {
+		toggle(l, "option.mineprism.useOpenings", cfg().useOpenings, v -> {
+			cfg().useOpenings = v;
+			rebuildWidgets();
+		});
+		cycle(l, "option.mineprism.catalogueFilter", catFilter, Filter.values(), v -> {
+			catFilter = v;
+			catPage = 0;
+			rebuildWidgets();
+		});
+		List<TechniqueCatalog.Technique> list = catalogueEntries();
+		int pages = Math.max(1, (list.size() + CAT_ROWS - 1) / CAT_ROWS);
+		catPage = Math.max(0, Math.min(catPage, pages - 1));
+		int sw = 60;
+		for (int i = catPage * CAT_ROWS; i < Math.min(list.size(), (catPage + 1) * CAT_ROWS); i++) {
+			TechniqueCatalog.Technique t = list.get(i);
+			String label = trim(t.name(), 40) + "  [" + TechniqueSwitches.shown(t).label + "]";
+			Button row = Button.builder(Component.literal(label), b -> {
+				catSelected = t.id();
+				rebuildWidgets();
+			}).bounds(l.left, l.y, l.w - sw - 4, 20).build();
+			row.active = !t.id().equals(catSelected);
+			addRenderableWidget(row);
+			if (TechniqueSwitches.switchable(t)) {
+				boolean on = TechniqueSwitches.enabled(t, cfg());
+				Button sb = Button.builder(Component.translatable(on ? "options.on" : "options.off"), btn -> {
+					TechniqueSwitches.setEnabled(t, cfg(), !TechniqueSwitches.enabled(t, cfg()));
+					changed();
+					rebuildWidgets();
+				}).bounds(l.left + l.w - sw, l.y, sw, 20).build();
+				sb.setTooltip(Tooltip.create(Component.literal(TechniqueSwitches.switchLine(t, catalogue()))));
+				addRenderableWidget(sb);
+			} else {
+				Button none = Button.builder(Component.literal("-"), b -> {
+				}).bounds(l.left + l.w - sw, l.y, sw, 20).build();
+				none.active = false;
+				none.setTooltip(Tooltip.create(Component.literal(TechniqueSwitches.switchLine(t, catalogue()))));
+				addRenderableWidget(none);
+			}
+			l.y += 22;
+		}
+		Button prev = Button.builder(Component.literal("<"), b -> {
+			catPage--;
+			rebuildWidgets();
+		}).bounds(l.left, l.y, 40, 20).build();
+		prev.active = catPage > 0;
+		addRenderableWidget(prev);
+		Button next = Button.builder(Component.literal(">"), b -> {
+			catPage++;
+			rebuildWidgets();
+		}).bounds(l.left + 44, l.y, 40, 20).build();
+		next.active = catPage < pages - 1;
+		addRenderableWidget(next);
+		catPageLabel = (catPage + 1) + "/" + pages + " (" + list.size() + " entries)";
+		catPageLabelX = l.left + 90;
+		catPageLabelY = l.y + 6;
+		catDetailY = l.y + 26;
+		catDetailX = l.left;
+		catDetailW = l.w;
+		l.y += 24;
+	}
+
+	private String catPageLabel = "";
+	private int catPageLabelX, catPageLabelY, catDetailX, catDetailY, catDetailW;
+
+	private List<String> catalogueDetails() {
+		java.util.ArrayList<String> out = new java.util.ArrayList<>();
+		TechniqueCatalog c = catalogue();
+		if (c == null) {
+			out.add("Catalogue could not be loaded: " + catalogueError);
+			return out;
+		}
+		TechniqueCatalog.Technique t = c.get(catSelected);
+		if (t == null) {
+			out.add("Select a technique to see its description, conditions, combos and status.");
+			return out;
+		}
+		out.add(t.name() + " - " + TechniqueSwitches.statusLine(t));
+		out.add(t.summary());
+		out.add("Conditions: " + TechniqueSwitches.conditions(t));
+		out.add("Combos: " + TechniqueSwitches.combos(t));
+		out.add("Switch: " + TechniqueSwitches.switchLine(t, c));
+		if (!t.notes().isBlank()) out.add("Note: " + t.notes());
+		var stats = controller.agent().openingStats();
+		for (int id = io.github.waldas1981.mineprism.core.tactics.Openings.WHIFF; id <= io.github.waldas1981.mineprism.core.tactics.Openings.FORCE_TOTEM; id++) {
+			if (t.id().equals(io.github.waldas1981.mineprism.core.tactics.Openings.catalogId(id)) && stats.get(id) != null) {
+				var k = stats.get(id);
+				out.add(String.format("This session: detected %d, acted %d, confirmed %d, mean latency %.1f t", k.episodes,
+						k.actedEpisodes, k.confirmed, k.meanLatency()));
+			}
+		}
+		return out;
+	}
+
+	/** Greedy word wrap to {@code width} pixels. */
+	private List<String> wrap(String s, int width) {
+		java.util.ArrayList<String> out = new java.util.ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : s.split(" ")) {
+			String cand = line.length() == 0 ? word : line + " " + word;
+			if (this.font.width(cand) > width && line.length() > 0) {
+				out.add(line.toString());
+				line = new StringBuilder(word);
+			} else {
+				line = new StringBuilder(cand);
+			}
+		}
+		if (line.length() > 0) out.add(line.toString());
+		return out;
+	}
+
 	private void initHuman(Layout l) {
 		slider(l, "option.mineprism.aimMaxSpeed", 2, 180, 1, cfg().aimMaxSpeed, v -> cfg().aimMaxSpeed = v, "%.0f°/t");
 		slider(l, "option.mineprism.aimMaxAccel", 0.5, 60, 0.5, cfg().aimMaxAccel, v -> cfg().aimMaxAccel = v, "%.1f");
@@ -373,6 +546,18 @@ public final class ControlScreen extends Screen {
 				y += this.font.lineHeight + 1;
 			}
 		}
+		if (tab == Tab.CATALOGUE) {
+			g.text(this.font, catPageLabel, catPageLabelX, catPageLabelY, 0xFFE0E0E0, true);
+			int yy = catDetailY;
+			int maxY = this.height - 32;
+			for (String para : catalogueDetails()) {
+				for (String ln : wrap(para, catDetailW)) {
+					if (yy + this.font.lineHeight > maxY) break;
+					g.text(this.font, ln, catDetailX, yy, 0xFFE0E0E0, true);
+					yy += this.font.lineHeight + 1;
+				}
+			}
+		}
 		if (!message.isEmpty()) g.centeredText(this.font, message, this.width / 2, this.height - 40, msgColor);
 	}
 
@@ -402,6 +587,9 @@ public final class ControlScreen extends Screen {
 					ag.sources().confirmedCount(), ag.sources().failedCount(), ag.sources().recoveredCount(),
 					ag.shieldBreaker() == null ? 0 : ag.shieldBreaker().disables(), ag.combosDetected()));
 			out.add(trim("Techniques: " + ag.techniqueSummary(), 110));
+			out.add(trim("Openings: " + ag.openingStats().summary(), 110));
+			out.add(trim("Fight memory: " + ag.fightMemory().summary(controller.agent().lastTick()), 110));
+			out.add(trim("Events seen: " + io.github.waldas1981.mineprism.client.perception.CombatEvents.counts(), 110));
 			if (ag.targetId() >= 0 && ag.opponentModel().entityId() == ag.targetId()) {
 				out.add(trim(ag.opponentModel().summary() + " (estimates, 95% interval)", 110));
 			}

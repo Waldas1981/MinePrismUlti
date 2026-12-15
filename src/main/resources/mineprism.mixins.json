@@ -3,6 +3,7 @@
 	"package": "io.github.waldas1981.mineprism.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ClientPacketListenerMixin",
 		"MouseHandlerMixin"
 	],
 	"injectors": {

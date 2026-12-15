@@ -8,87 +8,95 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Status | Entries |
 |---|---|
-| catalogued | 10 |
+| catalogued | 11 |
 | researched | 15 |
-| mechanic-verified | 7 |
+| mechanic-verified | 8 |
 | implemented | 6 |
-| tested-unit | 27 |
+| tested-unit | 40 |
 | tested-client | 8 |
-| **total** | **73** |
+| **total** | **88** |
 
 ## sword-melee
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Full-charge hits (attack cooldown) | tested-client | code / high | Attack only when the attack-strength scale is high: damage is multiplied by 0.2 + 0.8*s^2, and crits and sprint-knockback need s > 0.9. |
-| Critical hit (falling hit) | tested-unit | code / high | x1.5 damage when the attacker is falling (fall distance > 0), airborne, not climbing, not in water, not sprinting, with s > 0.9. — Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1). |
+| Full-charge hits (attack cooldown) | tested-client | code / high | Attack only when the attack-strength scale is high: damage is multiplied by 0.2 + 0.8*s^2, and crits and sprint-knockback need s > 0.9. <br>Combos: charged -> strike -> w-tap/s-tap -> strafe while recharging |
+| Critical hit (falling hit) | tested-unit | code / high | x1.5 damage when the attacker is falling (fall distance > 0), airborne, not climbing, not in water, not sprinting, with s > 0.9. — Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1). <br>Combos: charged and in reach -> jump -> strike while falling (crit) -> land -> strafe <br>Switch: `useCrits` |
 | Sprint-crit state | mechanic-verified | code / medium | Keep the crit condition while moving fast: the sprint must be cancelled before the hit because sprinting players cannot crit. — Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check. |
-| W-tap (sprint reset) | tested-unit | code / high | Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback). — The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus. |
-| S-tap | tested-unit | code / medium | Briefly walk backwards after hitting to reset sprint and create spacing. — Config: useSTap. Otherwise W-tap. |
-| Hit-select | tested-unit | code / medium | Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade. — A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect. |
-| Jump-reset | tested-unit | code / medium | Jump at the moment you are hit to reduce the horizontal knockback taken. — Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game. |
+| W-tap (sprint reset) | tested-unit | code / high | Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback). — The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus. <br>Combos: sprint hit -> release sprint (w-tap) -> re-sprint -> next charged hit <br>Switch: `useSprintHits` |
+| S-tap | tested-unit | code / medium | Briefly walk backwards after hitting to reset sprint and create spacing. — Config: useSTap. Otherwise W-tap. <br>Combos: sprint hit -> step back (s-tap) to keep spacing -> re-approach when charged <br>Switch: `useSTap` |
+| Hit-select | tested-unit | code / medium | Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade. — A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect. <br>Combos: they approach -> hold the swing until they enter reach -> strike first <br>Switch: `useHitSelect` |
+| Jump-reset | tested-unit | code / medium | Jump at the moment you are hit to reduce the horizontal knockback taken. — Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game. <br>Combos: we are hit -> jump on the hurt tick to reduce knockback -> counter-hit <br>Switch: `useJumpReset` |
 | Combo (let them land) | researched | wiki / medium | Chain hits by letting the opponent land between hits so knockback keeps them in your reach. |
-| Outspacing | tested-unit | code / medium | Hit from the edge of the 3-block entity reach so the opponent cannot hit back. — Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready. |
+| Outspacing | tested-unit | code / medium | Hit from the edge of the 3-block entity reach so the opponent cannot hit back. — Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready. <br>Combos: their weapon recharging (estimate) -> step in -> strike -> step out |
 | Crit-spam | researched | wiki / medium | Continuous jumping crits. |
 | P-crit | researched | wiki / low | Crit while the opponent's vertical knockback lifts them, so your falling hit lands. |
-| Half-swing | tested-unit | code / medium | Attack at roughly 84.8-100% cooldown to trade a little damage for tempo. — Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing. |
-| Sweep attack | tested-unit | code / high | Grounded, full-charge, non-sprinting sword hit that also damages nearby entities. |
-| Item swap resets attack charge | tested-unit | code / high | Switching the main-hand item resets the attack-strength ticker, so swapping weapons right before a hit loses damage. — 26.3 resets the attack ticker on a main-hand change only if !ItemStack.isSameItem (probe 10). The agent keeps a charged weapon unless the other does > 1.35x. Attribute swapping (mixing attributes within one tick) is out of scope. |
+| Half-swing | tested-unit | code / medium | Attack at roughly 84.8-100% cooldown to trade a little damage for tempo. — Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing. <br>Combos: low on time in the trade -> partial-charge swing only when allowed -> back to full charge <br>Switch: `allowHalfSwing` |
+| Sweep attack | tested-unit | code / high | Grounded, full-charge, non-sprinting sword hit that also damages nearby entities. <br>Combos: several enemies within 3 blocks -> grounded charged sword hit sweeps |
+| Item swap resets attack charge | tested-unit | code / high | Switching the main-hand item resets the attack-strength ticker, so swapping weapons right before a hit loses damage. — 26.3 resets the attack ticker on a main-hand change only if !ItemStack.isSameItem (probe 10). The agent keeps a charged weapon unless the other does > 1.35x. Attribute swapping (mixing attributes within one tick) is out of scope. <br>Combos: shield up -> swap to axe -> disable -> swap to sword (cooldown resets on swap) <br>Switch: `allowInventoryMoves` |
 | Attribute swapping *(out-of-scope)* | researched | wiki / medium | Same-tick item swap plus attack that mixes one item's attributes with another's enchantments (MC-28289). — Exploit of a known bug; catalogued only, never automated. |
+| Hit on landing (#57) | tested-unit | code / medium | When the opponent touches down and we are fully charged and in reach, strike that tick; knockback then lands before a jump reset of theirs. — Crits need the attacker falling; this opening is about the target landing (knockback timing), not a crit guarantee. <br>Combos: they land -> STRIKE_READY (swing on the normal charge threshold instead of hit-selecting) -> w-tap/s-tap after the sprint hit <br>Switch: `technique:land-timing` |
+| Opponent cooldown read (#62) | tested-unit | code / low | Estimates when the opponent's next full-strength hit can come from their last observed hit on us or swing and the weapon speed, and presses during the estimated recharge. <br>Combos: their weapon recharging (estimate) -> PRESS -> full-charge hit -> back off when they are ready <br>Switch: `technique:cooldown-read` |
 
 ## axe-shield
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Axe shield disable | tested-unit | code / high | Hit a raised shield with an axe to disable it (5.0 s x disable_cooldown_scale), then switch to the sword for damage. — Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client. |
-| Shield bait | tested-unit | code / medium | Raise and drop the shield to waste the opponent's axe hit. — Implemented as a counter: the agent ignores baited shields. |
-| Shield blocking | tested-unit | code / high | Block frontal melee and projectiles with a raised shield. |
+| Axe shield disable | tested-unit | code / high | Hit a raised shield with an axe to disable it (5.0 s x disable_cooldown_scale), then switch to the sword for damage. — Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client. <br>Combos: shield held -> axe hit disables it -> shield-disable follow-up with sword |
+| Shield bait | tested-unit | code / medium | Raise and drop the shield to waste the opponent's axe hit. — Implemented as a counter: the agent ignores baited shields. <br>Combos: they hold a shield -> stay outside their reach -> they lower it -> press <br>Switch: `shieldBaitGuard` |
+| Shield blocking | tested-unit | code / high | Block frontal melee and projectiles with a raised shield. <br>Combos: their charged hit incoming -> raise shield -> lower when they recharge -> counter-hit |
 | Claim: shield 'stealth nerf' | researched | code / low | User-list claim of an unannounced shield nerf. 26.3 code shows disable 5.0 s x scale 1.0, block delay 0.25 s, damage threshold 3; nothing found that confirms a nerf. |
+| Shield block timing (#60) | tested-unit | code / medium | Reads the opponent's shield: freshly raised (< 5 t, the 0.25 s block delay) -> strike before it protects; held -> bait (stay just outside their reach); just lowered -> press. <br>Combos: shield held -> BAIT (no non-axe swing into it) -> they lower it -> PRESS -> retreat if low (survival goals still win) <br>Switch: `technique:block-timing` |
+| Shield-disable follow-up (#63) | tested-unit | code / medium | After the shield-disable sound at their position (BlocksAttacks.disable), switch from axe to the sword and press until they block again or the estimate runs out. — Disabled (sound) vs lowered (no sound) vs broken (off-hand break event 48) are tracked separately. The disable sound is SoundEvents.SHIELD_BREAK (Items.SHIELD BlocksAttacks disableSound, probe 15). <br>Combos: axe disables shield -> SWITCH_DPS to sword -> PRESS -> back to axe when the shield is up again <br>Switch: `technique:shield-disable-follow-up` |
 
 ## mace
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Stun-slam | tested-unit | code / medium | Disable the shield with an axe, then hit with a mace smash during the stun. — Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not tested in a real client. |
-| Mace smash | tested-unit | code / high | Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage. |
-| Density / Breach mace | tested-unit | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified. |
-| Mace fall safety | tested-unit | code / high | While falling with a mace, predict landing time and the opponent's position: smash if it will connect (the hit cancels fall damage), otherwise water-clutch because a miss takes the full fall damage. — Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour. |
+| Stun-slam | tested-unit | code / medium | Disable the shield with an axe, then hit with a mace smash during the stun. — Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not tested in a real client. <br>Combos: axe disables shield -> mace smash while falling <br>Switch: `useStunSlam` |
+| Mace smash | tested-unit | code / high | Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage. <br>Combos: wind charge launch -> fall > 1.5 blocks -> mace smash |
+| Density / Breach mace | tested-unit | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified. <br>Combos: high fall -> density/breach mace hit (chosen by damage model) |
+| Mace fall safety | tested-unit | code / high | While falling with a mace, predict landing time and the opponent's position: smash if it will connect (the hit cancels fall damage), otherwise water-clutch because a miss takes the full fall damage. — Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour. <br>Combos: falling with mace -> smash only if it cancels the fall safely, else water clutch |
 | Claim: Wind Burst launch heights | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Exact heights per level not measured. |
-| Anti-mace (dodge or block a smash) | tested-client | in-game / medium | Predict an incoming smash from an opponent falling with a mace above us; run out of reach if there is time and a safe direction, otherwise raise the shield toward the attacker. — mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. Real client (CI ee048e0, scenario 14): husk with a mace dropped 19 blocks, 2 blocks to the side; decision "smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks"; separation 3.13 blocks at landing, health 20/20. |
+| Anti-mace (dodge or block a smash) | tested-client | in-game / medium | Predict an incoming smash from an opponent falling with a mace above us; run out of reach if there is time and a safe direction, otherwise raise the shield toward the attacker. — mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. Real client (CI ee048e0, scenario 14): husk with a mace dropped 19 blocks, 2 blocks to the side; decision "smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks"; separation 3.13 blocks at landing, health 20/20. <br>Combos: opponent airborne with mace above us -> shield or move out -> counter-hit on landing <br>Switch: `antiMace` |
 
 ## crystal-anchor
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
 | D-tap *(ambiguous)* | researched | community / low | Ambiguous community term. Meanings: Crystal PvP: W-tap followed by two crystals placed and broken in quick succession; Generic: double-tapping a movement key (e.g. W to sprint) — Do not implement until the user confirms which meaning they mean. |
-| Crystal placement with damage simulation | tested-unit | code / high | Place and break end crystals only where the simulated explosion (power 6) hurts the opponent more than yourself. — Explosion exposure is sampled with rays; only the strongest explosion per tick counts. |
-| Respawn anchor explosion | tested-unit | code / high | Charge with glowstone and use outside the Nether: power-5 explosion with fire. |
+| Crystal placement with damage simulation | tested-unit | code / high | Place and break end crystals only where the simulated explosion (power 6) hurts the opponent more than yourself. — Explosion exposure is sampled with rays; only the strongest explosion per tick counts. <br>Combos: valid base near them -> place crystal -> detonate if self-damage acceptable <br>Switch: `allowExplosives` |
+| Respawn anchor explosion | tested-unit | code / high | Charge with glowstone and use outside the Nether: power-5 explosion with fire. <br>Combos: outside the Nether -> anchor + glowstone -> detonate when they are closer than us <br>Switch: `allowExplosives` |
 | Claim: anchors explode when placed in the Nether | researched | code / high | False. Anchors work as spawn points where RESPAWN_ANCHOR_WORKS (the Nether) and explode when used elsewhere. |
 | Air anchor | researched | wiki / low | Place a second anchor in the air while the first one explodes. |
 | Hit crystal | researched | wiki / low | Sword hit followed by a crystal for combined damage. |
 | Double-handing | researched | wiki / low | Hold totems in both hands. |
+| Force a crystal (#67) | mechanic-verified | code / low | Pressure so the opponent spends an end crystal. Only valid bases (obsidian/bedrock with clear space above) matter. — No detector: the client can see crystals appear but not reliably attribute or count them, and we found no condition under which pressure makes spending one likely. EndCrystalItem fails if any entity is in the 1x2x1 box above the base (probe 14). |
 
 ## potions-nethpot
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Splash healing at own feet | tested-client | code / high | Throw a healing splash potion at your own feet when low. |
-| Golden apple timing | tested-unit | code / medium | Eat when low and out of the opponent's reach. |
-| Pre-fight buffs | implemented | code / medium | Drink or splash Strength / Speed / Fire Resistance before engaging. — No dedicated test yet. |
+| Splash healing at own feet | tested-client | code / high | Throw a healing splash potion at your own feet when low. <br>Combos: low health -> look down -> splash heal -> re-engage <br>Switch: `allowPotions` |
+| Golden apple timing | tested-unit | code / medium | Eat when low and out of the opponent's reach. <br>Combos: mid-low health and safe distance -> eat gapple -> re-engage |
+| Pre-fight buffs | implemented | code / medium | Drink or splash Strength / Speed / Fire Resistance before engaging. — No dedicated test yet. <br>Combos: no target yet -> drink buffs -> engage <br>Switch: `preFightBuffs` |
 | Deivi pop | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Community nethpot term; meaning not confirmed from a source. |
 | Claim: 2026 splash radius change | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Check 26.x patch notes and ThrownSplashPotion before trusting. |
+| Gapple punish (#58) | tested-unit | code / high | While the opponent is seen eating a golden apple (synced use flag + apple in hand) for >= 3 ticks, press: they are slowed and not blocking. — A gapple is counted only when eating ends with a visible absorption rise. <br>Combos: they eat -> PRESS -> scan hazards (normal hazard checks keep running) -> respond to their escape (pearl follow if a pearl appears) <br>Switch: `technique:gapple-punish` |
+| Potion punish (#65) | tested-unit | code / low | While they drink a potion (use flag + potion visible) or a splash potion appears next to them, press briefly. <br>Combos: potion near them -> PRESS -> reassess health next tick <br>Switch: `technique:potion-punish` |
+| Force a gapple (#68) | tested-unit | code / low | At mid health (30-60 % visible) and not eating, press so they spend a golden apple; apples are counted only when observed. <br>Combos: mid health -> PRESS -> they eat (observed) -> gapple punish <br>Switch: `technique:force-gapple` |
 
 ## bow
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Bow with lead prediction | tested-unit | code / high | Charge and aim ahead of a moving target using vanilla arrow physics. |
+| Bow with lead prediction | tested-unit | code / high | Charge and aim ahead of a moving target using vanilla arrow physics. <br>Combos: target out of melee range -> draw -> lead the shot -> close in |
 
 ## crossbow
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Crossbow shot | implemented | code / medium | Loaded crossbow arrow with a fixed launch speed. — No crossbow-specific test. |
+| Crossbow shot | implemented | code / medium | Loaded crossbow arrow with a fixed launch speed. — No crossbow-specific test. <br>Combos: loaded crossbow -> shoot -> switch to melee |
 
 ## trident-spear
 
@@ -127,10 +135,10 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Cobweb escape with water flow | tested-client | code / high | Place water above or beside the web; flowing water destroys blocks tagged washed_away_by_fluids (includes cobweb). Verify the web is gone, then pick the water up. — A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. CI run 49414218373 (real client): web washed away 8 ticks after the water, water picked up again. |
-| Cut cobweb (shears / sword) | tested-client | code / high | Break the web: shears or sword in 0.4 s; 5x slower in the air; the sword loses durability. — CI run 49414218373 (real client): shears cut the web after 11 ticks; the decision line lists the compared options. |
-| Walk out of a cobweb | tested-unit | code / medium | Walk to the nearest free side at web speed (x0.25). |
-| Cobweb at the opponent's feet | tested-unit | code / medium | Place a web at the opponent's predicted feet, also as a combo breaker. — Not yet tested in the client. |
+| Cobweb escape with water flow | tested-client | code / high | Place water above or beside the web; flowing water destroys blocks tagged washed_away_by_fluids (includes cobweb). Verify the web is gone, then pick the water up. — A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. CI run 49414218373 (real client): web washed away 8 ticks after the water, water picked up again. <br>Combos: stuck in web -> place water -> wait for wash -> pick water up <br>Switch: `waterEscapesWebs` |
+| Cut cobweb (shears / sword) | tested-client | code / high | Break the web: shears or sword in 0.4 s; 5x slower in the air; the sword loses durability. — CI run 49414218373 (real client): shears cut the web after 11 ticks; the decision line lists the compared options. <br>Combos: stuck in web without water -> cut with sword/shears -> continue <br>Switch: `allowBlockBreaking` |
+| Walk out of a cobweb | tested-unit | code / medium | Walk to the nearest free side at web speed (x0.25). <br>Combos: partly in web -> step out toward free cell |
+| Cobweb at the opponent's feet | tested-unit | code / medium | Place a web at the opponent's predicted feet, also as a combo breaker. — Not yet tested in the client. <br>Combos: they approach on the ground -> web at their feet -> hit while slowed <br>Switch: `offensiveWebs` |
 | Bubbling | researched | wiki / medium | Place two webs on yourself (feet and head) as protection. |
 | Web cancels fall damage | mechanic-verified | code / high | Entering a web resets fall distance (makeStuckInBlock; cobweb is in fall_damage_resetting). |
 | Claim: crits from inside a web | researched | code / medium | A web resets fall distance every tick, and crits need fall distance > 0, so a player stuck in a web should not crit; not yet tested in game. |
@@ -141,33 +149,36 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Ender pearl away from a threat | implemented | code / medium | Throw a pearl away from a close threat onto safe ground. — No closed-loop test yet. |
+| Ender pearl away from a threat | implemented | code / medium | Throw a pearl away from a close threat onto safe ground. — No closed-loop test yet. <br>Combos: low and losing -> pearl away -> heal -> re-engage <br>Switch: `allowPearls` |
 | Claim: flash pearl '0.6 s' | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Timing claim not checked. |
 | Pearl combo *(out-of-scope)* | researched | wiki / low | Bedrock Edition technique. |
+| Pearl follow (#59) | tested-unit | code / medium | When an ender pearl appears next to the opponent, move toward where it landed (teleport sound) or, until then, a ballistic landing estimate. — Pathing to the spot uses the normal movement/hazard checks; the opening only sets the intercept point. <br>Combos: pearl appears near them -> INTERCEPT toward the predicted spot -> switch to the observed landing when the teleport sound arrives -> re-engage <br>Switch: `technique:pearl-follow` |
+| Force a pearl (#66) | tested-unit | code / low | When they are low and running and we are healthy, press so they spend a pearl to escape; a pearl is counted only when one is observed. — Confirmation in statistics is a landed hit while pressing, not a pearl (pearls are counted separately when observed). <br>Combos: they flee low -> PRESS -> they pearl (observed) -> pearl follow <br>Switch: `technique:force-pearl` |
 
 ## wind-charge
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Wind-charge self-launch | implemented | code / medium | Use a wind charge at your own feet to launch upward (knockback x1.22 for the user), usually to set up a mace smash. — No dedicated test yet. |
+| Wind-charge self-launch | implemented | code / medium | Use a wind charge at your own feet to launch upward (knockback x1.22 for the user), usually to set up a mace smash. — No dedicated test yet. <br>Combos: wind charge under us -> launch -> mace smash on the way down |
 | Alien wind charge | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Only TikTok / Bedrock mentions found; low confidence. |
 
 ## fluids
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Drain hostile water / lava | tested-client | code / medium | Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape. — Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total. |
-| Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. |
-| Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. |
-| Extinguish with water | implemented | code / medium | Water at the feet while burning. — Not tested yet. |
+| Drain hostile water / lava | tested-client | code / medium | Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape. — Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total. <br>Combos: enemy water near us -> pick it up -> keep fighting <br>Switch: `drainHostileFluids` |
+| Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. <br>Combos: falling dangerously -> water below -> pick up <br>Switch: `allowWater` |
+| Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. <br>Combos: they are slowed -> lava near them -> retrieve bucket later <br>Switch: `offensiveLava` |
+| Extinguish with water | implemented | code / medium | Water at the feet while burning. — Not tested yet. <br>Combos: on fire -> water -> pick up |
 
 ## movement-bridging
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Hazard-aware pathing | tested-unit | code / high | A* with hazard costs, never through lava or fire. |
-| Strafing | implemented | code / medium | Circle-strafe while fighting. |
+| Hazard-aware pathing | tested-unit | code / high | A* with hazard costs, never through lava or fire. <br>Combos: chase -> path avoiding lava/void/webs |
+| Strafing | implemented | code / medium | Circle-strafe while fighting. <br>Combos: in melee range -> strafe -> strike when charged <br>Switch: `useStrafing` |
 | Speed bridging | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Bridging techniques from the user list (names not preserved here). |
+| Strafe intercept (#61) | tested-unit | code / low | When the opponent is strafing (sideways speed share >= 0.5), move toward where they will be instead of where they are. <br>Combos: they strafe -> INTERCEPT (our own strafing paused) -> strike in reach -> resume strafing <br>Switch: `technique:strafe-intercept` |
 
 ## clicking
 
@@ -179,8 +190,12 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Totem in offhand | tested-unit | code / high | Keep a totem of undying in the offhand and replace it after it pops. |
-| Combo detection and breaker | tested-unit | code / medium | Notice three unanswered hits and break the combo (web, retreat). |
-| Goal commitment with hysteresis | tested-unit | code / high | Commit to a goal for a minimum time and switch only for a clear gain. |
-| Opponent habit estimates | tested-unit | code / medium | Track how often the current opponent shields, jump-resets, closes in and pearls, with Wilson 95% intervals; estimate when their next full hit is ready from their visible weapon. — Estimates are uncertain by design; shown in the Diagnostics tab with intervals. |
+| Totem in offhand | tested-unit | code / high | Keep a totem of undying in the offhand and replace it after it pops. <br>Combos: totem popped -> re-totem off-hand when not in immediate danger <br>Switch: `allowInventoryMoves` |
+| Combo detection and breaker | tested-unit | code / medium | Notice three unanswered hits and break the combo (web, retreat). <br>Combos: we land consecutive hits -> keep pressure (combo) -> reset when the combo breaks |
+| Goal commitment with hysteresis | tested-unit | code / high | Commit to a goal for a minimum time and switch only for a clear gain. <br>Combos: goal switch only when the new goal clearly wins -> avoids heal/engage loops |
+| Opponent habit estimates | tested-unit | code / medium | Track how often the current opponent shields, jump-resets, closes in and pearls, with Wilson 95% intervals; estimate when their next full hit is ready from their visible weapon. — Estimates are uncertain by design; shown in the Diagnostics tab with intervals. <br>Combos: observed shield/jump-reset rates -> adjust baiting and hit timing |
+| Whiff punish (#56) | tested-unit | code / medium | After an observed swing of theirs that started beyond reach and did not hurt us within 3 ticks, close in and strike while their weapon recharges. — Other players' swings reach the client as ClientboundSwingAnimationPacket (probe 15); the client hook records main-hand swings only. A swing may be a block placement or item use, so a whiff is only judged for swings that started beyond 3 blocks and did not hurt us. <br>Combos: their swing misses -> close (PRESS) -> strike when charged -> reposition (normal strafing) <br>Switch: `technique:whiff-punish` |
+| Totem follow-up (#64) | tested-unit | code / medium | After entity event 35 (totem used) on the opponent, reassess from visible health/absorption and our own health: follow up or reset. <br>Combos: totem pop -> assess -> PRESS if we are healthy and they show little absorption, else RESET (back off) <br>Switch: `technique:totem-follow-up` |
+| Force a totem (#69) | tested-unit | code / medium | When a totem is visible in their hand and our expected hit would exceed their visible health, strike as soon as charged: the hit pops a totem rather than kills. <br>Combos: lethal hit with totem visible -> STRIKE_READY -> totem pop (observed) -> totem follow-up <br>Switch: `technique:force-totem` |
+| Force their WC (#70) *(ambiguous)* | catalogued | unresolved / none | User-supplied name; 'WC' is ambiguous. Not implemented until the meaning is confirmed. Meanings: wind charge (make them spend a wind charge, 0.5 s cooldown, finite stack); water clutch / water bucket (make them spend their water; a placed water can usually be picked back up, so it may not consume a limited resource) — Pending the user's confirmation of the meaning; not guessed. |
 

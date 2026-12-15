@@ -46,6 +46,10 @@ processResources {
 	filesMatching("fabric.mod.json") {
 		expand "version": version
 	}
+	// The Techniques tab reads the same catalogue the docs and tests use.
+	from(rootProject.file("docs/techniques/catalogue.json")) {
+		into "assets/mineprism"
+	}
 }
 
 tasks.withType(JavaCompile).configureEach {

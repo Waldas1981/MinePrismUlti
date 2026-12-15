@@ -593,6 +593,72 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(2);
 
+			step("16 techniques tab, switches persist: begin");
+			// 16. The catalogue is bundled in the jar, the Techniques tab renders, and a technique switch changes the
+			// real config and survives a save + reload from disk.
+			context.runOnClient(mc -> {
+				var cat = io.github.waldas1981.mineprism.client.ui.ControlScreen.bundledCatalogue();
+				check(cat != null, "catalogue not loaded from the jar: " + io.github.waldas1981.mineprism.client.ui.ControlScreen.catalogueError());
+				check(cat.size() >= 80, "catalogue too small: " + cat.size());
+				var whiff = cat.get("whiff-punish");
+				check(whiff != null && io.github.waldas1981.mineprism.core.catalog.TechniqueSwitches.switchable(whiff), "whiff-punish not switchable");
+				check(io.github.waldas1981.mineprism.core.catalog.TechniqueSwitches.setEnabled(whiff, ctl().config(), false), "switch failed");
+				ctl().applyConfig();
+				check(ctl().saveConfig(), "save failed");
+				try (var r = java.nio.file.Files.newBufferedReader(ctl().configFile())) {
+					var back = io.github.waldas1981.mineprism.core.config.AgentConfig.load(r);
+					check(!back.techniqueEnabled("whiff-punish"), "technique switch not persisted");
+				} catch (java.io.IOException e) {
+					check(false, "config reload failed: " + e);
+				}
+				io.github.waldas1981.mineprism.client.ui.ControlScreen.selectTab("CATALOGUE");
+				io.github.waldas1981.mineprism.client.ui.ControlScreen.selectTechnique("totem-follow-up");
+			});
+			context.setScreen(() -> new io.github.waldas1981.mineprism.client.ui.ControlScreen(ctl(), null));
+			context.waitTicks(5); // renders the tab, the list and the details
+			context.runOnClient(mc -> {
+				check(mc.gui.screen() instanceof io.github.waldas1981.mineprism.client.ui.ControlScreen, "techniques tab did not stay open");
+				var cat = io.github.waldas1981.mineprism.client.ui.ControlScreen.bundledCatalogue();
+				io.github.waldas1981.mineprism.core.catalog.TechniqueSwitches.setEnabled(cat.get("whiff-punish"), ctl().config(), true);
+				ctl().applyConfig();
+				ctl().saveConfig();
+				io.github.waldas1981.mineprism.client.ui.ControlScreen.selectTab("CONTROL");
+				step("16 techniques tab rendered; " + cat.size() + " entries; switch persisted and restored");
+			});
+			context.setScreen(() -> null);
+			context.waitTicks(2);
+
+			step("17 combat events from packets: begin");
+			// 17. Totem use (entity event 35, only visible in ClientPacketListener), the player-teleport sound (pearl
+			// landing) and a new ender pearl entity are captured from the packets vanilla already receives.
+			arena(sp, context);
+			java.util.Map<io.github.waldas1981.mineprism.core.model.CombatEvent.Kind, Long>[] before = new java.util.Map[1];
+			context.runOnClient(mc -> {
+				before[0] = io.github.waldas1981.mineprism.client.perception.CombatEvents.counts();
+				check(ctl().start(mc) == null, "start failed");
+			});
+			sp.getServer().runCommand("summon minecraft:husk 0.5 100 6.5 {NoAI:1b,PersistenceRequired:1b,Silent:1b,Tags:[\"mptotem\"]}");
+			context.waitTicks(5);
+			sp.getServer().runCommand("item replace entity @e[tag=mptotem,limit=1] weapon.mainhand with minecraft:totem_of_undying");
+			context.waitTicks(2);
+			sp.getServer().runCommand("damage @e[tag=mptotem,limit=1] 500 minecraft:generic");
+			sp.getServer().runCommand("swing @e[tag=mptotem,limit=1]");
+			sp.getServer().runCommand("playsound minecraft:entity.player.teleport player @a 3.5 100 3.5 1 1");
+			sp.getServer().runCommand("summon minecraft:ender_pearl 0.5 102 4.5 {Motion:[0.0d,0.3d,0.4d],NoGravity:1b}");
+			context.waitTicks(10);
+			context.runOnClient(mc -> {
+				var now = io.github.waldas1981.mineprism.client.perception.CombatEvents.counts();
+				java.util.function.Function<io.github.waldas1981.mineprism.core.model.CombatEvent.Kind, Long> d =
+						k -> now.getOrDefault(k, 0L) - before[0].getOrDefault(k, 0L);
+				step("17 events: " + now + "; fight memory: " + ctl().agent().fightMemory().summary(ctl().agent().lastTick()));
+				check(d.apply(io.github.waldas1981.mineprism.core.model.CombatEvent.Kind.TOTEM_POP) >= 1, "totem use (entity event 35) not captured");
+				check(d.apply(io.github.waldas1981.mineprism.core.model.CombatEvent.Kind.PEARL_LANDED) >= 1, "player-teleport sound not captured");
+				check(d.apply(io.github.waldas1981.mineprism.core.model.CombatEvent.Kind.PEARL_THROWN) >= 1, "new ender pearl entity not captured");
+				check(d.apply(io.github.waldas1981.mineprism.core.model.CombatEvent.Kind.SWING) >= 1, "swing animation packet not captured");
+				ctl().stop("scenario done");
+			});
+			sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+
 			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
@@ -616,7 +682,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 20 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 22 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

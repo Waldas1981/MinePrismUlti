@@ -68,7 +68,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "charged -> strike -> w-tap/s-tap -> strafe while recharging"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "critical-hit",
@@ -116,7 +121,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1)."
+   "notes": "Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1).",
+   "combos": [
+    "charged and in reach -> jump -> strike while falling (crit) -> land -> strafe"
+   ],
+   "toggle": "useCrits",
+   "noComboReason": ""
   },
   {
    "id": "sprint-crit-state",
@@ -151,7 +161,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check."
+   "notes": "Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "w-tap",
@@ -195,7 +208,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus."
+   "notes": "The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus.",
+   "combos": [
+    "sprint hit -> release sprint (w-tap) -> re-sprint -> next charged hit"
+   ],
+   "toggle": "useSprintHits",
+   "noComboReason": ""
   },
   {
    "id": "s-tap",
@@ -236,7 +254,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Config: useSTap. Otherwise W-tap."
+   "notes": "Config: useSTap. Otherwise W-tap.",
+   "combos": [
+    "sprint hit -> step back (s-tap) to keep spacing -> re-approach when charged"
+   ],
+   "toggle": "useSTap",
+   "noComboReason": ""
   },
   {
    "id": "hit-select",
@@ -278,7 +301,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect."
+   "notes": "A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect.",
+   "combos": [
+    "they approach -> hold the swing until they enter reach -> strike first"
+   ],
+   "toggle": "useHitSelect",
+   "noComboReason": ""
   },
   {
    "id": "jump-reset",
@@ -323,7 +351,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game."
+   "notes": "Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game.",
+   "combos": [
+    "we are hit -> jump on the hurt tick to reduce knockback -> counter-hit"
+   ],
+   "toggle": "useJumpReset",
+   "noComboReason": ""
   },
   {
    "id": "combo",
@@ -359,7 +392,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "outspacing",
@@ -402,7 +438,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready."
+   "notes": "Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready.",
+   "combos": [
+    "their weapon recharging (estimate) -> step in -> strike -> step out"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "crit-spam",
@@ -437,7 +478,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "p-crit",
@@ -469,7 +513,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "half-swing",
@@ -509,7 +556,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing."
+   "notes": "Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing.",
+   "combos": [
+    "low on time in the trade -> partial-charge swing only when allowed -> back to full charge"
+   ],
+   "toggle": "allowHalfSwing",
+   "noComboReason": ""
   },
   {
    "id": "sweep-attack",
@@ -546,7 +598,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "several enemies within 3 blocks -> grounded charged sword hit sweeps"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "hotbar-swap-reset",
@@ -586,7 +643,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "26.3 resets the attack ticker on a main-hand change only if !ItemStack.isSameItem (probe 10). The agent keeps a charged weapon unless the other does > 1.35x. Attribute swapping (mixing attributes within one tick) is out of scope."
+   "notes": "26.3 resets the attack ticker on a main-hand change only if !ItemStack.isSameItem (probe 10). The agent keeps a charged weapon unless the other does > 1.35x. Attribute swapping (mixing attributes within one tick) is out of scope.",
+   "combos": [
+    "shield up -> swap to axe -> disable -> swap to sword (cooldown resets on swap)"
+   ],
+   "toggle": "allowInventoryMoves",
+   "noComboReason": ""
   },
   {
    "id": "attribute-swapping",
@@ -624,7 +686,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Exploit of a known bug; catalogued only, never automated."
+   "notes": "Exploit of a known bug; catalogued only, never automated.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "out of scope"
   },
   {
    "id": "d-tap",
@@ -660,7 +725,10 @@
     "Crystal PvP: W-tap followed by two crystals placed and broken in quick succession",
     "Generic: double-tapping a movement key (e.g. W to sprint)"
    ],
-   "notes": "Do not implement until the user confirms which meaning they mean."
+   "notes": "Do not implement until the user confirms which meaning they mean.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "axe-shield-disable",
@@ -704,7 +772,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client."
+   "notes": "Verifies the disable from the client-visible shield state before the follow-up. Not yet tested in the client.",
+   "combos": [
+    "shield held -> axe hit disables it -> shield-disable follow-up with sword"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "shield-bait",
@@ -741,7 +814,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Implemented as a counter: the agent ignores baited shields."
+   "notes": "Implemented as a counter: the agent ignores baited shields.",
+   "combos": [
+    "they hold a shield -> stay outside their reach -> they lower it -> press"
+   ],
+   "toggle": "shieldBaitGuard",
+   "noComboReason": ""
   },
   {
    "id": "shield-block",
@@ -779,7 +857,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "their charged hit incoming -> raise shield -> lower when they recharge -> counter-hit"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "stun-slam",
@@ -817,7 +900,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not tested in a real client."
+   "notes": "Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not tested in a real client.",
+   "combos": [
+    "axe disables shield -> mace smash while falling"
+   ],
+   "toggle": "useStunSlam",
+   "noComboReason": ""
   },
   {
    "id": "claim-shield-stealth-nerf",
@@ -849,7 +937,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "mace-smash",
@@ -893,7 +984,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "wind charge launch -> fall > 1.5 blocks -> mace smash"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "mace-density-breach",
@@ -929,7 +1025,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified."
+   "notes": "Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified.",
+   "combos": [
+    "high fall -> density/breach mace hit (chosen by damage model)"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "mace-fall-safety",
@@ -968,7 +1069,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour."
+   "notes": "Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour.",
+   "combos": [
+    "falling with mace -> smash only if it cancels the fall safely, else water clutch"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "wind-charge-launch",
@@ -1004,7 +1110,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "No dedicated test yet."
+   "notes": "No dedicated test yet.",
+   "combos": [
+    "wind charge under us -> launch -> mace smash on the way down"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "claim-wind-burst-heights",
@@ -1034,7 +1145,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Exact heights per level not measured."
+   "notes": "Exact heights per level not measured.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "elytra-mace-dive",
@@ -1066,7 +1180,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Smash is impossible while fall-flying (MaceItem check)."
+   "notes": "Smash is impossible while fall-flying (MaceItem check).",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "crystal-damage-simulation",
@@ -1091,8 +1208,7 @@
    "confidence": "high",
    "sources": [
     "probe:7",
-    "https://minecraft.wiki/w/Explosion",
-    "probe:7"
+    "https://minecraft.wiki/w/Explosion"
    ],
    "status": "tested-unit",
    "policy": "allowed",
@@ -1108,7 +1224,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Explosion exposure is sampled with rays; only the strongest explosion per tick counts."
+   "notes": "Explosion exposure is sampled with rays; only the strongest explosion per tick counts.",
+   "combos": [
+    "valid base near them -> place crystal -> detonate if self-damage acceptable"
+   ],
+   "toggle": "allowExplosives",
+   "noComboReason": ""
   },
   {
    "id": "respawn-anchor",
@@ -1145,7 +1266,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "outside the Nether -> anchor + glowstone -> detonate when they are closer than us"
+   ],
+   "toggle": "allowExplosives",
+   "noComboReason": ""
   },
   {
    "id": "claim-anchor-nether",
@@ -1178,7 +1304,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "air-anchor",
@@ -1210,7 +1339,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "hit-crystal",
@@ -1242,7 +1374,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "totem-offhand",
@@ -1282,7 +1417,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "totem popped -> re-totem off-hand when not in immediate danger"
+   ],
+   "toggle": "allowInventoryMoves",
+   "noComboReason": ""
   },
   {
    "id": "double-handing",
@@ -1314,7 +1454,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "splash-heal-self",
@@ -1354,7 +1497,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "low health -> look down -> splash heal -> re-engage"
+   ],
+   "toggle": "allowPotions",
+   "noComboReason": ""
   },
   {
    "id": "gapple-timing",
@@ -1390,7 +1538,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "mid-low health and safe distance -> eat gapple -> re-engage"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "pre-fight-buffs",
@@ -1424,7 +1577,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "No dedicated test yet."
+   "notes": "No dedicated test yet.",
+   "combos": [
+    "no target yet -> drink buffs -> engage"
+   ],
+   "toggle": "preFightBuffs",
+   "noComboReason": ""
   },
   {
    "id": "deivi-pop",
@@ -1454,7 +1612,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Community nethpot term; meaning not confirmed from a source."
+   "notes": "Community nethpot term; meaning not confirmed from a source.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "claim-splash-radius-2026",
@@ -1484,7 +1645,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Check 26.x patch notes and ThrownSplashPotion before trusting."
+   "notes": "Check 26.x patch notes and ThrownSplashPotion before trusting.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "bow-lead",
@@ -1523,7 +1687,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "target out of melee range -> draw -> lead the shot -> close in"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "crossbow-arrow",
@@ -1557,7 +1726,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "No crossbow-specific test."
+   "notes": "No crossbow-specific test.",
+   "combos": [
+    "loaded crossbow -> shoot -> switch to melee"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "spear-lunge",
@@ -1590,7 +1764,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Needs hunger >= 7 (wiki) or 6 (minecraft.net); not usable in water, gliding or riding."
+   "notes": "Needs hunger >= 7 (wiki) or 6 (minecraft.net); not usable in water, gliding or riding.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "spear-through-webs",
@@ -1623,7 +1800,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Counter to bubbling."
+   "notes": "Counter to bubbling.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "claim-trident-vs-spear",
@@ -1655,7 +1835,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "bed-explosion",
@@ -1687,7 +1870,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "web-escape-water",
@@ -1739,7 +1925,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. CI run 49414218373 (real client): web washed away 8 ticks after the water, water picked up again."
+   "notes": "A bucket cannot put water INTO the web (forceSolidOn); the source must go in a neighbouring air cell. Client gametest '8 cobweb with water bucket and shears' added; tested-client only once CI passes. CI run 49414218373 (real client): web washed away 8 ticks after the water, water picked up again.",
+   "combos": [
+    "stuck in web -> place water -> wait for wash -> pick water up"
+   ],
+   "toggle": "waterEscapesWebs",
+   "noComboReason": ""
   },
   {
    "id": "web-escape-cut",
@@ -1779,7 +1970,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "CI run 49414218373 (real client): shears cut the web after 11 ticks; the decision line lists the compared options."
+   "notes": "CI run 49414218373 (real client): shears cut the web after 11 ticks; the decision line lists the compared options.",
+   "combos": [
+    "stuck in web without water -> cut with sword/shears -> continue"
+   ],
+   "toggle": "allowBlockBreaking",
+   "noComboReason": ""
   },
   {
    "id": "web-escape-step-out",
@@ -1815,7 +2011,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "partly in web -> step out toward free cell"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "web-offence",
@@ -1851,7 +2052,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Not yet tested in the client."
+   "notes": "Not yet tested in the client.",
+   "combos": [
+    "they approach on the ground -> web at their feet -> hit while slowed"
+   ],
+   "toggle": "offensiveWebs",
+   "noComboReason": ""
   },
   {
    "id": "bubbling",
@@ -1887,7 +2093,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "web-fall-cancel",
@@ -1920,7 +2129,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "claim-web-crit",
@@ -1952,7 +2164,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "lava-washes-webs",
@@ -1984,7 +2199,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Same FlowingFluid code path; not tested in game."
+   "notes": "Same FlowingFluid code path; not tested in game.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "head-web",
@@ -2014,7 +2232,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Community term from the user list."
+   "notes": "Community term from the user list.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "hostile-water-draining",
@@ -2055,7 +2276,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total."
+   "notes": "Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total.",
+   "combos": [
+    "enemy water near us -> pick it up -> keep fighting"
+   ],
+   "toggle": "drainHostileFluids",
+   "noComboReason": ""
   },
   {
    "id": "pearl-escape",
@@ -2090,7 +2316,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "No closed-loop test yet."
+   "notes": "No closed-loop test yet.",
+   "combos": [
+    "low and losing -> pearl away -> heal -> re-engage"
+   ],
+   "toggle": "allowPearls",
+   "noComboReason": ""
   },
   {
    "id": "claim-flash-pearl",
@@ -2120,7 +2351,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Timing claim not checked."
+   "notes": "Timing claim not checked.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "pearl-combo-bedrock",
@@ -2152,7 +2386,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "out of scope"
   },
   {
    "id": "alien-wind-charge",
@@ -2182,7 +2419,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Only TikTok / Bedrock mentions found; low confidence."
+   "notes": "Only TikTok / Bedrock mentions found; low confidence.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "water-clutch",
@@ -2221,7 +2461,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "falling dangerously -> water below -> pick up"
+   ],
+   "toggle": "allowWater",
+   "noComboReason": ""
   },
   {
    "id": "offensive-lava",
@@ -2260,7 +2505,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "they are slowed -> lava near them -> retrieve bucket later"
+   ],
+   "toggle": "offensiveLava",
+   "noComboReason": ""
   },
   {
    "id": "extinguish",
@@ -2294,7 +2544,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Not tested yet."
+   "notes": "Not tested yet.",
+   "combos": [
+    "on fire -> water -> pick up"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "hazard-aware-pathing",
@@ -2331,7 +2586,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "chase -> path avoiding lava/void/webs"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "strafing",
@@ -2365,7 +2625,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "in melee range -> strafe -> strike when charged"
+   ],
+   "toggle": "useStrafing",
+   "noComboReason": ""
   },
   {
    "id": "speed-bridging",
@@ -2395,7 +2660,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Bridging techniques from the user list (names not preserved here)."
+   "notes": "Bridging techniques from the user list (names not preserved here).",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "clicking-methods",
@@ -2427,7 +2695,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Research only, as requested."
+   "notes": "Research only, as requested.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "out of scope"
   },
   {
    "id": "combo-detection",
@@ -2463,7 +2734,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "we land consecutive hits -> keep pressure (combo) -> reset when the combo breaks"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "goal-hysteresis",
@@ -2500,7 +2776,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "",
+   "combos": [
+    "goal switch only when the new goal clearly wins -> avoids heal/engage loops"
+   ],
+   "toggle": "",
+   "noComboReason": ""
   },
   {
    "id": "tnt-cart-placeholder",
@@ -2530,7 +2811,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Placeholder for the user's tnt-cart list items; names to be added."
+   "notes": "Placeholder for the user's tnt-cart list items; names to be added.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "rod-placeholder",
@@ -2560,7 +2844,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Placeholder for the user's rod list items; names to be added."
+   "notes": "Placeholder for the user's rod list items; names to be added.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "elytra-placeholder",
@@ -2590,7 +2877,10 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Placeholder for the user's elytra list items; names to be added."
+   "notes": "Placeholder for the user's elytra list items; names to be added.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "not implemented"
   },
   {
    "id": "anti-mace",
@@ -2652,7 +2942,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. Real client (CI ee048e0, scenario 14): husk with a mace dropped 19 blocks, 2 blocks to the side; decision \"smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks\"; separation 3.13 blocks at landing, health 20/20."
+   "notes": "mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. Real client (CI ee048e0, scenario 14): husk with a mace dropped 19 blocks, 2 blocks to the side; decision \"smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks\"; separation 3.13 blocks at landing, health 20/20.",
+   "combos": [
+    "opponent airborne with mace above us -> shield or move out -> counter-hit on landing"
+   ],
+   "toggle": "antiMace",
+   "noComboReason": ""
   },
   {
    "id": "opponent-habits",
@@ -2702,7 +2997,730 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Estimates are uncertain by design; shown in the Diagnostics tab with intervals."
+   "notes": "Estimates are uncertain by design; shown in the Diagnostics tab with intervals.",
+   "combos": [
+    "observed shield/jump-reset rates -> adjust baiting and hit timing"
+   ],
+   "toggle": "",
+   "noComboReason": ""
+  },
+  {
+   "id": "whiff-punish",
+   "name": "Whiff punish (#56)",
+   "aliases": [
+    "punish a miss",
+    "whiff"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "After an observed swing of theirs that started beyond reach and did not hurt us within 3 ticks, close in and strike while their weapon recharges.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "judged 3 t after the swing; opening lasts 10 t; their recharge is uncertain (swing may have been a block placement or use)",
+   "version": "26.3",
+   "benefits": "Free hit while their weapon is discharged.",
+   "risks": "A swing is not always an attack; they may have a second weapon ready.",
+   "counters": [
+    "Do not swing out of range",
+    "Feint swings"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:12",
+    "https://minecraft.wiki/w/Melee_attack",
+    "probe:15"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#onEvent",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#whiffIsJudgedOnlyAfterTheSwingMissed",
+     "core.OpeningsTest#aSwingThatHurtUsIsNotAWhiff",
+     "core.OpeningsTest#swingFromAnotherEntityIsIgnored"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Other players' swings reach the client as ClientboundSwingAnimationPacket (probe 15); the client hook records main-hand swings only. A swing may be a block placement or item use, so a whiff is only judged for swings that started beyond 3 blocks and did not hurt us.",
+   "combos": [
+    "their swing misses -> close (PRESS) -> strike when charged -> reposition (normal strafing)"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:whiff-punish"
+  },
+  {
+   "id": "land-timing",
+   "name": "Hit on landing (#57)",
+   "aliases": [
+    "land timing",
+    "hit them as they land"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "When the opponent touches down and we are fully charged and in reach, strike that tick; knockback then lands before a jump reset of theirs.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "only the landing tick and the next (<= 1 t old); requires readyIn = 0",
+   "version": "26.3",
+   "benefits": "Full-strength knockback and possible crit setups.",
+   "risks": "They may jump reset anyway; the opening is gone after one tick.",
+   "counters": [
+    "Jump reset",
+    "Stay airborne"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Melee_attack"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#observe",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#landTimingNeedsLandingChargeAndReach"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Crits need the attacker falling; this opening is about the target landing (knockback timing), not a crit guarantee.",
+   "combos": [
+    "they land -> STRIKE_READY (swing on the normal charge threshold instead of hit-selecting) -> w-tap/s-tap after the sprint hit"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:land-timing"
+  },
+  {
+   "id": "gapple-punish",
+   "name": "Gapple punish (#58)",
+   "aliases": [
+    "punish eating",
+    "gap punish"
+   ],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "While the opponent is seen eating a golden apple (synced use flag + apple in hand) for >= 3 ticks, press: they are slowed and not blocking.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "opening ends at the default 32-tick consume time (Consumables 1.6 s) or when the use flag drops; servers can change consume time",
+   "version": "26.3",
+   "benefits": "Hits while they cannot block or sprint.",
+   "risks": "Absorption from the apple may already apply; they can cancel eating.",
+   "counters": [
+    "Eat behind cover",
+    "Pearl first"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:14"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#observe",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#gapplePunishUsesObservedUseDurationAndEnds",
+     "core.OpeningsTest#competingOpeningsAreOrderedByConfidence"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "A gapple is counted only when eating ends with a visible absorption rise.",
+   "combos": [
+    "they eat -> PRESS -> scan hazards (normal hazard checks keep running) -> respond to their escape (pearl follow if a pearl appears)"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:gapple-punish"
+  },
+  {
+   "id": "pearl-follow",
+   "name": "Pearl follow (#59)",
+   "aliases": [
+    "follow pearl",
+    "chase pearl"
+   ],
+   "category": "ender-pearl",
+   "kits": [
+    "any"
+   ],
+   "summary": "When an ender pearl appears next to the opponent, move toward where it landed (teleport sound) or, until then, a ballistic landing estimate.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "no fixed window: observed landing = 0.8 confidence, prediction (gravity 0.03, drag 0.99, no block collision) = 0.45; 60 t limit",
+   "version": "26.3",
+   "benefits": "Keeps pressure after they escape.",
+   "risks": "Following into a trap or over a drop; the prediction ignores blocks.",
+   "counters": [
+    "Pearl into hazards",
+    "Double pearl"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:12",
+    "probe:14",
+    "https://minecraft.wiki/w/Ender_Pearl"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#onEvent",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#pearlFollowPrefersObservedLandingOverPrediction"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Pathing to the spot uses the normal movement/hazard checks; the opening only sets the intercept point.",
+   "combos": [
+    "pearl appears near them -> INTERCEPT toward the predicted spot -> switch to the observed landing when the teleport sound arrives -> re-engage"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:pearl-follow"
+  },
+  {
+   "id": "block-timing",
+   "name": "Shield block timing (#60)",
+   "aliases": [
+    "block timing",
+    "shield timing"
+   ],
+   "category": "axe-shield",
+   "kits": [
+    "any"
+   ],
+   "summary": "Reads the opponent's shield: freshly raised (< 5 t, the 0.25 s block delay) -> strike before it protects; held -> bait (stay just outside their reach); just lowered -> press.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "block delay read as round(0.25 s * 20) = 5 t from BlocksAttacks; no other hard-coded tick",
+   "version": "26.3",
+   "benefits": "Avoids swinging into a raised shield.",
+   "risks": "Server-side block delay may differ; baiting gives them time.",
+   "counters": [
+    "Hold the shield longer",
+    "Axe them"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:12",
+    "https://minecraft.wiki/w/Shield"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#observe",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#raisedShieldIsBaitedNotHit",
+     "core.OpeningsTest#shieldDisabledIsDistinctFromLoweredAndBroken"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "shield held -> BAIT (no non-axe swing into it) -> they lower it -> PRESS -> retreat if low (survival goals still win)"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:block-timing"
+  },
+  {
+   "id": "strafe-intercept",
+   "name": "Strafe intercept (#61)",
+   "aliases": [
+    "cut off strafe",
+    "intercept"
+   ],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "When the opponent is strafing (sideways speed share >= 0.5), move toward where they will be instead of where they are.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "lead = distance / our speed, capped; re-evaluated every tick",
+   "version": "26.3",
+   "benefits": "Closes distance on circling opponents.",
+   "risks": "Over-commits if they reverse.",
+   "counters": [
+    "Direction changes"
+   ],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "docs/research/timing-tactics.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#strafeInterceptAndCooldownAndForcePearl"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "they strafe -> INTERCEPT (our own strafing paused) -> strike in reach -> resume strafing"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:strafe-intercept"
+  },
+  {
+   "id": "cooldown-read",
+   "name": "Opponent cooldown read (#62)",
+   "aliases": [
+    "cooldown read",
+    "punish recharge"
+   ],
+   "category": "sword-melee",
+   "kits": [
+    "any"
+   ],
+   "summary": "Estimates when the opponent's next full-strength hit can come from their last observed hit on us or swing and the weapon speed, and presses during the estimated recharge.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "estimate only: 20 / attack speed after the last observed discharge; missed swings are invisible",
+   "version": "26.3",
+   "benefits": "Trades on our terms.",
+   "risks": "The estimate can be wrong (hidden swings, weapon swaps).",
+   "counters": [
+    "Hit-select",
+    "Weapon swap"
+   ],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Melee_attack"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.OpponentModel#theirReadyIn",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#strafeInterceptAndCooldownAndForcePearl"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "their weapon recharging (estimate) -> PRESS -> full-charge hit -> back off when they are ready"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:cooldown-read"
+  },
+  {
+   "id": "shield-disable-follow-up",
+   "name": "Shield-disable follow-up (#63)",
+   "aliases": [
+    "after axe disable",
+    "shield broken follow-up"
+   ],
+   "category": "axe-shield",
+   "kits": [
+    "any"
+   ],
+   "summary": "After the shield-disable sound at their position (BlocksAttacks.disable), switch from axe to the sword and press until they block again or the estimate runs out.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "cooldown estimated at 100 t (5 s * scale 1); ends early when they are seen blocking",
+   "version": "26.3",
+   "benefits": "Converts the axe hit into damage.",
+   "risks": "Disable time depends on the attacker's item; lowered or broken shields are different states.",
+   "counters": [
+    "Second shield",
+    "Retreat"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:13",
+    "probe:14",
+    "https://minecraft.wiki/w/Shield",
+    "probe:15"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#onEvent",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#shieldDisabledIsDistinctFromLoweredAndBroken"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Disabled (sound) vs lowered (no sound) vs broken (off-hand break event 48) are tracked separately. The disable sound is SoundEvents.SHIELD_BREAK (Items.SHIELD BlocksAttacks disableSound, probe 15).",
+   "combos": [
+    "axe disables shield -> SWITCH_DPS to sword -> PRESS -> back to axe when the shield is up again"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:shield-disable-follow-up"
+  },
+  {
+   "id": "totem-follow-up",
+   "name": "Totem follow-up (#64)",
+   "aliases": [
+    "after pop",
+    "totem pop follow-up"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "After entity event 35 (totem used) on the opponent, reassess from visible health/absorption and our own health: follow up or reset.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "60 t window; no assumed 1 HP: decided from what is visible each tick",
+   "version": "26.3",
+   "benefits": "Punishes the pop before they re-totem.",
+   "risks": "They have absorption and regeneration after a pop; remaining totems are unknown.",
+   "counters": [
+    "Re-totem",
+    "Pearl away"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:13",
+    "https://minecraft.wiki/w/Totem_of_Undying"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#onEvent",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#totemPopIsReassessedFromVisibleHealth",
+     "core.OpeningsAgentTest#totemPopIsObservedAndActedOnWithinOneTick",
+     "core.OpeningsAgentTest#survivalGoalsAreNotOverriddenByAnOpening"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "totem pop -> assess -> PRESS if we are healthy and they show little absorption, else RESET (back off)"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:totem-follow-up"
+  },
+  {
+   "id": "potion-punish",
+   "name": "Potion punish (#65)",
+   "aliases": [
+    "punish pot",
+    "punish drinking"
+   ],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "While they drink a potion (use flag + potion visible) or a splash potion appears next to them, press briefly.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "no universal window: drinking re-checked per tick; splash = 6 t",
+   "version": "26.3",
+   "benefits": "Hits during a heal.",
+   "risks": "The heal may already have applied.",
+   "counters": [
+    "Pot behind cover"
+   ],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.model.FightMemory#onEvent",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#potionPunishOnlyNearThemAndBriefly"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "potion near them -> PRESS -> reassess health next tick"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:potion-punish"
+  },
+  {
+   "id": "force-pearl",
+   "name": "Force a pearl (#66)",
+   "aliases": [
+    "make them pearl"
+   ],
+   "category": "ender-pearl",
+   "kits": [
+    "any"
+   ],
+   "summary": "When they are low and running and we are healthy, press so they spend a pearl to escape; a pearl is counted only when one is observed.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "per tick; opponent <= 40 % visible health, ours >= 50 %",
+   "version": "26.3",
+   "benefits": "Drains escape resources.",
+   "risks": "Chasing into hazards.",
+   "counters": [
+    "Run without pearling"
+   ],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "docs/research/timing-tactics.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#strafeInterceptAndCooldownAndForcePearl"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Confirmation in statistics is a landed hit while pressing, not a pearl (pearls are counted separately when observed).",
+   "combos": [
+    "they flee low -> PRESS -> they pearl (observed) -> pearl follow"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:force-pearl"
+  },
+  {
+   "id": "force-crystal",
+   "name": "Force a crystal (#67)",
+   "aliases": [
+    "make them crystal"
+   ],
+   "category": "crystal-anchor",
+   "kits": [
+    "any"
+   ],
+   "summary": "Pressure so the opponent spends an end crystal. Only valid bases (obsidian/bedrock with clear space above) matter.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "not implemented",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "probe:14",
+    "https://minecraft.wiki/w/End_Crystal"
+   ],
+   "status": "mechanic-verified",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "No detector: the client can see crystals appear but not reliably attribute or count them, and we found no condition under which pressure makes spending one likely. EndCrystalItem fails if any entity is in the 1x2x1 box above the base (probe 14).",
+   "combos": [],
+   "noComboReason": "not implemented (no detector)",
+   "toggle": ""
+  },
+  {
+   "id": "force-gapple",
+   "name": "Force a gapple (#68)",
+   "aliases": [
+    "make them gap"
+   ],
+   "category": "potions-nethpot",
+   "kits": [
+    "any"
+   ],
+   "summary": "At mid health (30-60 % visible) and not eating, press so they spend a golden apple; apples are counted only when observed.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "per tick; ours >= 60 %",
+   "version": "26.3",
+   "benefits": "Drains healing.",
+   "risks": "Commits while they may still have healing.",
+   "counters": [
+    "Eat early"
+   ],
+   "evidence": "code",
+   "confidence": "low",
+   "sources": [
+    "docs/research/timing-tactics.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#forceGappleNeedsMidHealthAndOurSafety"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "mid health -> PRESS -> they eat (observed) -> gapple punish"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:force-gapple"
+  },
+  {
+   "id": "force-totem",
+   "name": "Force a totem (#69)",
+   "aliases": [
+    "make them pop"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "When a totem is visible in their hand and our expected hit would exceed their visible health, strike as soon as charged: the hit pops a totem rather than kills.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "per tick; remaining totems are unknown",
+   "version": "26.3",
+   "benefits": "Uses up totems.",
+   "risks": "They may re-totem; the expected-damage estimate is uncertain.",
+   "counters": [
+    "Keep health above one hit"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:13",
+    "https://minecraft.wiki/w/Totem_of_Undying"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.tactics.Openings#evaluate",
+     "core.agent.Agent#chooseOpening"
+    ],
+    "tests": [
+     "core.OpeningsTest#forceTotemOnlyWhenTotemVisibleAndHitWouldBeLethal"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [
+    "lethal hit with totem visible -> STRIKE_READY -> totem pop (observed) -> totem follow-up"
+   ],
+   "noComboReason": "",
+   "toggle": "technique:force-totem"
+  },
+  {
+   "id": "force-wc",
+   "name": "Force their WC (#70)",
+   "aliases": [
+    "force wc",
+    "force their wc"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "User-supplied name; 'WC' is ambiguous. Not implemented until the meaning is confirmed.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "unresolved",
+   "confidence": "none",
+   "sources": [],
+   "status": "catalogued",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": true,
+   "meanings": [
+    "wind charge (make them spend a wind charge, 0.5 s cooldown, finite stack)",
+    "water clutch / water bucket (make them spend their water; a placed water can usually be picked back up, so it may not consume a limited resource)"
+   ],
+   "notes": "Pending the user's confirmation of the meaning; not guessed.",
+   "combos": [],
+   "noComboReason": "meaning unresolved",
+   "toggle": ""
   }
  ]
 }
