@@ -246,6 +246,13 @@ public final class Agent {
 	}
 
 	private long webStuckSince = Long.MIN_VALUE;
+	// Committed cobweb-escape option and its progress check (audit A2: no flip-flopping, no repeating what fails).
+	private CobwebEscape.Option webPlan;
+	private long webPlanSince, webPlanBestTick;
+	private int webPlanEta;
+	private double webPlanBest;
+	private final java.util.EnumMap<CobwebEscape.Option, Long> webSuppressed = new java.util.EnumMap<>(
+			CobwebEscape.Option.class);
 	private int webReactDelay;
 
 	private void resetTransient(long tick) {
@@ -492,6 +499,7 @@ public final class Agent {
 			}
 		} else {
 			webStuckSince = Long.MIN_VALUE;
+			webPlan = null;
 		}
 		boolean noticingWeb = g == Goal.RECOVER && self.inWeb() && tick - webStuckSince < webReactDelay;
 		// Mace smash from above: dodge out of reach, or block with the shield, after a humanlike reaction delay.
@@ -1654,15 +1662,69 @@ public final class Agent {
 			return new Object[] {null, null};
 		}
 		CobwebEscape.StepOut out = CobwebEscape.stepOut(w, s.box());
-		CobwebEscape.Choice c = CobwebEscape.choose(webInputs(snap, t, false, out));
-		logWebChoice(c);
-		switch (c.option()) {
+		// Progress check of the committed option; a failed option is suppressed for a while and the rest re-ranked.
+		if (webPlan != null) {
+			String failure = null;
+			switch (webPlan) {
+				case STEP_OUT -> {
+					if (out != null && out.distance() < webPlanBest - 0.05) {
+						webPlanBest = out.distance();
+						webPlanBestTick = tick;
+					}
+					if (tick - webPlanBestTick > 12) {
+						failure = String.format(java.util.Locale.ROOT,
+								"stepping out made no progress in 12 t (%.2f blocks left; knockback?)",
+								out == null ? Double.NaN : out.distance());
+					}
+				}
+				case SHEARS, SWORD -> {
+					if (tick - webPlanSince > 2L * webPlanEta + 10) failure = "web not cut within " + (2 * webPlanEta + 10) + " t";
+				}
+				default -> {
+					if (tick - webPlanSince > 30) failure = "no effect within 30 t";
+				}
+			}
+			if (failure != null) {
+				webSuppressed.put(webPlan, tick + 40);
+				log.add(tick, DecisionLog.Kind.FAILURE, "cobweb escape: " + webPlan.name().toLowerCase(java.util.Locale.ROOT)
+						+ " failed", failure + "; suppressed for 40 t", Double.NaN);
+				webPlan = null;
+			}
+		}
+		webSuppressed.values().removeIf(until -> until <= tick);
+		CobwebEscape.Choice c = CobwebEscape.choose(webInputs(snap, t, false, out), webSuppressed.keySet());
+		CobwebEscape.Option opt = c.option();
+		boolean committedAvailable = false;
+		for (CobwebEscape.Scored sc : c.ranked()) if (sc.option() == webPlan) committedAvailable = true;
+		if (committedAvailable) {
+			opt = webPlan; // commitment: brief changes (a hit lifting us off the ground) do not restart the plan
+		} else if (opt != CobwebEscape.Option.NONE) {
+			webPlan = opt;
+			webPlanSince = tick;
+			webPlanEta = Math.max(1, c.etaTicks());
+			webPlanBest = out == null ? Double.MAX_VALUE : out.distance();
+			webPlanBestTick = tick;
+			logWebChoice(c);
+		}
+		boolean targetInReach = t != null && t.box().distanceTo(s.eye()) <= s.entityReach()
+				&& w.lineOfSight(s.eye(), t.eye());
+		boolean chargeReady = MeleeRules.strength(s.attackTicker(), s.attackSpeed()) >= config.minAttackCharge;
+		switch (opt) {
 			case SHEARS, SWORD -> {
 				List<Pos> webs = CobwebEscape.webCells(w, s.box());
 				if (webs.isEmpty()) return null;
 				Pos web = webs.get(0);
 				for (Pos p : webs) if (p.y() < web.y()) web = p; // feet first: the body is free soonest
-				ItemRole tool = c.option() == CobwebEscape.Option.SHEARS ? ItemRole.SHEARS : ItemRole.SWORD;
+				ItemRole tool = opt == CobwebEscape.Option.SHEARS ? ItemRole.SHEARS : ItemRole.SWORD;
+				// Audit A: hit back when it costs (almost) no cutting progress: the cut just started, or it cannot
+				// finish soon anyway (airborne mining is 5x slower). The cut restarts after the swing.
+				boolean cheap = tick - webPlanSince < 3 || !s.onGround();
+				if (targetInReach && chargeReady && cheap && tool == ItemRole.SWORD) {
+					b.attackEntity = t.id();
+					webPlanSince = tick + 1;
+					b.label("recover: hit back from the cobweb, then cut it (sword)");
+					return new Object[] {hitboxAimPoint(s, t), ItemRole.SWORD};
+				}
 				b.attackBlock = web;
 				b.label("recover: cut cobweb (" + tool.name().toLowerCase(java.util.Locale.ROOT) + ")");
 				return new Object[] {new Vec3d(web.x() + 0.5, web.y() + 0.5, web.z() + 0.5), tool};
@@ -1676,9 +1738,17 @@ public final class Agent {
 				return new Object[] {s.eye().add(out.direction().scale(4)), null};
 			}
 			case STEP_OUT -> {
+				if (out == null) return null;
 				Movement.steer(b, s.yaw(), out.direction());
 				b.jump = false; // jumping in a web wastes time (vertical speed x0.05)
 				b.sprint = false;
+				// Audit A: walking keys and the attack are independent, so fight an opponent in reach meanwhile.
+				if (targetInReach) {
+					if (chargeReady) b.attackEntity = t.id();
+					b.label(String.format(java.util.Locale.ROOT, "recover: step out of cobweb (%.2f blocks), hitting back",
+							out.distance()));
+					return new Object[] {hitboxAimPoint(s, t), bestMeleeRole(s)};
+				}
 				b.label(String.format("recover: step out of cobweb (%.2f blocks)", out.distance()));
 				return new Object[] {s.eye().add(out.direction().scale(4)), null};
 			}

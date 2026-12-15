@@ -119,6 +119,8 @@ public final class DuelSim {
 	public LatencyProfiler latencySink;
 	/** Optional per-tick trace sink (debugging). */
 	public java.util.function.Consumer<String> trace;
+	/** Optional sink for every decision-log entry (debugging). */
+	public java.util.function.Consumer<DecisionLog.Entry> logSink;
 	final Body me, foe;
 	final List<ItemDescriptor> inv = new ArrayList<>();
 	int selected;
@@ -657,6 +659,7 @@ public final class DuelSim {
 		DecisionLog log = new DecisionLog(2048);
 		Map<String, Integer> fails = result.outcomes;
 		log.setSink(e -> {
+			if (logSink != null) logSink.accept(e);
 			if (e.kind() == DecisionLog.Kind.FAILURE) {
 				result.failures++;
 				count("failure:" + firstWords(e.summary(), 3), fails);

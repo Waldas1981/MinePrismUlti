@@ -8,6 +8,7 @@ import io.github.waldas1981.mineprism.core.nav.Pos;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Chooses how to get out of cobwebs and explains why. Every option gets an estimated time to freedom (ticks) and a
@@ -134,6 +135,28 @@ public final class CobwebEscape {
 	}
 
 	public static Choice choose(Inputs in) {
+		return choose(in, Set.of());
+	}
+
+	/**
+	 * Ranks the options like {@link #choose(Inputs)}, leaving out {@code suppressed} ones (options that recently
+	 * failed their progress check, so they are not repeated while they cannot work).
+	 */
+	public static Choice choose(Inputs in, Set<Option> suppressed) {
+		Choice all = rank(in);
+		if (suppressed.isEmpty()) return all;
+		List<Scored> s = new ArrayList<>();
+		List<String> no = new ArrayList<>(all.unavailable());
+		for (Scored sc : all.ranked()) {
+			if (suppressed.contains(sc.option())) no.add(sc.option().name().toLowerCase(Locale.ROOT).replace('_', ' ')
+					+ ": suppressed after making no progress");
+			else s.add(sc);
+		}
+		if (s.isEmpty()) return new Choice(Option.NONE, -1, s, no);
+		return new Choice(s.get(0).option(), s.get(0).etaTicks(), s, no);
+	}
+
+	private static Choice rank(Inputs in) {
 		List<Scored> s = new ArrayList<>();
 		List<String> no = new ArrayList<>();
 		if (in.waterPlanAvailable()) {

@@ -190,4 +190,69 @@ public class FeatureAuditTest {
 				true, false, false, false, true, 1, false, true, 0.25, 0.5, 0.5, 0.95);
 		assertEquals(Goal.RECOVER, p.decide(2, hazard, 0));
 	}
+
+	/** Self standing in a cobweb at (0, 64, 0) with a sword and nothing else useful. */
+	static Fixtures.SelfBuilder webbed(Fixtures.FakeWorld w) {
+		w.set(0, 64, 0, Fixtures.FakeWorld.WEB);
+		Fixtures.SelfBuilder sb = swordAxeShield();
+		sb.slot(1, ItemDescriptor.EMPTY);
+		sb.slot(40, ItemDescriptor.EMPTY);
+		sb.pos = new Vec3d(0.45, 64, 0.5);
+		sb.inWeb = true;
+		return sb;
+	}
+
+	/**
+	 * Audit finding A: webbed with the opponent at about 1 block, the agent spent 90 ticks on "step out of cobweb"
+	 * and never swung while taking a hit every 12 ticks (DuelSim WEBBER trace t233-t318). Attacking is not
+	 * restricted inside a web.
+	 */
+	@Test
+	public void webbedAgentHitsBackAtAnOpponentInReach() {
+		Agent agent = new Agent(new AgentConfig(), new DecisionLog(256));
+		agent.start(0, 5);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = webbed(w);
+		int attacks = 0;
+		for (int t = 1; t <= 30; t++) {
+			sb.attackTicker++;
+			ControlIntent in = agent.tick(Fixtures.snapshot(t, sb.build(), w, opponent(new Vec3d(0.5, 64, 1.6), false)));
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+			if (in.attackEntity() == 2) {
+				attacks++;
+				sb.attackTicker = 0;
+			}
+		}
+		assertTrue("hit back from inside the web (attacks=" + attacks + ")", attacks >= 1);
+	}
+
+	/**
+	 * Audit finding A2: inside a web every hit lifts the player ~0.02 blocks (knockback x0.05), so the agent
+	 * alternated between "airborne: step out" and "grounded: cut with sword" every few ticks; each switch restarted
+	 * the cut and stepping out made no progress (DuelSim WEBBER log t233-t324, 0.43 -> 0.57 blocks). The chosen
+	 * option must be kept until it completes or fails a progress check, then replaced with a logged reason.
+	 */
+	@Test
+	public void webEscapeDoesNotFlipFlopAndReplacesAStepOutThatMakesNoProgress() {
+		Agent agent = new Agent(new AgentConfig(), new DecisionLog(256));
+		agent.start(0, 5);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = webbed(w);
+		sb.pos = new Vec3d(0.85, 64.02, 0.5); // 0.45 blocks from leaving the web on the +x side
+		String last = null;
+		int switches = 0, cutTicks = 0;
+		for (int t = 1; t <= 80; t++) {
+			sb.onGround = (t / 6) % 2 == 1; // hits keep lifting us: airborne / grounded every 6 ticks
+			ControlIntent in = agent.tick(Fixtures.snapshot(t, sb.build(), w));
+			String kind = in.attackBlock() != null ? "cut" : (in.label() != null && in.label().contains("step out") ? "step" : null);
+			if (kind != null && last != null && !kind.equals(last)) switches++;
+			if (kind != null) last = kind;
+			if ("cut".equals(kind)) cutTicks++;
+		}
+		assertTrue("at most one change of plan, not a flip-flop (switches=" + switches + ")", switches <= 1);
+		assertTrue("ends up cutting after stepping out made no progress (cut ticks=" + cutTicks + ")", cutTicks >= 20);
+	}
 }
