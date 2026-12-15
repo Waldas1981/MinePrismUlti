@@ -309,4 +309,13 @@ public class FeatureAuditTest {
 		assertTrue("no plain web without a follow-up", !placesWeb(new Vec3d(0.5, 64, 4.3), 100));
 		assertTrue("web -> lava combo when lava is allowed and held", placesWeb(new Vec3d(0.5, 64, 4.3), 100, true));
 	}
+
+	/** Diagnostic trace: a goal switch names the rejected alternatives with their scores. */
+	@Test
+	public void goalSwitchTraceListsRejectedAlternatives() {
+		UtilityPlanner p = new UtilityPlanner(new SeededRandom(1), 0);
+		p.decide(0, meleeLowHp(0), 0);
+		assertEquals(Goal.ENGAGE, p.current());
+		assertTrue(p.lastReason(), p.lastReason().contains("rejected: ") && p.lastReason().contains("HEAL 0."));
+	}
 }

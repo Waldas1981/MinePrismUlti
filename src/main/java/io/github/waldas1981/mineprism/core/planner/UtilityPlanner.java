@@ -21,6 +21,7 @@ public final class UtilityPlanner {
 	private final Map<Goal, Double> lastScores = new EnumMap<>(Goal.class);
 	private double mistakeChance;
 	private String lastReason = "";
+	private Goal heldBack;
 
 	public UtilityPlanner(SeededRandom rnd, double mistakeChance) {
 		this.rnd = rnd;
@@ -159,7 +160,14 @@ public final class UtilityPlanner {
 
 		// Minimum commitment unless an emergency clearly wins.
 		if (best != current && tick - since < current.minCommit && !best.emergency()) {
+			if (heldBack != best) {
+				heldBack = best;
+				lastReason = String.format(java.util.Locale.ROOT, "kept %s (minimum commitment %d t) over %s %.2f", current,
+						current.minCommit, best, raw.get(best));
+			}
 			best = current;
+		} else {
+			heldBack = null;
 		}
 		// Bounded "mistake": occasionally take a close second choice, never for or against emergencies.
 		String reason = null;
@@ -169,13 +177,27 @@ public final class UtilityPlanner {
 			reason = "variation: chose close alternative " + second;
 		}
 		if (best != current) {
-			lastReason = reason != null ? reason : String.format("%s %.2f replaces %s", best, raw.get(best), current);
+			lastReason = (reason != null ? reason : String.format(java.util.Locale.ROOT, "%s %.2f replaces %s", best,
+					raw.get(best), current)) + "; rejected: " + alternatives(best);
 			current = best;
 			since = tick;
 			lastProgressTick = tick;
 			bestProgress = Double.NEGATIVE_INFINITY;
 		}
 		return current;
+	}
+
+	/** The other goals with a non-zero score, best first (with suppression/hysteresis applied), for the trace. */
+	private String alternatives(Goal chosen) {
+		StringBuilder b = new StringBuilder();
+		lastScores.entrySet().stream().filter(e -> e.getKey() != chosen && e.getValue() > 0.005)
+				.sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(4).forEach(e -> {
+					if (b.length() > 0) b.append(", ");
+					b.append(e.getKey()).append(' ').append(String.format(java.util.Locale.ROOT, "%.2f", e.getValue()));
+					Long until = suppressedUntil.get(e.getKey());
+					if (until != null && until > since) b.append(" (suppressed: timed out)");
+				});
+		return b.length() == 0 ? "none" : b.toString();
 	}
 
 	private static double clamp01(double v) {
