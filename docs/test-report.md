@@ -540,6 +540,24 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
     separate island is unit-tested only.
   - Second run (`4c53e02`): the catch already worked, but the scenario wrongly required a bridge back.
 
+## 3j. Unreleased: practice mode (Practice tab)
+
+- **Unit tests: 212 (198 + 14 in `PracticeTest`), 0 failures** (local and CI for `f882054`). They cover the drill
+  commands (summon text, armour, kits, fall teleport, sky platform and its cleanup region), refusal of player names
+  that could inject command text, the `PRACTICE_DUMMY` target mode (a wild zombie, a player and a player *named*
+  "MinePrism Dummy" are never chosen; neutral practice mobs are), every end condition of a drill, the report, and
+  the decision-log grouping.
+- **Real client, CI for `f882054`: `MINEPRISM_GAMETEST_PASSED all 25 scenarios`.** New scenario 18:
+  - 18a mob drill (1 NoAI husk, sword kit): "WON - 1 practice mob defeated ... Time 1.9 s. Health 20.0 -> 20.0.
+    Technique counters: attacks x2, crit swings x2". The unnamed husk next to it kept 20/20 health, the target mode
+    was restored and the practice mob was removed.
+  - 18b edge drill (3x3 platform 30 blocks up, kit none + 16 cobblestone): the hit was applied and the block clutch
+    fired ("block clutches x1, block clutch blocks x1") but **the catch failed: FELL**. Scenario 12c (4x3 platform,
+    agent started 3 ticks before the hit) catches with 2 blocks, so the clutch is not yet reliable in every
+    starting state. The scenario requires the clutch attempt and the cleanup, not a catch.
+- Not tested in the client: the fall drill, armoured or moving mobs, more than one mob, the panel buttons themselves
+  (the scenario drives `PracticeController` directly).
+
 ## 4. Not tested (blocked or out of scope)
 
 - Fights against real or moving opponents, including other players. The only live target was a

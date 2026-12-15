@@ -6,8 +6,8 @@ inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ra
 (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental (1.2.0-beta.3).** The jar builds in CI. The pure-Java decision core has 198 passing unit
-> tests (including benchmarks and a duel simulator), and 24 real 26.3 client game-test scenarios pass in CI. See
+> **Status: experimental (1.2.0-beta.3).** The jar builds in CI. The pure-Java decision core has 212 passing unit
+> tests (including benchmarks and a duel simulator), and 25 real 26.3 client game-test scenarios pass in CI. See
 > [docs/test-report.md](docs/test-report.md) for exactly what was and was not verified. Nobody has play-tested it
 > against human opponents. The simulator numbers come from a model, not from Minecraft matches.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
