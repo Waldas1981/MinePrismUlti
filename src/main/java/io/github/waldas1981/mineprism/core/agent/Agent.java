@@ -1490,6 +1490,7 @@ public final class Agent {
 	}
 
 	private CobwebEscape.Option lastWebChoice;
+	private long lastWebSkipLog = Long.MIN_VALUE / 2;
 	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
 
 	private PlacementTactics.Plan reflexPlan(Snapshot snap, EntityView t, Goal g, Situation sit) {
@@ -1523,7 +1524,19 @@ public final class Agent {
 			if (p != null) return p;
 		}
 		if (g == Goal.ENGAGE || g == Goal.CHASE) {
-			p = placement.webOffence(snap, t, tracker, path, tick, false);
+			// Audit W: a plain web costs two hotbar swaps, each resetting the attack charge, and a sword cuts it in
+			// ~8 ticks; without a follow-up it lost more than it gained in every variant measured (DuelSim ablation,
+			// docs/feature-audit.md), including a "web to buy time to heal" variant (a sword cuts it in ~8 ticks, an
+			// apple takes 32). Place it only for the web -> lava combo, when lava is allowed and in the inventory.
+			boolean lavaFollowUp = config.allowLava && config.offensiveLava && hasRole(s, ItemRole.LAVA_BUCKET);
+			if (lavaFollowUp) {
+				p = placement.webOffence(snap, t, tracker, path, tick, false);
+			} else if (tick - lastWebSkipLog > 200 && t != null && hasRole(s, ItemRole.COBWEB) && config.offensiveWebs) {
+				lastWebSkipLog = tick;
+				log.add(tick, DecisionLog.Kind.INFO, "offensive web skipped",
+						"no follow-up (lava not allowed or not held); the swaps would reset the attack charge",
+						Double.NaN);
+			}
 			if (p == null) p = placement.lavaOffence(snap, t, tracker, path, tick);
 		}
 		return p;

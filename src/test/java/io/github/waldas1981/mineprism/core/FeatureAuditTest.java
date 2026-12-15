@@ -255,4 +255,58 @@ public class FeatureAuditTest {
 		assertTrue("at most one change of plan, not a flip-flop (switches=" + switches + ")", switches <= 1);
 		assertTrue("ends up cutting after stepping out made no progress (cut ticks=" + cutTicks + ")", cutTicks >= 20);
 	}
+
+	/** Runs 20 ticks with a sword + cobwebs against a stationary opponent; true if a web placement was issued. */
+	static boolean placesWeb(Vec3d foePos, int ticker) {
+		return placesWeb(foePos, ticker, false);
+	}
+
+	static boolean placesWeb(Vec3d foePos, int ticker, boolean lava) {
+		AgentConfig cfg = new AgentConfig();
+		cfg.allowLava = lava;
+		Agent agent = new Agent(cfg, new DecisionLog(256));
+		agent.start(0, 9);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = swordAxeShield();
+		sb.slot(1, ItemDescriptor.EMPTY);
+		sb.slot(40, ItemDescriptor.EMPTY);
+		sb.slot(3, Fixtures.COBWEBS);
+		if (lava) sb.slot(6, Fixtures.LAVA_BUCKET);
+		sb.attackTicker = ticker;
+		int selected = 0;
+		for (int t = 1; t <= 20; t++) {
+			sb.selected = selected;
+			ControlIntent in = agent.tick(Fixtures.snapshot(t, sb.build(), w, opponent(foePos, false)));
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+			if (in.inventoryOp() instanceof InventoryOp.Select s) selected = s.hotbar();
+			if (in.label() != null && in.label().startsWith("cobweb at opponent's feet")) return true;
+			sb.attackTicker = Math.min(ticker, sb.attackTicker + 1); // hold the charge level constant
+			if (in.attackEntity() == 2) sb.attackTicker = ticker;
+		}
+		return false;
+	}
+
+	/**
+	 * Audit finding W: the plain offensive web was placed whenever possible. The swap to the web and back resets
+	 * the attack charge (probe 11: swap resets the ticker unless it is the same item), so with the target in reach
+	 * and a charged hit it threw the hit away, and the opponent cut the web in 8 ticks (DuelSim ablation:
+	 * offensiveWebs off 82-14 vs on 76-20, UTILITY vs KITER 8-0 vs 4-4).
+	 */
+	@Test
+	public void plainOffensiveWebDoesNotThrowAwayAChargedHitInReach() {
+		assertTrue("not with a charged hit in reach", !placesWeb(new Vec3d(0.5, 64, 3.0), 100));
+	}
+
+	/**
+	 * The variants "only out of reach" (60-36) and "also to buy time to heal" (78-18) were measured worse than
+	 * "only with a lava follow-up" (82-14, equal to webs off). Out of reach and without lava: no plain web.
+	 */
+	@Test
+	public void plainOffensiveWebOnlyWithALavaFollowUp() {
+		assertTrue("no plain web without a follow-up", !placesWeb(new Vec3d(0.5, 64, 4.3), 100));
+		assertTrue("web -> lava combo when lava is allowed and held", placesWeb(new Vec3d(0.5, 64, 4.3), 100, true));
+	}
 }
