@@ -1,56 +1,6 @@
-# --- round 12: timing/resource tactics (events visible to a client), smooth aim hooks
-src net.minecraft.world.entity.EntityEvent
-grep broadcastEntityEvent\(.*\(byte\) net/minecraft/world/(entity|item)/
-src net.minecraft.world.entity.LivingEntity (handleEntityEvent|case\s+(2|3|9|29|30|35|46|47|48)\b|swinging|swingTime|attackAnim|getCurrentSwingDuration|updateSwingTime|onSyncedDataUpdated|updatingUsingItem|startUsingItem|stopUsingItem|releaseUsingItem|getTicksUsingItem|isBlocking|checkTotemDeathProtection|getItemBlockingWith|DATA_LIVING_ENTITY_FLAGS) 4
-src net.minecraft.world.item.component.BlocksAttacks (disable|playSound|broadcast|blockDelay|disableCooldownScale|ItemDamageFunction|record\s+BlocksAttacks) 4
-src net.minecraft.world.item.component.DeathProtection 2
-src net.minecraft.world.item.component.Consumable (consumeSeconds|DEFAULT|canConsume|startConsuming|onConsume) 3
-grep (GOLDEN_APPLE|ENCHANTED_GOLDEN_APPLE)\s*= net/minecraft/world/food/
-src net.minecraft.world.food.Foods (GOLDEN_APPLE|ENCHANTED) 3
-src net.minecraft.world.item.EnderpearlItem 2
-src net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl (onHit|hurtServer|teleport|getDefaultGravity|5\.0F) 4
-list ThrownEnderpearl|ThrownSplashPotion|AbstractThrownPotion|WindCharge$|ThrowableProjectile$|ThrowableItemProjectile$
-grep getDefaultGravity\(\) net/minecraft/world/entity/projectile/
-grep (shootFromRotation|addCooldown)\( net/minecraft/world/item/
-src net.minecraft.world.item.EndCrystalItem 2
-src net.minecraft.client.Minecraft (isUsingItem|consumeClick|startAttack|continueAttack|missTime|handleKeybinds|isHandsBusy) 3
-src net.minecraft.world.entity.player.Player (disableShield|blockUsingItem|attackStrengthTicker|resetAttackStrengthTicker|getCurrentItemAttackStrengthDelay|lastItemInMainHand|ItemStack\.matches) 3
-src net.minecraft.client.multiplayer.ClientPacketListener (handleAnimate|handleEntityEvent|SWING_MAIN_HAND|CRITICAL_HIT) 3
-javap net.minecraft.client.DeltaTracker
-javap net.minecraft.client.gui.render.GuiRenderer
-grep (onPlaySound|addListener\(SoundEventListener) net/minecraft/client/sounds/
-javap-pkg net.fabricmc.fabric.api.client.rendering.v1.world
-list fabric.*rendering.*(World|Level)Render
-src net.minecraft.client.renderer.GameRenderer (public void render\(|renderLevel\(|turnPlayer|pick\() 2
-src net.minecraft.client.MouseHandler (turnPlayer|handleAccumulatedMovement|accumulatedDX|lastHandleMovementTime) 3
-# --- round 13: verify the per-frame camera hook and entity rotation fields
-src net.minecraft.client.Minecraft (handleAccumulatedMovement|mouseHandler\.|gameRenderer\.render|private void runTick|renderFrame|deltaTracker\.advance) 3
-src net.minecraft.world.entity.Entity (public float yRotO|public float xRotO|public void turn\(|setYRot\(|setXRot\() 6
-src net.minecraft.client.player.LocalPlayer (getViewYRot|getViewXRot|yBob|xBob) 4
-javap net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
-src net.minecraft.client.renderer.GameRenderer (public void render|renderLevel|pick) 2
-src net.minecraft.client.Camera (setup\(|getViewYRot|getViewXRot|setRotation) 3
-src net.minecraft.client.player.LocalPlayer (swing\(|startUsingItem|getUseItemRemainingTicks|handleEntityEvent) 3
-# --- round 14: client-visible combat events (no spaces inside regexes: the tool splits on spaces)
-src net.minecraft.client.Minecraft (handleAccumulatedMovement|mouseHandler\.|gameRenderer\.render) 3
-src net.minecraft.world.entity.Entity (float\syRotO|float\sxRotO|void\sturn|baseTick|setOldPosAndRot|xRotO\s=) 3
-src net.minecraft.client.multiplayer.ClientPacketListener (handleSoundEvent|handleSoundEntityEvent|handleEntityEvent|case\s35|TOTEM|handleAnimate|handleAddEntity|handleDamageEvent|handleHurtAnimation) 8
-javap net.minecraft.network.protocol.game.ClientboundSoundPacket
-javap net.minecraft.network.protocol.game.ClientboundSoundEntityPacket
-javap net.minecraft.network.protocol.game.ClientboundEntityEventPacket
-javap net.minecraft.network.protocol.game.ClientboundAnimatePacket
-javap net.minecraft.network.protocol.game.ClientboundDamageEventPacket
-src net.minecraft.world.entity.LivingEntity (public\sboolean\sswinging|public\sint\sswingTime|public\sfloat\sattackAnim|oAttackAnim|getCurrentSwingDuration|void\sswing|updateSwingTime|hurtTime|invulnerableTime) 3
-grep (SHIELD_BLOCK|SHIELD_BREAK|TOTEM_USE|PLAYER_TELEPORT|GENERIC_EAT|GENERIC_DRINK|ENDER_PEARL_THROW|PLAYER_ATTACK_CRIT|PLAYER_ATTACK_SWEEP|PLAYER_ATTACK_KNOCKBACK|PLAYER_ATTACK_STRONG|PLAYER_ATTACK_WEAK|PLAYER_ATTACK_NODAMAGE|SPLASH_POTION_THROW|SPLASH_POTION_BREAK|WIND_CHARGE_THROW|END_CRYSTAL|BUCKET_EMPTY\b|MACE_SMASH)\w*\s*= net/minecraft/sounds/SoundEvents.java
-grep (SHIELD|TOTEM_OF_UNDYING|GOLDEN_APPLE)\s*=.*registerItem net/minecraft/world/item/Items.java
-grep (blocksAttacks|BlocksAttacks\() net/minecraft/world/item/Items.java
-grep (GOLDEN_APPLE|ENCHANTED_GOLDEN_APPLE|consumeSeconds) net/minecraft/world/item/component/Consumables.java
-src net.minecraft.world.entity.player.Player (attack\(|sweepAttack|crit|knockback|PLAYER_ATTACK|isSprinting|getAttackStrengthScale) 2
-# --- round 15: how other players' swings reach the client in 26.3; shield sounds; projectile owner on the client
-grep (ClientboundAnimatePacket\(|Swing\w*Packet\(|SwingAnimation\.) net/minecraft/
-list net/minecraft/network/protocol/game/Clientbound\w*(Swing|Animate|Attack)\w*
-src net.minecraft.world.entity.LivingEntity (void\sswing|swingTime|attackAnim|SwingAnimation|getAttackAnim|swinging) 4
-src net.minecraft.client.multiplayer.ClientPacketListener (Swing|swing|handleAnimate) 8
-src net.minecraft.world.item.Items (SHIELD\s=|new\sBlocksAttacks|SHIELD_BLOCK|SHIELD_BREAK|ITEM_BREAK) 10
-src net.minecraft.world.entity.projectile.Projectile (getOwner|recreateFromPacket|getAddEntityPacket|ownerId|setOwner) 4
-src net.minecraft.world.entity.LivingEntity (breakItem|ITEM_BREAK|entityEventForEquipmentBreak|playSound\(.*BREAK) 3
+# --- round 16: does a weak (uncharged) axe hit still disable a shield? where is blocking resolved?
+src net.minecraft.world.entity.player.Player (blockUsingItem|getSecondsToDisableBlocking) 14
+src net.minecraft.world.entity.LivingEntity (getSecondsToDisableBlocking|blockUsingItem|applyItemBlocking|resolveBlockedDamage|isDamageSourceBlocked|getItemBlockingWith) 12
+src net.minecraft.world.item.component.Weapon 3
+grep disableBlockingForSeconds net/minecraft/
+grep getSecondsToDisableBlocking net/minecraft/
