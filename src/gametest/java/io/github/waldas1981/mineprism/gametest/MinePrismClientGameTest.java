@@ -509,10 +509,12 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			step("12c block clutch over a drop: begin");
 			// 12c. Knocked off a small sky platform (4x3 stone at y=150, east edge x=42, nothing below for 10+ blocks):
 			// a vanilla-strength hit (0.4 horizontal, 0.36 up, what ClientboundSetEntityMotionPacket would set) taken
-			// while standing 0.7 blocks from the edge throws the agent east over it. (First CI run: from 1.7 blocks the
-			// flight ended on the platform's edge, x=42.29, so nothing was tested; and a useless floor wall was planned
-			// that the agent would have flown over: fixed, see EdgeClutchAgentTest#hitWhileStandingAtTheEdgeIsCaughtNotWalled.) It must build a catch out of hotbar stone, land on it and then sneak-bridge
-			// back to the platform. The server keeps the chunks loaded with forceload.
+			// while standing 0.7 blocks from the edge throws the agent east over it. It must build a catch out of
+			// hotbar stone outward from the edge and land on it. The chain starts at the edge, so it is connected to the
+			// platform and no bridge back is needed (bridging back from a separate catch island is unit-tested).
+			// CI history: run 1 started 1.7 blocks from the edge and simply landed on the platform's edge (x=42.29),
+			// after planning a floor wall it would have flown over (fixed: hitWhileStandingAtTheEdgeIsCaughtNotWalled);
+			// run 2 caught with 42,150,0 and 43,150,0. The server keeps the chunks loaded with forceload.
 			sp.getServer().runCommand("forceload add 32 -8 48 8");
 			context.waitTicks(40);
 			sp.getServer().runCommand("fill 34 140 -6 48 160 6 minecraft:air");
@@ -539,14 +541,14 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 							mc.player.getDeltaMovement().y, mc.player.onGround(), mc.player.isShiftKeyDown(), mc.player.getYRot(),
 							mc.player.getXRot(), mc.player.getMainHandItem().getItem(), Arrays.toString(c), ctl().agent().lastLabel()));
 					boolean fell = mc.player.getY() < 146;
-					boolean home = mc.player.onGround() && mc.player.getY() > 150.5 && c[2] >= 1 && c[3] >= 1
+					boolean home = mc.player.onGround() && mc.player.getY() > 150.5 && c[2] >= 1 && c[1] >= 1
 							&& mc.level.getBlockState(new BlockPos(42, 150, 0)).is(Blocks.STONE);
 					edgeDone[0] = fell || home;
 				});
 			}
 			context.runOnClient(mc -> {
 				int[] c = ctl().agent().blockClutchCounts();
-				boolean ok = mc.player.getY() > 150.5 && c[2] >= 1 && c[3] >= 1;
+				boolean ok = mc.player.getY() > 150.5 && c[2] >= 1 && c[1] >= 1;
 				if (!ok) {
 					for (int i = Math.max(0, edgeTrace.size() - 80); i < edgeTrace.size(); i++) step("12c trace " + edgeTrace.get(i));
 					for (var e : ctl().log().recent(20)) step("12c log " + e.format());
@@ -561,7 +563,8 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 						+ logLine("block"));
 				check(mc.player.getY() > 146, "fell off the sky platform: block clutch failed, y=" + mc.player.getY());
 				check(c[2] >= 1, "the agent did not land on its own catch blocks");
-				check(c[3] >= 1, "the agent did not bridge back towards the platform");
+				check(c[1] >= 1, "no catch block was placed (landed on the platform itself?)");
+				check(mc.level.getBlockState(new BlockPos(42, 150, 0)).is(Blocks.STONE), "the catch does not start at the edge");
 				ctl().stop("scenario done");
 			});
 			sp.getServer().runCommand("fill 34 140 -6 48 160 6 minecraft:air");
