@@ -460,7 +460,7 @@ Full results (W-L-D 131-29-0 over 160 matches):
 - 2 matches in 16 is within noise. **No improvement is claimed.**
 - UTILITY vs SHIELDER: 16-0 either way, now with 1 axe disable where there were 0.
 
-## 3h. Unreleased (1.2.0-beta.3 work): Techniques-tab states, cobweb fall clutch, trident throw
+## 3h. 1.2.0-beta.3 (pre-release): Techniques-tab states, cobweb fall clutch, trident throw
 
 **Real client (CI run 49634831684, `175b14c`): all game-test scenarios passed, including the new 12b.** Unit tests 181/0.
 - **12b Nether: cobweb clutch.** The agent fell 16 blocks in the Nether holding 4 cobwebs and a water bucket. It
@@ -488,7 +488,7 @@ Full results (W-L-D 131-29-0 over 160 matches):
   passes; the bench already assumed the view reaches each tick's end.
 - **Not measured:** the effect on aim in normal play at real frame rates. The no-snap bounds are from AimBench only.
 
-## 3i. Unreleased (1.2.0-beta.3 work): block clutch (`useBlockClutch`)
+## 3i. 1.2.0-beta.3 (pre-release): block clutch (`useBlockClutch`)
 
 **Unit tests (local, ECJ + JUnit 4): 198 run, 0 failures.** New: `EdgeClutchTest` (8, the planner) and
 `EdgeClutchAgentTest` (10, the whole agent in a tick simulation with block placement). DuelSim is unchanged:
