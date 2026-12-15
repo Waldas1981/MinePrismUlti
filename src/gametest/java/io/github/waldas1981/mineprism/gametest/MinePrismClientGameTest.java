@@ -541,6 +541,50 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				ctl().stop("scenario done");
 			});
 
+			step("15 webbed agent hits back: begin");
+			// 15. Audit finding A: stuck in a web (stone on three sides) with only an iron sword while a husk attacks
+			// from the open side. Attacking is not restricted in a web, so the agent must hit back from inside it
+			// (verified by the husk's synced health), not only work on getting out.
+			arena(sp, context);
+			sp.getServer().runCommand("give @a minecraft:iron_sword");
+			sp.getServer().runCommand("setblock 0 100 0 minecraft:cobweb");
+			for (String wall : new String[] {"1 100 0", "-1 100 0", "0 100 1", "1 101 0", "-1 101 0", "0 101 1"}) {
+				sp.getServer().runCommand("setblock " + wall + " minecraft:stone");
+			}
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 180 0");
+			context.waitTicks(5);
+			sp.getServer().runCommand("summon minecraft:husk 0.5 100 -1.5 {PersistenceRequired:1b,Silent:1b,Tags:[\"mpweb\"]}");
+			context.waitTicks(2);
+			context.runOnClient(mc -> {
+				check(ctl().start(mc) == null, "start failed");
+				t0[0] = ctl().tick();
+			});
+			float[] huskHp = {Float.NaN};
+			boolean[] hitBack = {false};
+			String[] seenLabel = {""};
+			for (int i = 0; i < 200 && !hitBack[0]; i++) { // up to 200 ticks, checked every tick
+				context.waitTicks(1);
+				context.runOnClient(mc -> {
+					float before = huskHp[0];
+					for (Entity e : mc.level.entitiesForRendering()) {
+						if (e instanceof LivingEntity le && e.getType().toString().contains("husk")) huskHp[0] = le.getHealth();
+					}
+					String label = ctl().agent().lastLabel();
+					if (label.contains("hit back") || label.contains("hitting back")) seenLabel[0] = label;
+					boolean webbed = mc.level.getBlockState(new BlockPos(0, 100, 0)).is(Blocks.COBWEB)
+							&& mc.player.blockPosition().equals(new BlockPos(0, 100, 0));
+					// Damage dealt while the player is still inside the web cell is a hit from the web.
+					if (webbed && !Float.isNaN(before) && huskHp[0] < before) hitBack[0] = true;
+				});
+			}
+			context.runOnClient(mc -> {
+				step("15 hit back from the web after " + (ctl().tick() - t0[0]) + " ticks; husk health " + huskHp[0] + "; label "
+						+ seenLabel[0]);
+				check(hitBack[0], "15: no hit landed from inside the web (husk health " + huskHp[0] + ", label "
+						+ ctl().agent().lastLabel() + ", log: " + lastLog(10) + ")");
+				ctl().stop("scenario done");
+			});
+
 			context.runOnClient(mc -> {
 				step("profile " + ctl().profileSummary());
 				check(ctl().start(mc) == null, "restart before scenario 6 failed");
@@ -570,7 +614,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 19 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 20 scenarios");
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

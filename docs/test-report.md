@@ -304,7 +304,7 @@ test, added after that run. `MeleeTechniqueTest` covers:
 **Real client, scenario 14 (anti-mace).** A husk holding a mace dropped 19 blocks, 2 blocks to the side:
 - The agent decided "`mace smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks`".
 - The husk landed after 26 ticks with the agent **3.13 blocks** away, at **20.0/20 HP**.
-- Run total: `MINEPRISM_GAMETEST_PASSED all 19 scenarios`.
+- Run total: `MINEPRISM_GAMETEST_PASSED all 20 scenarios`.
 - Profile over the scenarios: decide p95 1.08 ms, 109 FPS, failed actions 0/0.
 
 **Bug found:** `safeStep` only checked the point 1 block ahead, so a diagonal step could clip a lava corner. The
