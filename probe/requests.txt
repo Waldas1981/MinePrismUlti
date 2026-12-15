@@ -1,3 +1,25 @@
-# --- round 11: LivingEntity jump boost, i-frames, blocking angle; the tag holding MACE_SMASH
-src net.minecraft.world.entity.LivingEntity (jumpFromGround|getJumpPower|invulnerableTime|lastHurt\b|applyItemBlocking|resolveBlockedDamage|calculateBlockingAngle|getViewVector|voidknockback|void.knockback|hurtTime=|hurtDuration) 7
-src net.minecraft.data.tags.DamageTypeTagsProvider (this\.tag\() 1
+# --- round 12: timing/resource tactics (events visible to a client), smooth aim hooks
+src net.minecraft.world.entity.EntityEvent
+grep broadcastEntityEvent\(.*\(byte\) net/minecraft/world/(entity|item)/
+src net.minecraft.world.entity.LivingEntity (handleEntityEvent|case\s+(2|3|9|29|30|35|46|47|48)\b|swinging|swingTime|attackAnim|getCurrentSwingDuration|updateSwingTime|onSyncedDataUpdated|updatingUsingItem|startUsingItem|stopUsingItem|releaseUsingItem|getTicksUsingItem|isBlocking|checkTotemDeathProtection|getItemBlockingWith|DATA_LIVING_ENTITY_FLAGS) 4
+src net.minecraft.world.item.component.BlocksAttacks (disable|playSound|broadcast|blockDelay|disableCooldownScale|ItemDamageFunction|record\s+BlocksAttacks) 4
+src net.minecraft.world.item.component.DeathProtection 2
+src net.minecraft.world.item.component.Consumable (consumeSeconds|DEFAULT|canConsume|startConsuming|onConsume) 3
+grep (GOLDEN_APPLE|ENCHANTED_GOLDEN_APPLE)\s*= net/minecraft/world/food/
+src net.minecraft.world.food.Foods (GOLDEN_APPLE|ENCHANTED) 3
+src net.minecraft.world.item.EnderpearlItem 2
+src net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl (onHit|hurtServer|teleport|getDefaultGravity|5\.0F) 4
+list ThrownEnderpearl|ThrownSplashPotion|AbstractThrownPotion|WindCharge$|ThrowableProjectile$|ThrowableItemProjectile$
+grep getDefaultGravity\(\) net/minecraft/world/entity/projectile/
+grep (shootFromRotation|addCooldown)\( net/minecraft/world/item/
+src net.minecraft.world.item.EndCrystalItem 2
+src net.minecraft.client.Minecraft (isUsingItem|consumeClick|startAttack|continueAttack|missTime|handleKeybinds|isHandsBusy) 3
+src net.minecraft.world.entity.player.Player (disableShield|blockUsingItem|attackStrengthTicker|resetAttackStrengthTicker|getCurrentItemAttackStrengthDelay|lastItemInMainHand|ItemStack\.matches) 3
+src net.minecraft.client.multiplayer.ClientPacketListener (handleAnimate|handleEntityEvent|SWING_MAIN_HAND|CRITICAL_HIT) 3
+javap net.minecraft.client.DeltaTracker
+javap net.minecraft.client.gui.render.GuiRenderer
+grep (onPlaySound|addListener\(SoundEventListener) net/minecraft/client/sounds/
+javap-pkg net.fabricmc.fabric.api.client.rendering.v1.world
+list fabric.*rendering.*(World|Level)Render
+src net.minecraft.client.renderer.GameRenderer (public void render\(|renderLevel\(|turnPlayer|pick\() 2
+src net.minecraft.client.MouseHandler (turnPlayer|handleAccumulatedMovement|accumulatedDX|lastHandleMovementTime) 3
