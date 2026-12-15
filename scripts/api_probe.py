@@ -9,6 +9,7 @@ Request lines (lines starting with ``#`` are comments):
   list <regex>                    class names (dotted) whose name matches regex
   src <fqcn> [regex [ctx]]        decompiled source of a class, optionally only
                                   lines matching regex with ctx lines of context
+  srcname <SimpleName> [regex [ctx]]  same, finding the class by its simple name
   grep <regex> [path-regex]       grep the decompiled sources (max 400 hits)
 
 The workflow encrypts the output with probe/probe-pubkey.pem before publishing it,
@@ -96,8 +97,18 @@ def main():
                 for c in all_classes:
                     if rx.search(c):
                         out.write(c + "\n")
-            elif cmd == "src":
-                path = parts[1].replace(".", "/") + ".java"
+            elif cmd in ("src", "srcname"):
+                if cmd == "srcname":
+                    found = [n for n in src_names if n.endswith("/" + parts[1] + ".java")]
+                    if not found:
+                        out.write("# source not found\n")
+                        continue
+                    if len(found) > 1:
+                        out.write("# several matches, using the first: " + ", ".join(found) + "\n")
+                    path = found[0]
+                    out.write("# " + path + "\n")
+                else:
+                    path = parts[1].replace(".", "/") + ".java"
                 if path not in src_names:
                     out.write("# source not found\n")
                     continue

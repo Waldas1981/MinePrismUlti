@@ -26,7 +26,7 @@ jobs:
         run: ./gradlew printCompileClasspath --stacktrace > cp.txt 2> cp-err.txt || (python3 scripts/annotate_tail.py classpath cp-err.txt 80; tail -40 cp.txt; exit 1)
       - name: Decompile Minecraft (only when sources are requested)
         run: |
-          if grep -qE '^(src|grep) ' probe/requests.txt; then
+          if grep -qE '^(src|srcname|grep) ' probe/requests.txt; then
             ./gradlew genSources --stacktrace > gen.txt 2>&1 || tail -80 gen.txt
           fi
           find ~/.gradle .gradle -name '*sources*.jar' 2>/dev/null > srcjars.txt || true

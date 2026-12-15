@@ -1,25 +1,44 @@
-# --- round 17: clutch and weapon mechanics (user clutch list + guide). Fall-damage reducers, wind-charge
-# fall handling, knockback vs sneaking, trident/spear, splash radius, eating vs attacking on the client.
-src net.minecraft.world.level.block.HayBlock fallOn 4
-src net.minecraft.world.level.block.SlimeBlock (fallOn|updateEntityMovementAfterFallOn|bounceUp) 6
-src net.minecraft.world.level.block.HoneyBlock (fallOn|causeFallDamage) 4
-src net.minecraft.world.level.block.BedBlock (fallOn|bounceUp) 4
-src net.minecraft.world.level.block.PowderSnowBlock (fallOn|entityInside|getCollisionShape) 6
-grep FALL_DAMAGE_RESETTING net/minecraft/
-src net.minecraft.data.tags.VanillaBlockTagsProvider FALL_DAMAGE_RESETTING 4
-src net.minecraft.world.entity.LivingEntity (causeFallDamage|calculateFallDamage|onClimbable|resetFallDistance|checkFallDamage|public\svoid\sknockback) 10
-src net.minecraft.world.entity.Entity (resetFallDistance\(\)|fallDistance\s\*=|lavaHurt\(\)|updateInWaterStateAndDoFluidPushing|checkFallDamage) 5
-src net.minecraft.world.entity.player.Player (ignoreFallDamageFromCurrentImpulse|currentImpulseImpactPos|causeFallDamage|tryResetCurrentImpulseContext|isIgnoringFallDamageFromCurrentImpulse) 6
-grep ignoreFallDamageFromCurrentImpulse net/minecraft/
-grep class\sAbstractWindCharge net/minecraft/
-grep class\sAbstractBoat net/minecraft/
-grep (checkFallDamage|causeFallDamage) net/minecraft/world/entity/vehicle
-src net.minecraft.world.item.TridentItem (releaseUsing|THROW_THRESHOLD|getUseDuration|isInWaterOrRain|createAttributes|RIPTIDE|riptide) 6
-grep (SPEAR|TRIDENT)\s= net/minecraft/world/item/Items
-grep spear\( net/minecraft/world/item/Item
-src net.minecraft.world.item.component.KineticWeapon
-src net.minecraft.world.item.component.PiercingWeapon
-src net.minecraft.world.item.component.AttackRange
-grep inflate\(4 net/minecraft/world/entity/projectile
-grep (applySplash|onHitAsPotion|distanceToSqr\(this\)) net/minecraft/world/entity/projectile
-src net.minecraft.client.Minecraft (isUsingItem\(\)|keyAttack\.consumeClick|startAttack\(\)|continueAttack) 3
+# --- round 18: clutch list part 2 and the 26 unbuilt techniques. Wind charge, boat boarding, pearl, elytra,
+# fireworks, TNT/bed/TNT minecart, fishing rod, snowball knockback, ladder/scaffolding placement, explosion
+# knockback on projectiles (alien wind charge), use-key repeat delay (bridging), armour swap by use (elytra dive).
+src net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.AbstractWindCharge (explode|onHitEntity|onHitBlock|EXPLOSION_DAMAGE_CALCULATOR|getDefaultGravity|inertia|RADIUS|KNOCKBACK) 8
+srcname WindCharge (explode|RADIUS|POWER|EXPLOSION|shootFromRotation) 8
+srcname WindChargeItem (use|shoot|PROJECTILE_SHOOT_POWER|getCooldown|COOLDOWN) 6
+grep (currentImpulseImpactPos\s=|setIgnoreFallDamageFromCurrentImpulse\(|ignoreFallDamageFromCurrentImpulse\s=) net/minecraft/
+srcname ServerExplosion (hurtEntities|ignoreExplosion|knockback|getKnockbackMultiplier|setDeltaMovement|Projectile|isPickable) 6
+srcname ExplosionDamageCalculator (getKnockbackMultiplier|getEntityDamageAmount|shouldDamageEntity) 4
+srcname SimpleExplosionDamageCalculator (getKnockbackMultiplier|shouldDamageEntity) 4
+src net.minecraft.world.entity.vehicle.boat.AbstractBoat (checkFallDamage|interact\(|canAddPassenger|positionRider|getDismountLocationForPassenger|canCollideWith|isPushable) 10
+srcname BoatItem (use\(|getPlayerPOVHitResult|noCollision|ClipContext) 8
+srcname ThrownEnderpearl (onHit|teleport|hurtServer|resetFallDistance|setDeltaMovement|PEARL|5\.0F) 8
+srcname EnderpearlItem (use\(|COOLDOWN|getCooldowns|PROJECTILE_SHOOT_POWER|shootFromRotation) 6
+srcname FishingHook (onHitEntity|pullEntity|retrieve|hookedIn|setHookedEntity|getPlayerOwner|shouldStopFishing) 8
+srcname FishingRodItem (use\(|retrieve|damage) 6
+srcname Snowball (onHitEntity|hurt|knockback) 8
+srcname ThrowableProjectile (onHitEntity|knockback) 4
+grep (snowball|Snowball).*(knock|hurt) net/minecraft/world/entity
+srcname Player (tryToStartFallFlying|startFallFlying|canGlide|stopFallFlying) 8
+srcname LivingEntity (canGlide|updateFallFlying|isFallFlying|canGlideUsing|travelFallFlying|handleFallFlyingCollisions|getFlyingSpeed) 8
+srcname LocalPlayer (tryToStartFallFlying|startFallFlying|jumping|START_FALL_FLYING|onClimbable) 4
+srcname FireworkRocketEntity (attachedToEntity|tick\(\)|getDeltaMovement|isAttachedToEntity|FLIGHT|lifetime) 6
+srcname FireworkRocketItem (use\(|isFallFlying|spawnAsProjectile) 8
+srcname Equippable (swapWithEquipmentSlot|swappable|canBeEquippedBy) 8
+srcname TntBlock (onCaughtFire|useItemOn|prime|explode|wasExploded|onProjectileHit) 6
+srcname PrimedTnt (DEFAULT_FUSE_TIME|explode|getFuse|power|4\.0F) 4
+srcname MinecartTNT (explode|primeFuse|hurtServer|isOnActivatorRail|activateMinecart|causeFallDamage|DEFAULT|getFuse|isPrimed|EXPLOSION) 6
+srcname FlintAndSteelItem (useOn|TntBlock|CampfireBlock) 6
+srcname BedBlock (useWithoutItem|explode|canSetSpawn|BedRule|getBedOrientation|setPlacedBy|getStateForPlacement) 8
+srcname LadderBlock (canSurvive|getStateForPlacement|canAttachTo) 6
+srcname ScaffoldingBlock (getStateForPlacement|getCollisionShape|isScaffolding|canSurvive) 4
+srcname BlockItem (place\(|canPlace|updatePlacementContext|getPlacementState) 4
+srcname BlockPlaceContext (canPlace|replaceClicked|getClickedPos) 4
+src net.minecraft.client.Minecraft (rightClickDelay|startUseItem\(\)|keyUse\.consumeClick|keyUse\.isDown) 4
+srcname Snowball onHit 4
+srcname SpearItem (use|lunge|KineticWeapon) 4
+grep LUNGE net/minecraft/world/item/enchantment
+grep (lunge|Lunge) net/minecraft/world/item/enchantment/effects
+srcname EndCrystal (hurtServer|explode|6\.0F|blowUp) 6
+srcname EndCrystalItem (useOn|canPlace|OBSIDIAN|BEDROCK) 6
+srcname RespawnAnchorBlock (explode|useItemOn|useWithoutItem|canSetSpawn|isWaterThatWouldFlow) 4
+srcname PowderSnowBucketItem (place|useOn) 4
+srcname LivingEntity (checkTotemDeathProtection|TOTEM|DEATH_PROTECTION) 6
