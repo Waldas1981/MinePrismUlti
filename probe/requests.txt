@@ -23,3 +23,11 @@ javap-pkg net.fabricmc.fabric.api.client.rendering.v1.world
 list fabric.*rendering.*(World|Level)Render
 src net.minecraft.client.renderer.GameRenderer (public void render\(|renderLevel\(|turnPlayer|pick\() 2
 src net.minecraft.client.MouseHandler (turnPlayer|handleAccumulatedMovement|accumulatedDX|lastHandleMovementTime) 3
+# --- round 13: verify the per-frame camera hook and entity rotation fields
+src net.minecraft.client.Minecraft (handleAccumulatedMovement|mouseHandler\.|gameRenderer\.render|private void runTick|renderFrame|deltaTracker\.advance) 3
+src net.minecraft.world.entity.Entity (public float yRotO|public float xRotO|public void turn\(|setYRot\(|setXRot\() 6
+src net.minecraft.client.player.LocalPlayer (getViewYRot|getViewXRot|yBob|xBob) 4
+javap net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+src net.minecraft.client.renderer.GameRenderer (public void render|renderLevel|pick) 2
+src net.minecraft.client.Camera (setup\(|getViewYRot|getViewXRot|setRotation) 3
+src net.minecraft.client.player.LocalPlayer (swing\(|startUsingItem|getUseItemRemainingTicks|handleEntityEvent) 3

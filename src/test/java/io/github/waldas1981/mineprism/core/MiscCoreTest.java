@@ -155,6 +155,29 @@ public class MiscCoreTest {
 	}
 
 	@Test
+	public void oldAimDefaultsMigrateButUserChoicesAreKept() throws Exception {
+		// A file written by 1.2.0-beta.1 with the old defaults: artificial noise is switched off.
+		AgentConfig oldDefaults = AgentConfig.load(new StringReader("aimNoise=0.35\naimGain=0.45\n"));
+		assertEquals(0.0, oldDefaults.aimNoise, 1e-9);
+		assertEquals(0.5, oldDefaults.aimGain, 1e-9);
+		assertTrue(oldDefaults.frameAim);
+		assertEquals(0.0, oldDefaults.aimOvershoot, 1e-9);
+		// A value the user picked is kept.
+		AgentConfig chosen = AgentConfig.load(new StringReader("aimNoise=0.8\naimGain=0.3\n"));
+		assertEquals(0.8, chosen.aimNoise, 1e-9);
+		assertEquals(0.3, chosen.aimGain, 1e-9);
+		// Files written now carry aimModel, so a deliberate 0.35 survives a round trip.
+		AgentConfig c = new AgentConfig();
+		c.aimNoise = 0.35;
+		c.frameAim = false;
+		c.aimOvershoot = 0.2;
+		AgentConfig back = AgentConfig.load(new StringReader(c.serialize()));
+		assertEquals(0.35, back.aimNoise, 1e-9);
+		assertFalse(back.frameAim);
+		assertEquals(0.2, back.aimOvershoot, 1e-9);
+	}
+
+	@Test
 	public void configHistoryKeepsPreSessionSettingsAndRollbackIsUndoable() throws Exception {
 		java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("mineprism-cfg");
 		java.nio.file.Path file = dir.resolve("mineprism-ulti.properties");

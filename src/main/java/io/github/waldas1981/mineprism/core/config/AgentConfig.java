@@ -65,10 +65,20 @@ public final class AgentConfig {
 	public boolean useStunSlam = true;
 
 	// Human-like behaviour
+	/** Version of the aim model whose defaults this file was written with (used to migrate old defaults). */
+	public static final int AIM_MODEL = 2;
 	public double aimMaxSpeed = 28.0;
 	public double aimMaxAccel = 9.0;
-	public double aimGain = 0.45;
-	public double aimNoise = 0.35;
+	public double aimGain = 0.5;
+	/** Optional artificial aim noise (degrees); 0 = none (default since 1.2.0-beta.2). */
+	public double aimNoise = 0.0;
+	/** Optional chance of a small overshoot on big flicks; 0 = never (default). */
+	public double aimOvershoot = 0.0;
+	/**
+	 * Move the camera every rendered frame along a smooth curve toward the tick's aim (no once-per-tick jumps).
+	 * Actions are then checked against the rotation the camera has actually reached. false = legacy per-tick.
+	 */
+	public boolean frameAim = true;
 	public int reactionTicksMin = 2;
 	public int reactionTicksMax = 5;
 	public double mistakeChance = 0.03; // probability of a deliberately sub-optimal (but safe) choice
@@ -148,6 +158,7 @@ public final class AgentConfig {
 		aimMaxAccel = clamp(aimMaxAccel, 0.5, 180);
 		aimGain = clamp(aimGain, 0.05, 1.0);
 		aimNoise = clamp(aimNoise, 0, 5);
+		aimOvershoot = clamp(aimOvershoot, 0, 1);
 		jumpResetChance = clamp(jumpResetChance, 0, 1);
 		reactionTicksMin = (int) clamp(reactionTicksMin, 0, 40);
 		reactionTicksMax = (int) clamp(reactionTicksMax, reactionTicksMin, 60);
@@ -193,6 +204,9 @@ public final class AgentConfig {
 		p.setProperty("aimMaxAccel", Double.toString(aimMaxAccel));
 		p.setProperty("aimGain", Double.toString(aimGain));
 		p.setProperty("aimNoise", Double.toString(aimNoise));
+		p.setProperty("aimOvershoot", Double.toString(aimOvershoot));
+		p.setProperty("frameAim", Boolean.toString(frameAim));
+		p.setProperty("aimModel", Integer.toString(AIM_MODEL));
 		p.setProperty("reactionTicksMin", Integer.toString(reactionTicksMin));
 		p.setProperty("reactionTicksMax", Integer.toString(reactionTicksMax));
 		p.setProperty("mistakeChance", Double.toString(mistakeChance));
@@ -262,6 +276,14 @@ public final class AgentConfig {
 		aimMaxAccel = dbl(p, "aimMaxAccel", aimMaxAccel);
 		aimGain = dbl(p, "aimGain", aimGain);
 		aimNoise = dbl(p, "aimNoise", aimNoise);
+		aimOvershoot = dbl(p, "aimOvershoot", aimOvershoot);
+		frameAim = bool(p, "frameAim", frameAim);
+		if (p.getProperty("aimModel") == null && p.getProperty("aimNoise") != null) {
+			// Files written before aim model 2 stored the old defaults (noise 0.35, gain 0.45) whether or not the user
+			// chose them. Only those exact old defaults are migrated; any other value is the user's choice and is kept.
+			if (aimNoise == 0.35) aimNoise = 0.0;
+			if (aimGain == 0.45) aimGain = 0.5;
+		}
 		reactionTicksMin = (int) dbl(p, "reactionTicksMin", reactionTicksMin);
 		reactionTicksMax = (int) dbl(p, "reactionTicksMax", reactionTicksMax);
 		mistakeChance = dbl(p, "mistakeChance", mistakeChance);

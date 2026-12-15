@@ -264,6 +264,8 @@ public final class ControlScreen extends Screen {
 		slider(l, "option.mineprism.aimMaxAccel", 0.5, 60, 0.5, cfg().aimMaxAccel, v -> cfg().aimMaxAccel = v, "%.1f");
 		slider(l, "option.mineprism.aimGain", 0.05, 1, 0.01, cfg().aimGain, v -> cfg().aimGain = v, "%.2f");
 		slider(l, "option.mineprism.aimNoise", 0, 5, 0.05, cfg().aimNoise, v -> cfg().aimNoise = v, "%.2f°");
+		slider(l, "option.mineprism.aimOvershoot", 0, 1, 0.01, cfg().aimOvershoot, v -> cfg().aimOvershoot = v, "%.2f");
+		toggle(l, "option.mineprism.frameAim", cfg().frameAim, v -> cfg().frameAim = v);
 		slider(l, "option.mineprism.reactionTicksMin", 0, 40, 1, cfg().reactionTicksMin,
 				v -> cfg().reactionTicksMin = (int) v, "%.0f");
 		slider(l, "option.mineprism.reactionTicksMax", 0, 60, 1, cfg().reactionTicksMax,
@@ -391,6 +393,9 @@ public final class ControlScreen extends Screen {
 		if (tab == Tab.DIAGNOSTICS) {
 			if (controller.scanReport() != null) out.add("Block scan: " + controller.scanReport().summary());
 			out.add("Last action: " + controller.lastAction());
+			long[] cam = controller.cameraCounters();
+			out.add(String.format("Camera: %s, %d frames over %d ticks (%d ticks without a frame)",
+					controller.config().frameAim ? "per-frame" : "per-tick", cam[0], cam[1], cam[2]));
 			if (!controller.lastError().isEmpty()) out.add("Last error: " + controller.lastError());
 			out.add(trim("Profile: " + controller.profileSummary(), 110));
 			out.add(String.format("Placements verified %d, failed %d, recovered %d · shields disabled %d (observed) · combos %d",

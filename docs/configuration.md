@@ -74,13 +74,20 @@ Always active, no toggle:
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
-| `aimMaxSpeed` | 28 | 2–180 °/tick | Angular speed limit of the view |
-| `aimMaxAccel` | 9 | 0.5–180 °/tick² | Angular acceleration limit |
-| `aimGain` | 0.45 | 0.05–1 | Fraction of the remaining error corrected per tick |
-| `aimNoise` | 0.35 | 0–5 ° | Gaussian aim noise |
+| `aimMaxSpeed` | 28 | 2–180 °/tick | Top angular speed of the view (28 °/tick = 560 °/s) |
+| `aimMaxAccel` | 9 | 0.5–180 °/tick² | Angular acceleration limit; also sets the braking distance, so the view stops on the target without overshooting. Survival actions (escape, water/web reflexes, mace defence) may use 2× this, still bounded |
+| `aimGain` | 0.5 | 0.05–1 | How quickly the last part of the error is closed (ease-in near the target) |
+| `aimNoise` | 0 | 0–5 ° | Optional artificial, smooth, bounded aim noise. Off by default |
+| `aimOvershoot` | 0 | 0–1 | Optional chance of a small overshoot on flicks over 45°. Off by default |
+| `frameAim` | `true` | | Move the camera every rendered frame along a smooth curve toward each tick's aim, instead of setting it once per tick (which jumps at high FPS). Attacks and placements are then checked against the rotation the camera has actually reached, which adds about one tick of action latency |
 | `reactionTicksMin` / `reactionTicksMax` | 2 / 5 | 0–40 / min–60 | Reaction delay to new targets and events |
 | `mistakeChance` | 0.03 | 0–0.5 | Chance of a deliberately sub-optimal (but safe) choice |
 | `seed` | 0 | | 0 = new random seed every start; anything else makes a run reproducible |
+
+Config files written before 1.2.0-beta.2 have no `aimModel` key; when such a file is loaded, the old defaults
+`aimNoise=0.35` and `aimGain=0.45` are changed to the new defaults. Any other value counts as your own choice and is
+kept. Smooth aim is about how the camera looks and keeps actions consistent. It is not a way around server rules or
+anti-cheat, and nothing here makes the agent look like a human.
 
 ## Limits tab
 

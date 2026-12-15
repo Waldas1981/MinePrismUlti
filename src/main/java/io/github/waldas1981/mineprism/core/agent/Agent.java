@@ -285,7 +285,7 @@ public final class Agent {
 	}
 
 	private AimController.Settings aimSettings() {
-		return new AimController.Settings(config.aimMaxSpeed, config.aimMaxAccel, config.aimGain, config.aimNoise, 0.15,
+		return new AimController.Settings(config.aimMaxSpeed, config.aimMaxAccel, config.aimGain, config.aimNoise, config.aimOvershoot,
 				config.reactionTicksMin, config.reactionTicksMax);
 	}
 
@@ -522,6 +522,7 @@ public final class Agent {
 		boolean maceDefence = maceThreat != null && (maceThreat.response() == AntiMace.Response.DODGE
 				|| maceThreat.response() == AntiMace.Response.SHIELD);
 		PlacementTactics.Plan reflex = noticingWeb || maceDefence ? null : reflexPlan(snap, target, g, sit);
+		boolean urgentAim = maceDefence || reflex != null || noticingWeb;
 		if (maceDefence) {
 			aimPoint = maceDefend(snap, maceThreat, b);
 		} else if (noticingWeb) {
@@ -633,7 +634,12 @@ public final class Agent {
 			}
 		}
 
-		// Aim smoothing.
+		// Aim smoothing. Survival goals may accelerate harder (still bounded, never a snap).
+		aim.setUrgent(g.emergency() || urgentAim);
+		// The rotation the next attack/placement is actually sent with: with per-frame aim the client sends this
+		// tick's actions from the rotation the camera has reached (the previous tick's aim); the new rotation is
+		// where the camera moves during this tick. Legacy per-tick aim applies the new rotation before acting.
+		Rotation actingRotation = new Rotation(self.yaw(), self.pitch());
 		if (aimPoint != null) {
 			Vec3d eye = self.eye();
 			Rotation desired = b.rotation != null ? b.rotation
@@ -646,7 +652,7 @@ public final class Agent {
 		// Attack gating by aim: the swing must actually be on the target hitbox with the new rotation.
 		if (b.attackEntity >= 0) {
 			EntityView victim = snap.entity(b.attackEntity);
-			Rotation r = b.rotation != null ? b.rotation : new Rotation(self.yaw(), self.pitch());
+			Rotation r = config.frameAim ? actingRotation : b.rotation != null ? b.rotation : actingRotation;
 			if (victim == null || victim.box().inflate(0.05).rayIntersect(self.eye(), Angles.direction(r.yaw(), r.pitch()),
 					self.entityReach()) < 0) {
 				b.attackEntity = -1;
@@ -682,7 +688,7 @@ public final class Agent {
 				if (critPhase != 0) critPhase = 0;
 			}
 		}
-		gatePlacement(snap, b, counts);
+		gatePlacement(snap, b, counts, config.frameAim ? actingRotation : null);
 		if (b.useOnce || b.useOnBlock != null || b.useOnFluid != null) lastUseOnceTick = tick;
 
 		ControlIntent out = b.build();
@@ -815,7 +821,10 @@ public final class Agent {
 
 	/** Point on the target to aim at: inside the hitbox, biased toward the upper body, with prediction lead. */
 	private Vec3d hitboxAimPoint(SelfView s, EntityView t) {
-		Vec3d lead = tracker != null && tracker.predict(1) != null ? tracker.predict(1).sub(t.pos()) : Vec3d.ZERO;
+		// Legacy per-tick aim led the target by one tick here. The current controller adds the target's observed
+		// angular velocity itself (feed-forward), so an extra lead would aim ahead of the target.
+		Vec3d lead = !config.frameAim && tracker != null && tracker.predict(1) != null ? tracker.predict(1).sub(t.pos())
+				: Vec3d.ZERO;
 		Box b = t.box().move(lead);
 		double w = (b.maxX() - b.minX());
 		Box inner = new Box(b.minX() + w * 0.2, b.minY() + (b.maxY() - b.minY()) * 0.45, b.minZ() + w * 0.2,
@@ -1547,10 +1556,10 @@ public final class Agent {
 	 * (placement) or the planned fluid source (pickup), like a player who clicks once the crosshair is there.
 	 * Issued uses are registered with {@link PlacedSources} for verification.
 	 */
-	private void gatePlacement(Snapshot snap, ControlIntent.Builder b, int[] counts) {
+	private void gatePlacement(Snapshot snap, ControlIntent.Builder b, int[] counts, Rotation acting) {
 		if (plan == null || (b.useOnBlock == null && b.useOnFluid == null)) return;
 		SelfView s = snap.self();
-		Rotation r = b.rotation != null ? b.rotation : new Rotation(s.yaw(), s.pitch());
+		Rotation r = acting != null ? acting : b.rotation != null ? b.rotation : new Rotation(s.yaw(), s.pitch());
 		Vec3d dir = Angles.direction(r.yaw(), r.pitch());
 		if (b.useOnBlock != null) {
 			PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, false);

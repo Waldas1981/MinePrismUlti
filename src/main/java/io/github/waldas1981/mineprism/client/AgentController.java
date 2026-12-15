@@ -290,6 +290,17 @@ public final class AgentController {
 		}
 	}
 
+	/** Called every rendered frame (after vanilla mouse turning): smooth camera motion while running. */
+	public void onFrame(Minecraft mc) {
+		if (agent.state() != Agent.State.RUNNING || mc.player == null) return;
+		applier.camera().onFrame(mc);
+	}
+
+	/** Frame-aim counters {frames driven, ticks, ticks with no frame} for diagnostics. */
+	public long[] cameraCounters() {
+		return applier.camera().counters();
+	}
+
 	/** Called from {@code ClientTickEvents.START_CLIENT_TICK}. */
 	public void onClientTick(Minecraft mc) {
 		tick++;
@@ -355,6 +366,7 @@ public final class AgentController {
 			long t2 = System.nanoTime();
 			decideProf.record(t2 - t1);
 			if (agent.state() == Agent.State.RUNNING) {
+				applier.setFrameAim(config.frameAim);
 				applier.apply(mc, intent);
 				applyProf.record(System.nanoTime() - t2);
 				// Remember the view we left so a later difference can only come from the mouse (or the server).
@@ -439,6 +451,7 @@ public final class AgentController {
 		lastSetPitch = Float.NaN;
 		mouseAccum = 0f;
 		mouseGraceUntil = tick + MOUSE_GRACE_TICKS;
+		applier.camera().consumeForeignDegrees();
 	}
 
 	private static float wrapDegrees(float d) {
@@ -467,9 +480,13 @@ public final class AgentController {
 		}
 		if (!config.pauseOnMouseLook || Float.isNaN(lastSetYaw) || tick < mouseGraceUntil) {
 			mouseAccum = 0f;
+			applier.camera().consumeForeignDegrees();
 			return null;
 		}
-		float d = Math.abs(wrapDegrees(mc.player.getYRot() - lastSetYaw)) + Math.abs(mc.player.getXRot() - lastSetPitch);
+		// With per-frame aim the view legitimately moves between ticks; the camera driver reports only rotation it
+		// did not make itself (mouse or server).
+		float d = config.frameAim ? (float) applier.camera().consumeForeignDegrees()
+				: Math.abs(wrapDegrees(mc.player.getYRot() - lastSetYaw)) + Math.abs(mc.player.getXRot() - lastSetPitch);
 		mouseAccum = mouseAccum * 0.8f + d;
 		return mouseAccum > MOUSE_PAUSE_DEGREES ? "mouse look" : null;
 	}

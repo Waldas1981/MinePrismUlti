@@ -4,23 +4,38 @@ import io.github.waldas1981.mineprism.core.math.Angles;
 import io.github.waldas1981.mineprism.core.math.SeededRandom;
 
 /**
- * Turns the view toward a desired rotation with plausible, bounded motion instead of instant snaps.
+ * Turns the view toward a desired rotation with bounded, smooth motion instead of instant snaps.
  *
- * <p>Model (per client tick): a proportional controller produces a desired angular velocity which is limited
- * by a maximum turn speed and a maximum angular acceleration, plus a feed-forward term that tracks a target
- * moving across the view. A reaction delay is applied when the target changes, and a smooth, bounded noise
- * term (low-passed Gaussian) adds variation that shrinks as the crosshair settles. Occasional, bounded
- * overshoot on large flicks is optional. All randomness comes from a {@link SeededRandom} so runs replay
- * exactly in tests.
- *
- * <p>This makes motion look less robotic; it does not make the agent indistinguishable from a human.
+ * <p>Model (per client tick; the client spreads each tick's motion over the rendered frames with
+ * {@link FrameAim}):
+ * <ul>
+ * <li><b>Feed-forward.</b> The change of the desired rotation since the last tick (a target moving across the view)
+ * is added to the velocity, so a target moving at constant angular speed is tracked without a lag error. Jumps of the
+ * desired rotation larger than the top speed (a new target, a new aim point) are not treated as motion.</li>
+ * <li><b>Closing speed.</b> The speed toward the remaining error is the smallest of the top speed, a braking limit
+ * {@code sqrt(2 * maxAccel * error)} (the view can always stop in time, so it does not overshoot), and a
+ * proportional term {@code gain * error} that eases into the target instead of stopping abruptly.</li>
+ * <li><b>Acceleration limit.</b> The velocity changes by at most {@code maxAccel} per tick, in any direction, so
+ * direction changes are gradual. {@link #setUrgent(boolean) Urgent} aims (survival actions) may use twice the
+ * acceleration and skip the reaction delay; they are still bounded, never a snap.</li>
+ * <li><b>Dead zone.</b> Within {@value #DEAD_ZONE_DEG} degrees of a static target the view stops instead of
+ * hunting back and forth.</li>
+ * <li><b>Reaction delay</b> on a new target (configurable, randomised within the configured range).</li>
+ * <li>Optional, off by default: smooth bounded noise and a small overshoot on big flicks. The user asked for no
+ * artificial randomness and no overshoot, so both default to 0.</li>
+ * </ul>
+ * All randomness comes from a {@link SeededRandom} so runs replay exactly in tests. Smooth motion does not make
+ * automation permitted on a server and does not make the agent indistinguishable from a human.
  */
 public final class AimController {
-	/** Tunables; all angles in degrees, speeds per tick. */
+	/** Below this error (degrees) with a static target the view settles instead of correcting further. */
+	public static final double DEAD_ZONE_DEG = 0.15;
+
+	/** Tunables; all angles in degrees, speeds per tick (20 ticks = 1 s). */
 	public record Settings(double maxSpeed, double maxAccel, double gain, double noiseDeg, double overshootChance,
 			int reactionTicksMin, int reactionTicksMax) {
 		public static Settings defaults() {
-			return new Settings(28.0, 9.0, 0.45, 0.35, 0.15, 2, 5);
+			return new Settings(28.0, 9.0, 0.5, 0.0, 0.0, 2, 5);
 		}
 
 		public Settings clamped() {
@@ -40,6 +55,7 @@ public final class AimController {
 	private double lastDesiredYaw = Double.NaN, lastDesiredPitch = Double.NaN;
 	private int reactionLeft;
 	private double overshootYaw, overshootPitch;
+	private boolean urgent;
 
 	public AimController(Settings settings, SeededRandom rnd) {
 		this.settings = settings.clamped();
@@ -54,17 +70,24 @@ public final class AimController {
 		return settings;
 	}
 
+	/** Urgent aims (survival: water clutch, web escape, dodges) skip the reaction delay and may accelerate 2x. */
+	public void setUrgent(boolean urgent) {
+		this.urgent = urgent;
+		if (urgent) reactionLeft = 0;
+	}
+
 	/** Forget motion state (call on stop, death, world change). */
 	public void reset() {
 		velYaw = velPitch = noiseYaw = noisePitch = 0;
 		lastDesiredYaw = lastDesiredPitch = Double.NaN;
 		reactionLeft = 0;
 		overshootYaw = overshootPitch = 0;
+		urgent = false;
 	}
 
 	/** Signal that a new target was acquired: the controller waits a short, randomised reaction time. */
 	public void onNewTarget() {
-		reactionLeft = rnd.rangeInt(settings.reactionTicksMin(), settings.reactionTicksMax());
+		reactionLeft = urgent ? 0 : rnd.rangeInt(settings.reactionTicksMin(), settings.reactionTicksMax());
 		lastDesiredYaw = lastDesiredPitch = Double.NaN;
 	}
 
@@ -72,25 +95,34 @@ public final class AimController {
 		return reactionLeft > 0;
 	}
 
+	/** Current angular velocity, degrees per tick: {yaw, pitch}. */
+	public double[] velocity() {
+		return new double[] {velYaw, velPitch};
+	}
+
 	/**
 	 * Advances one tick.
 	 *
 	 * @param current the current view rotation
-	 * @param desired where the agent wants to look this tick
-	 * @return the rotation to apply
+	 * @param desired where the agent wants to look (the target as observed now; no lead needed, the feed-forward
+	 *                provides the one tick until the next action)
+	 * @return the rotation to reach by the end of this tick
 	 */
 	public Rotation step(Rotation current, Rotation desired) {
 		Settings s = settings;
+		double accel = urgent ? s.maxAccel() * 2 : s.maxAccel();
 		double errYaw = Angles.wrap(desired.yaw() - current.yaw());
 		double errPitch = desired.pitch() - current.pitch();
 
-		// Feed-forward: how far the desired rotation itself moved since last tick (target motion).
+		// Feed-forward: how far the desired rotation itself moved since last tick (target motion), ignoring jumps.
 		double ffYaw = 0, ffPitch = 0;
 		if (!Double.isNaN(lastDesiredYaw)) {
 			ffYaw = Angles.wrap(desired.yaw() - lastDesiredYaw);
 			ffPitch = desired.pitch() - lastDesiredPitch;
-			ffYaw = clamp(ffYaw, -s.maxSpeed(), s.maxSpeed());
-			ffPitch = clamp(ffPitch, -s.maxSpeed(), s.maxSpeed());
+			if (Math.hypot(ffYaw, ffPitch) > s.maxSpeed()) {
+				ffYaw = 0;
+				ffPitch = 0;
+			}
 		}
 		lastDesiredYaw = desired.yaw();
 		lastDesiredPitch = desired.pitch();
@@ -102,11 +134,10 @@ public final class AimController {
 			wantPitch = 0;
 		} else {
 			double err = Math.hypot(errYaw, errPitch);
-			if (err > 45 && overshootYaw == 0 && overshootPitch == 0 && rnd.chance(s.overshootChance())) {
-				// Big flick: aim slightly past the target, then correct (bounded to a few degrees).
+			if (err > 45 && overshootYaw == 0 && overshootPitch == 0 && s.overshootChance() > 0 && rnd.chance(s.overshootChance())) {
 				double mag = Math.min(6.0, err * rnd.range(0.03, 0.08));
-				overshootYaw = Math.signum(errYaw) * mag * Math.abs(errYaw) / err;
-				overshootPitch = Math.signum(errPitch) * mag * Math.abs(errPitch) / err;
+				overshootYaw = mag * errYaw / err;
+				overshootPitch = mag * errPitch / err;
 			}
 			if (err < 8) {
 				overshootYaw *= 0.5;
@@ -114,25 +145,46 @@ public final class AimController {
 				if (Math.abs(overshootYaw) < 0.05) overshootYaw = 0;
 				if (Math.abs(overshootPitch) < 0.05) overshootPitch = 0;
 			}
-			wantYaw = (errYaw + overshootYaw) * s.gain() + ffYaw;
-			wantPitch = (errPitch + overshootPitch) * s.gain() + ffPitch;
+			double ey = errYaw + overshootYaw, ep = errPitch + overshootPitch;
+			double e = Math.hypot(ey, ep);
+			double close;
+			if (e < DEAD_ZONE_DEG) {
+				close = 0;
+			} else {
+				close = Math.min(s.maxSpeed(), Math.min(0.8 * Math.sqrt(2 * accel * e), Math.max(s.gain() * e, Math.min(e, 0.3))));
+				close = Math.min(close, e); // never more than the remaining error in one tick
+			}
+			wantYaw = e > 0 ? ey / e * close + ffYaw : ffYaw;
+			wantPitch = e > 0 ? ep / e * close + ffPitch : ffPitch;
 			double sp = Math.hypot(wantYaw, wantPitch);
 			if (sp > s.maxSpeed()) {
 				wantYaw *= s.maxSpeed() / sp;
 				wantPitch *= s.maxSpeed() / sp;
 			}
 		}
-		velYaw += clamp(wantYaw - velYaw, -s.maxAccel(), s.maxAccel());
-		velPitch += clamp(wantPitch - velPitch, -s.maxAccel(), s.maxAccel());
+		// Acceleration limit on the velocity vector (direction changes are gradual too).
+		double dvy = wantYaw - velYaw, dvp = wantPitch - velPitch;
+		double dv = Math.hypot(dvy, dvp);
+		if (dv > accel) {
+			dvy *= accel / dv;
+			dvp *= accel / dv;
+		}
+		velYaw += dvy;
+		velPitch += dvp;
 
-		// Smooth bounded noise, larger while moving fast, small (but non-zero) when settled.
-		double motion = Math.min(1.0, Math.hypot(velYaw, velPitch) / 10.0);
-		double amp = s.noiseDeg() * (0.25 + 0.75 * motion);
-		noiseYaw = noiseYaw * 0.8 + rnd.gaussian(0, amp, 2.5) * 0.2;
-		noisePitch = noisePitch * 0.8 + rnd.gaussian(0, amp * 0.6, 2.5) * 0.2;
+		// Optional smooth bounded noise (off by default), larger while moving fast.
+		if (s.noiseDeg() > 0) {
+			double motion = Math.min(1.0, Math.hypot(velYaw, velPitch) / 10.0);
+			double amp = s.noiseDeg() * (0.25 + 0.75 * motion);
+			noiseYaw = noiseYaw * 0.8 + rnd.gaussian(0, amp, 2.5) * 0.2;
+			noisePitch = noisePitch * 0.8 + rnd.gaussian(0, amp * 0.6, 2.5) * 0.2;
+		} else {
+			noiseYaw = noisePitch = 0;
+		}
 
 		double yaw = current.yaw() + velYaw + noiseYaw;
 		double pitch = clamp(current.pitch() + velPitch + noisePitch, -90.0, 90.0);
+		if (pitch == 90.0 || pitch == -90.0) velPitch = 0;
 		return new Rotation(yaw, pitch);
 	}
 

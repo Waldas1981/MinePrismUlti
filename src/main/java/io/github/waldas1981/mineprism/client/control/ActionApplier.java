@@ -31,12 +31,24 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class ActionApplier {
 	private final AgentInput input = new AgentInput();
+	private final CameraDriver camera = new CameraDriver();
+	private boolean frameAim = true;
 	private boolean holdingUse;
 	private BlockPos destroying;
 	private String lastResult = "";
 
 	public String lastResult() {
 		return lastResult;
+	}
+
+	public CameraDriver camera() {
+		return camera;
+	}
+
+	/** true: the view moves every frame toward each tick's rotation; false: legacy, set once per tick. */
+	public void setFrameAim(boolean on) {
+		if (!on && frameAim) camera.stop();
+		frameAim = on;
 	}
 
 	/** Applies one tick of intent. Must be called on the client thread at the start of the client tick. */
@@ -47,8 +59,16 @@ public final class ActionApplier {
 		input.set(intent);
 
 		if (intent.rotation() != null) {
-			p.setYRot((float) intent.rotation().yaw());
-			p.setXRot((float) Math.max(-90, Math.min(90, intent.rotation().pitch())));
+			if (frameAim) {
+				// This tick's actions below use the rotation already reached; the camera moves toward the new one
+				// over the frames of this tick (the decision core gates attacks and placements accordingly).
+				camera.beginTick(p, intent.rotation().yaw(), intent.rotation().pitch());
+			} else {
+				p.setYRot((float) intent.rotation().yaw());
+				p.setXRot((float) Math.max(-90, Math.min(90, intent.rotation().pitch())));
+			}
+		} else {
+			camera.stop();
 		}
 		if (intent.respawn() && p.isDeadOrDying()) {
 			p.respawn();
@@ -85,6 +105,7 @@ public final class ActionApplier {
 
 	/** Releases every input the agent may hold and restores the keyboard input. Safe to call repeatedly. */
 	public void release(Minecraft mc) {
+		camera.stop();
 		input.set(ControlIntent.NEUTRAL);
 		if (holdingUse) {
 			mc.options.keyUse.setDown(false);

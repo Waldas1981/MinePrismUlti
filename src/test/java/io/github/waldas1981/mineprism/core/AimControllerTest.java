@@ -49,8 +49,11 @@ public class AimControllerTest {
 	}
 
 	@Test
-	public void differentSeedsVary() {
-		AimController a = controller(1), b = controller(2);
+	public void differentSeedsVaryWhenNoiseIsEnabled() {
+		// Noise and overshoot are optional and off by default (no artificial randomness unless the user enables it).
+		AimController.Settings noisy = new AimController.Settings(28, 9, 0.5, 0.35, 0.15, 2, 5);
+		AimController a = new AimController(noisy, new io.github.waldas1981.mineprism.core.math.SeededRandom(1));
+		AimController b = new AimController(noisy, new io.github.waldas1981.mineprism.core.math.SeededRandom(2));
 		Rotation ra = new Rotation(0, 0), rb = new Rotation(0, 0);
 		for (int i = 0; i < 20; i++) {
 			ra = a.step(ra, new Rotation(60, 0));
@@ -90,5 +93,37 @@ public class AimControllerTest {
 			if (i > 40) err = Math.max(err, Math.abs(Angles.wrap(yawTarget - cur.yaw())));
 		}
 		assertTrue("tracking error " + err, err < 6.0);
+	}
+
+	@Test
+	public void urgentAimSkipsReactionAndTurnsFasterButStaysBounded() {
+		AimController calm = controller(5), urgent = controller(5);
+		calm.onNewTarget();
+		urgent.setUrgent(true);
+		urgent.onNewTarget();
+		assertTrue(calm.reacting());
+		assertTrue(!urgent.reacting());
+		Rotation rc = new Rotation(0, 0), ru = new Rotation(0, 0);
+		int calmTicks = -1, urgentTicks = -1;
+		for (int i = 1; i <= 60; i++) {
+			Rotation nu = urgent.step(ru, new Rotation(0, 80)); // e.g. look down to place water
+			assertTrue("urgent step " + (nu.pitch() - ru.pitch()), Math.abs(nu.pitch() - ru.pitch()) <= 28 + 1e-9);
+			ru = nu;
+			rc = calm.step(rc, new Rotation(0, 80));
+			if (urgentTicks < 0 && Math.abs(80 - ru.pitch()) < 2) urgentTicks = i;
+			if (calmTicks < 0 && Math.abs(80 - rc.pitch()) < 2) calmTicks = i;
+		}
+		assertTrue(urgentTicks + " vs " + calmTicks, urgentTicks > 1 && urgentTicks < calmTicks);
+	}
+
+	@Test
+	public void defaultsNeverOvershootAStaticTarget() {
+		AimController c = controller(9);
+		Rotation r = new Rotation(0, 0);
+		for (int i = 0; i < 80; i++) {
+			r = c.step(r, new Rotation(150, -20));
+			assertTrue("yaw " + r.yaw(), r.yaw() <= 150 + 1e-6);
+			assertTrue("pitch " + r.pitch(), r.pitch() >= -20 - 1e-6);
+		}
 	}
 }

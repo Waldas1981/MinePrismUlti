@@ -31,6 +31,18 @@ public final class MinePrismClient implements ClientModInitializer {
 		return openKey;
 	}
 
+	/** Called once per rendered frame from {@code MouseHandlerMixin}; must stay cheap and never throw. */
+	public static void onFrame() {
+		AgentController c = controller;
+		if (c == null) return;
+		try {
+			c.onFrame(Minecraft.getInstance());
+		} catch (RuntimeException e) {
+			LOGGER.error("MinePrism frame update failed; stopping the agent", e);
+			c.stop("internal error in frame update: " + e.getClass().getSimpleName());
+		}
+	}
+
 	@Override
 	public void onInitializeClient() {
 		controller = new AgentController(LOGGER, new ConfigStore(LOGGER));
