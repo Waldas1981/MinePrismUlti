@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ControlScreen extends Screen {
 	private enum Tab {
-		CONTROL, COMBAT, TACTICS, HUMAN, LIMITS, DIAGNOSTICS
+		CONTROL, COMBAT, TECHNIQUE, TACTICS, HUMAN, LIMITS, DIAGNOSTICS
 	}
 
 	private static Tab lastTab = Tab.CONTROL;
@@ -66,6 +66,7 @@ public final class ControlScreen extends Screen {
 		switch (tab) {
 			case CONTROL -> initControl(l);
 			case COMBAT -> initCombat(l);
+			case TECHNIQUE -> initTechnique(l);
 			case TACTICS -> initTactics(l);
 			case HUMAN -> initHuman(l);
 			case LIMITS -> initLimits(l);
@@ -212,6 +213,18 @@ public final class ControlScreen extends Screen {
 		toggle(l, "option.mineprism.allowPearls", cfg().allowPearls, v -> cfg().allowPearls = v);
 		toggle(l, "option.mineprism.allowPotions", cfg().allowPotions, v -> cfg().allowPotions = v);
 		toggle(l, "option.mineprism.allowInventoryMoves", cfg().allowInventoryMoves, v -> cfg().allowInventoryMoves = v);
+		l.row();
+	}
+
+	private void initTechnique(Layout l) {
+		toggle(l, "option.mineprism.useJumpReset", cfg().useJumpReset, v -> cfg().useJumpReset = v);
+		slider(l, "option.mineprism.jumpResetChance", 0, 1, 0.05, cfg().jumpResetChance, v -> cfg().jumpResetChance = v,
+				"%.2f");
+		toggle(l, "option.mineprism.useSTap", cfg().useSTap, v -> cfg().useSTap = v);
+		toggle(l, "option.mineprism.useHitSelect", cfg().useHitSelect, v -> cfg().useHitSelect = v);
+		toggle(l, "option.mineprism.allowHalfSwing", cfg().allowHalfSwing, v -> cfg().allowHalfSwing = v);
+		toggle(l, "option.mineprism.antiMace", cfg().antiMace, v -> cfg().antiMace = v);
+		toggle(l, "option.mineprism.useStunSlam", cfg().useStunSlam, v -> cfg().useStunSlam = v);
 		l.row();
 	}
 
@@ -383,7 +396,11 @@ public final class ControlScreen extends Screen {
 			out.add(String.format("Placements verified %d, failed %d, recovered %d · shields disabled %d (observed) · combos %d",
 					ag.sources().confirmedCount(), ag.sources().failedCount(), ag.sources().recoveredCount(),
 					ag.shieldBreaker() == null ? 0 : ag.shieldBreaker().disables(), ag.combosDetected()));
-			for (DecisionLog.Entry e : controller.log().recent(8)) out.add(trim(e.format(), 90));
+			out.add(trim("Techniques: " + ag.techniqueSummary(), 110));
+			if (ag.targetId() >= 0 && ag.opponentModel().entityId() == ag.targetId()) {
+				out.add(trim(ag.opponentModel().summary() + " (estimates, 95% interval)", 110));
+			}
+			for (DecisionLog.Entry e : controller.log().recent(6)) out.add(trim(e.format(), 90));
 		}
 		return out;
 	}

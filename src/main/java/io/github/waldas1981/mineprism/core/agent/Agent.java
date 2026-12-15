@@ -6,6 +6,10 @@ import io.github.waldas1981.mineprism.core.blocks.BlockTraits;
 import io.github.waldas1981.mineprism.core.combat.Ballistics;
 import io.github.waldas1981.mineprism.core.combat.MaceSafety;
 import io.github.waldas1981.mineprism.core.combat.MeleeRules;
+import io.github.waldas1981.mineprism.core.combat.DamageModel;
+import io.github.waldas1981.mineprism.core.model.OpponentModel;
+import io.github.waldas1981.mineprism.core.combat.MeleeTactics;
+import io.github.waldas1981.mineprism.core.combat.AntiMace;
 import io.github.waldas1981.mineprism.core.config.AgentConfig;
 import io.github.waldas1981.mineprism.core.config.AgentConfig.KitMode;
 import io.github.waldas1981.mineprism.core.diag.ActionMetrics;
@@ -77,6 +81,18 @@ public final class Agent {
 	private int strafeDir = 1;
 	private long strafeUntil;
 	private int wtapTicks;
+	private int stapTicks;
+	private final OpponentModel opponent = new OpponentModel();
+	private boolean swungAtTargetLastTick;
+	private int prevSelfHurt;
+	private int stunSlamPhase;
+	private long stunSlamStarted;
+	private long maceThreatSince = Long.MIN_VALUE;
+	private int maceThreatDelay;
+	private int maceThreatLogged = -1;
+	private String lastChargeReason = "full charge";
+	private long jumpResets, hitSelects, earlySwings, sTaps, stunSlams, maceDodges, maceBlocks, swapsAvoided;
+	private String lastKeepLog;
 	private int critPhase; // 0 none, 1 stop sprint, 2 jump issued, 3 airborne waiting
 	private long critStarted;
 
@@ -239,6 +255,11 @@ public final class Agent {
 		follower.clear();
 		critPhase = 0;
 		wtapTicks = 0;
+		stapTicks = 0;
+		stunSlamPhase = 0;
+		maceThreatSince = Long.MIN_VALUE;
+		maceThreatLogged = -1;
+		swungAtTargetLastTick = false;
 		using = null;
 		sawUsing = false;
 		placedClutchWater = false;
@@ -279,6 +300,34 @@ public final class Agent {
 
 	public String lastLabel() {
 		return lastLabel;
+	}
+
+	/** Habits of the current opponent, estimated from observations (uncertain; see {@link OpponentModel}). */
+	public OpponentModel opponentModel() {
+		return opponent;
+	}
+
+	/** Counts of melee techniques used since start, for the HUD and tests. */
+	public String techniqueSummary() {
+		return String.format(java.util.Locale.ROOT,
+				"jump-resets %d, hit-selects %d, early swings %d, s-taps %d, stun-slams %d, mace dodges %d, mace blocks %d, swaps avoided %d",
+				jumpResets, hitSelects, earlySwings, sTaps, stunSlams, maceDodges, maceBlocks, swapsAvoided);
+	}
+
+	public long jumpResets() {
+		return jumpResets;
+	}
+
+	public long maceDodges() {
+		return maceDodges;
+	}
+
+	public long maceBlocks() {
+		return maceBlocks;
+	}
+
+	public long stunSlams() {
+		return stunSlams;
 	}
 
 	public int attacksIssued() {
@@ -382,6 +431,8 @@ public final class Agent {
 			targetLostSince = -1;
 		}
 		if (target != null) tracker.observe(tick, target, self.pos());
+		if (target != null) opponent.observe(tick, target, self, swungAtTargetLastTick);
+		swungAtTargetLastTick = false;
 
 		kit = config.kitMode == KitMode.AUTO ? KitDetector.detect(self, config.allowExplosives) : config.kitMode;
 
@@ -441,8 +492,28 @@ public final class Agent {
 			webStuckSince = Long.MIN_VALUE;
 		}
 		boolean noticingWeb = g == Goal.RECOVER && self.inWeb() && tick - webStuckSince < webReactDelay;
-		PlacementTactics.Plan reflex = noticingWeb ? null : reflexPlan(snap, target, g, sit);
-		if (noticingWeb) {
+		// Mace smash from above: dodge out of reach, or block with the shield, after a humanlike reaction delay.
+		AntiMace.Threat maceThreat = null;
+		if (config.antiMace && !self.inWeb() && !self.inWater()) {
+			AntiMace.Threat seen = AntiMace.assess(self, snap.entities(), shieldReady(self), true, 0);
+			if (seen == null) {
+				maceThreatSince = Long.MIN_VALUE;
+			} else {
+				if (maceThreatSince == Long.MIN_VALUE) {
+					maceThreatSince = tick;
+					maceThreatDelay = rnd.rangeInt(config.reactionTicksMin, config.reactionTicksMax);
+				}
+				if (tick - maceThreatSince >= maceThreatDelay) {
+					maceThreat = AntiMace.assess(self, snap.entities(), shieldReady(self), true, 0);
+				}
+			}
+		}
+		boolean maceDefence = maceThreat != null && (maceThreat.response() == AntiMace.Response.DODGE
+				|| maceThreat.response() == AntiMace.Response.SHIELD);
+		PlacementTactics.Plan reflex = noticingWeb || maceDefence ? null : reflexPlan(snap, target, g, sit);
+		if (maceDefence) {
+			aimPoint = maceDefend(snap, maceThreat, b);
+		} else if (noticingWeb) {
 			b.label("recover: stuck in a web (reaction " + webReactDelay + " t)");
 		} else if (reflex != null) {
 			plan = reflex;
@@ -498,6 +569,25 @@ public final class Agent {
 			}
 			case IDLE -> b.label("no target");
 		}
+
+		// Jump-reset: jump while sprinting on the tick a knockback hit arrives, facing the attacker.
+		if (config.useJumpReset && target != null && (g == Goal.ENGAGE || g == Goal.CHASE || g == Goal.COUNTER)) {
+			double facing = Math.abs(Angles.wrap(Angles.yawTo(self.eye(), target.eye()) - self.yaw()));
+			if (MeleeTactics.shouldJumpReset(self.hurtTime(), prevSelfHurt, self.onGround(), facing,
+					self.inWater() || self.inLava() || self.inWeb(), target.pos().distanceTo(self.pos()))
+					&& rnd.chance(config.jumpResetChance)) {
+				b.jump = true;
+				b.forward = true;
+				b.back = false;
+				b.sprint = self.food() > 6;
+				stapTicks = 0;
+				jumpResets++;
+				log.add(tick, DecisionLog.Kind.ACTION, "jump-reset", String.format(java.util.Locale.ROOT,
+						"facing error %.0f deg; knockback ~%.2f -> ~%.2f b/t", facing, MeleeTactics.BASE_KNOCKBACK,
+						MeleeTactics.knockbackAfterJumpReset(MeleeTactics.BASE_KNOCKBACK, facing)), Double.NaN);
+			}
+		}
+		prevSelfHurt = self.hurtTime();
 
 		// Inventory.
 		InventoryPlanner.Needs needs = needs(self, hold, target);
@@ -555,7 +645,28 @@ public final class Agent {
 				lastAttackTick = tick;
 				attacksIssued++;
 				if (g == Goal.COUNTER && ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE)) shield.onAxeHit(tick);
-				if (self.sprinting() && config.useSprintHits) wtapTicks = rnd.rangeInt(1, 3);
+				if (victim.id() == targetId) swungAtTargetLastTick = true;
+				if (self.sprinting() && config.useSprintHits) {
+					Vec3d toUs = self.pos().sub(victim.pos()).horizontal().normalize();
+					double closing = tracker != null && tracker.velocity() != null ? tracker.velocity().horizontal().dot(toUs) : 0;
+					MeleeTactics.TapChoice tap = MeleeTactics.afterSprintHit(closing, victim.box().distanceTo(self.eye()),
+							config.useSTap, rnd.nextDouble());
+					if (tap.tap() == MeleeTactics.Tap.S_TAP) {
+						stapTicks = tap.ticks();
+						sTaps++;
+					} else {
+						wtapTicks = tap.ticks();
+					}
+				}
+				if (stunSlamPhase == 1 && ItemClassifier.roles(self.mainHand()).contains(ItemRole.AXE)) {
+					stunSlamPhase = 2; // axe hit sent: the mace follows next tick
+				} else if (stunSlamPhase == 2 && ItemClassifier.roles(self.mainHand()).contains(ItemRole.MACE)) {
+					stunSlamPhase = 0;
+					stunSlams++;
+					log.add(tick, DecisionLog.Kind.ACTION, "stun-slam: mace after the axe hit",
+							String.format(java.util.Locale.ROOT, "fall %.1f, smash bonus %.1f (not reduced by the low charge)",
+									self.fallDistance(), MeleeRules.maceBonus(self.fallDistance(), self.gliding())), Double.NaN);
+				}
 				if (critPhase != 0) critPhase = 0;
 			}
 		}
@@ -695,6 +806,55 @@ public final class Agent {
 		return inner.closestPoint(s.eye());
 	}
 
+	/** Damage of our melee hit on {@code t} at a given charge, after a conservative armour estimate. */
+	private static double expectedDamageOn(SelfView s, EntityView t, double charge) {
+		double sharp = MeleeRules.sharpnessBonus(s.mainHand().enchant("minecraft:sharpness"));
+		double raw = MeleeRules.damage(s.attackDamage(), sharp, 0, charge, false);
+		// Opponent toughness and Protection are not reliably known: assume strong ones (netherite-like toughness
+		// for full armour, Protection IV), so early "kill shots" only happen when they are clearly lethal.
+		double toughness = t.armor() >= 15 ? 12 : t.armor() * 0.4;
+		double afterArmor = DamageModel.afterArmor(raw, t.armor(), toughness);
+		return t.armor() > 0 ? DamageModel.afterEnchantProtection(afterArmor, 16) : afterArmor;
+	}
+
+	/** A shield in the offhand that is not on cooldown. */
+	private static boolean shieldReady(SelfView s) {
+		return ItemClassifier.roles(s.offHand()).contains(ItemRole.SHIELD) && s.cooldown(s.offHand().id()) <= 0;
+	}
+
+	/** Executes the anti-mace response; returns the aim point. */
+	private Vec3d maceDefend(Snapshot snap, AntiMace.Threat th, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		EntityView attacker = snap.entity(th.attackerId());
+		if (th.attackerId() != maceThreatLogged) {
+			maceThreatLogged = th.attackerId();
+			log.add(tick, DecisionLog.Kind.ACTION, "anti-mace: " + th.response().name().toLowerCase(java.util.Locale.ROOT),
+					th.reason(), th.predictedBonus());
+			if (th.response() == AntiMace.Response.DODGE) maceDodges++;
+			else maceBlocks++;
+		}
+		if (th.response() == AntiMace.Response.DODGE) {
+			Vec3d dir = th.dodgeDir();
+			if (!safeStep(snap, dir)) {
+				// Try the two perpendicular directions, then give up on moving.
+				Vec3d l = new Vec3d(-dir.z(), 0, dir.x()), r = new Vec3d(dir.z(), 0, -dir.x());
+				dir = safeStep(snap, l) ? l : (safeStep(snap, r) ? r : Vec3d.ZERO);
+			}
+			if (dir.lengthSq() > 0 || !shieldReady(s)) {
+				Movement.steer(b, s.yaw(), dir);
+				b.sprint = b.forward && s.food() > 6;
+				b.label(dir.lengthSq() > 0 ? "anti-mace: dodge" : "anti-mace: brace (no safe dodge, no shield)");
+				return attacker == null ? null : attacker.eye();
+			}
+			// Every dodge direction is unsafe: block instead.
+		}
+		// Shield: face the attacker horizontally (the block angle is horizontal), look moderately up.
+		b.holdUse = true;
+		b.rotation = new Rotation(th.faceYaw(), -25.0);
+		b.label("anti-mace: shield up");
+		return null;
+	}
+
 	private Object[] engage(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		if (t == null) return new Object[] {null, null};
@@ -710,13 +870,23 @@ public final class Agent {
 		Vec3d aimPoint = hitboxAimPoint(s, t);
 		double dist = t.box().distanceTo(s.eye());
 		double strength = MeleeRules.strength(s.attackTicker(), s.attackSpeed());
-		int readyIn = Math.max(0, MeleeRules.ticksUntilStrength(config.minAttackCharge, s.attackSpeed()) - s.attackTicker());
-		boolean ready = strength >= config.minAttackCharge;
 		double reach = s.entityReach();
+		// Charge to wait for: kill shot / hit-select / closing window may justify an earlier swing.
+		Vec3d next = tracker != null && tracker.predict(1) != null ? tracker.predict(1) : t.pos();
+		double distNext = t.box().move(next.sub(t.pos())).distanceTo(s.eye().add(s.velocity()));
+		double halfDmg = expectedDamageOn(s, t, MeleeTactics.HALF_SWING_CHARGE);
+		MeleeTactics.ChargeChoice charge = MeleeTactics.chargeThreshold(new MeleeTactics.ChargeInputs(config.minAttackCharge,
+				halfDmg, t.effectiveHealth(), dist, distNext, reach, s.hurtTime() >= 7, s.sprinting(), config.allowHalfSwing,
+				config.useHitSelect));
+		lastChargeReason = charge.reason();
+		int readyIn = Math.max(0, MeleeRules.ticksUntilStrength(charge.threshold(), s.attackSpeed()) - s.attackTicker());
+		boolean ready = strength >= charge.threshold();
+		boolean hitSelect = charge.reason().startsWith("hit-select");
 
-		// Spacing: close in when our hit is (nearly) ready, hover just outside reach otherwise.
-		double desired = readyIn <= 3 ? reach - 0.5 : reach + 0.3;
-		if (comboed && readyIn > 3) desired = reach + 1.0; // being comboed: make space until our hit is ready
+		// Spacing ("outspacing"): from our readiness and the opponent's estimated readiness (their visible weapon
+		// and when they last hit us; unknown = assume ready).
+		double desired = MeleeTactics.desiredDistance(readyIn, opponent.theirReadyIn(tick), reach,
+				MeleeTactics.DEFAULT_OPPONENT_REACH, comboed);
 		Vec3d toTarget = t.pos().sub(s.pos()).horizontal().normalize();
 		Vec3d move = Vec3d.ZERO;
 		if (dist > desired + 0.25) move = toTarget;
@@ -743,6 +913,13 @@ public final class Agent {
 		if (wtapTicks > 0) {
 			wtapTicks--;
 			b.forward = false;
+			b.sprint = false;
+		}
+		// S-tap: step back briefly after a sprint hit when they rush in (space before their counter-hit).
+		if (stapTicks > 0) {
+			stapTicks--;
+			Vec3d back = toTarget.scale(-1);
+			if (safeStep(snap, back)) Movement.steer(b, s.yaw(), back);
 			b.sprint = false;
 		}
 
@@ -777,13 +954,66 @@ public final class Agent {
 		}
 
 		boolean critWindow = critPhase == 3 && !s.onGround() && s.velocity().y() < 0 && s.fallDistance() > 0;
-		boolean waitForCrit = critPhase != 0 && !critWindow;
+		// Hit-select overrides the crit: the point is the sprint hit that cuts our knockback now.
+		boolean waitForCrit = critPhase != 0 && !critWindow && !hitSelect;
 		// Do not waste a charged hit into invulnerability frames.
 		boolean targetInvulnerable = t.hurtTime() > 2;
 		if (ready && dist <= reach && !waitForCrit && !targetInvulnerable) {
 			b.attackEntity = t.id();
+			if (hitSelect) {
+				hitSelects++;
+				critPhase = 0;
+			} else if (charge.threshold() < config.minAttackCharge && strength < config.minAttackCharge) {
+				earlySwings++;
+			}
 		}
 		if (maceSmash && dist <= reach) b.attackEntity = t.id();
+
+		// Stun-slam: falling with a mace onto a shield. Axe first (disables the shield), then the mace on the next
+		// tick; the smash bonus is not reduced by the low charge after the swap (26.3 code).
+		boolean falling = !s.onGround() && s.velocity().y() < 0 && s.fallDistance() > MeleeRules.MACE_SMASH_MIN_FALL;
+		if (config.useStunSlam && falling && t.blocking() && hasRole(s, ItemRole.MACE) && hasRole(s, ItemRole.AXE)
+				&& dist <= reach && stunSlamPhase == 0) {
+			stunSlamPhase = 1;
+			stunSlamStarted = tick;
+		}
+		if (stunSlamPhase != 0 && (!falling || tick - stunSlamStarted > 20)) stunSlamPhase = 0; // landed or gave up
+		if (stunSlamPhase == 1) {
+			weapon = ItemRole.AXE;
+			b.attackEntity = ItemClassifier.roles(s.mainHand()).contains(ItemRole.AXE) && dist <= reach ? t.id() : -1;
+			b.label("stun-slam: axe at the shield");
+			return new Object[] {aimPoint, weapon};
+		}
+		if (stunSlamPhase == 2) {
+			weapon = ItemRole.MACE;
+			b.attackEntity = ItemClassifier.roles(s.mainHand()).contains(ItemRole.MACE) && dist <= reach ? t.id() : -1;
+			b.label("stun-slam: mace");
+			return new Object[] {aimPoint, weapon};
+		}
+
+		// Weapon swap cost: a different item resets the attack charge. Keep a charged weapon unless the other one
+		// is clearly stronger (shield breaking and mace smashes are decided above and elsewhere).
+		ItemRole holdRole = weapon;
+		if (weapon == ItemRole.MELEE && !shieldDown) {
+			int cand = InventoryPlanner.find(s, ItemRole.MELEE, t.blocking(), config.minAttackCharge);
+			ItemDescriptor held = s.mainHand();
+			boolean heldMelee = ItemClassifier.roles(held).contains(ItemRole.MELEE);
+			if (cand >= 0 && cand <= 8 && cand != s.selectedSlot() && heldMelee) {
+				ItemDescriptor other = s.slot(cand);
+				boolean same = other.id().equals(held.id());
+				if (!MeleeTactics.swapWorthIt(true, same, strength, held.attackDamage(), other.attackDamage(), dist <= reach)) {
+					holdRole = null; // keep what is in hand
+					swapsAvoided++;
+					String msg = "keep " + held.id() + " (swap to " + other.id() + " would reset the charge)";
+					if (!msg.equals(lastKeepLog)) {
+						lastKeepLog = msg;
+						log.add(tick, DecisionLog.Kind.ACTION, msg, String.format(java.util.Locale.ROOT,
+								"charge %.0f%%, damage %.1f vs %.1f", strength * 100, held.attackDamage(), other.attackDamage()),
+								Double.NaN);
+					}
+				}
+			}
+		}
 
 		// Mace kit: launch with a wind charge when close and on the ground.
 		if (kit == KitMode.MACE && s.onGround() && dist < 3.0 && hasRole(s, ItemRole.WIND_CHARGE)
@@ -794,10 +1024,10 @@ public final class Agent {
 			b.label("wind-charge launch");
 			return new Object[] {null, ItemRole.WIND_CHARGE};
 		}
-		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s%s%s%s)", t.name(), dist, strength * 100,
+		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s%s%s%s%s)", t.name(), dist, strength * 100,
 				critWindow ? ", crit" : "", shieldDown ? ", shield down" : "", webbed ? ", target webbed" : "",
-				comboed ? ", comboed" : ""));
-		return new Object[] {aimPoint, weapon};
+				comboed ? ", comboed" : "", charge.threshold() < config.minAttackCharge ? ", " + charge.reason() : ""));
+		return new Object[] {aimPoint, holdRole};
 	}
 
 	private Object[] explosive(Snapshot snap, EntityView t, ControlIntent.Builder b) {
@@ -1000,12 +1230,21 @@ public final class Agent {
 	private static boolean safeStep(Snapshot snap, Vec3d dir) {
 		Vec3d h = dir.horizontal();
 		if (h.lengthSq() < 1e-6) return true;
-		Vec3d p = snap.self().pos().add(h.normalize().scale(1.0));
-		Pos q = Pos.of(p);
+		Vec3d n = h.normalize();
+		Vec3d side = new Vec3d(-n.z(), 0, n.x());
+		Vec3d self = snap.self().pos();
 		WorldView w = snap.world();
-		if (!w.isLoaded(q.x(), q.z())) return false;
-		BlockTraits t = w.traitsAt(q.x(), q.y(), q.z());
-		if (t.hazardous()) return false;
+		// Sweep the player's footprint (half width 0.3) along the step, so diagonal moves cannot clip a hazard
+		// corner that the end point alone misses.
+		for (double d : new double[] {0.35, 0.7, 1.0}) {
+			for (double o : new double[] {0, -0.3, 0.3}) {
+				Vec3d c = self.add(n.scale(d)).add(side.scale(o));
+				Pos cq = Pos.of(c);
+				if (!w.isLoaded(cq.x(), cq.z())) return false;
+				if (w.traitsAt(cq.x(), cq.y(), cq.z()).hazardous()) return false;
+			}
+		}
+		Vec3d p = self.add(n.scale(1.0));
 		double ground = w.groundBelow(p.x(), p.y() + 0.5, p.z(), 6);
 		return !Double.isNaN(ground) && p.y() - ground <= 3.5;
 	}
@@ -1565,6 +1804,9 @@ public final class Agent {
 		if (config.allowWater) prio.add(ItemRole.WATER_BUCKET);
 		if (config.allowPotions) prio.add(ItemRole.SPLASH_HEAL_POTION);
 		boolean blocking = t != null && t.blocking() && shield != null && shield.wantAxe();
+		// A confidently habitual shielder (pessimistic end of the estimate >= 50 %): keep the axe ready nearby.
+		if (t != null && t.pos().distanceTo(s.pos()) < 6 && opponent.entityId() == t.id()
+				&& opponent.shieldRate().confidentlyAbove(0.5) && hasRole(s, ItemRole.AXE)) blocking = true;
 		if (config.allowLava) prio.add(ItemRole.LAVA_BUCKET);
 		if (config.allowWebs) prio.add(ItemRole.COBWEB);
 		if (config.recoverBuckets && (config.allowWater || config.allowLava)) prio.add(ItemRole.EMPTY_BUCKET);

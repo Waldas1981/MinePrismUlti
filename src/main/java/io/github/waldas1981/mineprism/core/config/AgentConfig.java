@@ -49,6 +49,20 @@ public final class AgentConfig {
 	public boolean useSprintHits = true;
 	public boolean useStrafing = true;
 	public double maxAttacksPerSecond = 8.0;
+	/** Jump while sprinting on the tick a knockback hit arrives, facing the attacker (roughly halves knockback). */
+	public boolean useJumpReset = true;
+	/** Probability of attempting a jump-reset on a given hit (humans miss many; 1.0 = always). */
+	public double jumpResetChance = 0.6;
+	/** After a sprint hit, step back (S-tap) instead of releasing forward (W-tap) when the opponent rushes in. */
+	public boolean useSTap = true;
+	/** Right after taking knockback, answer with a full-strength sprint hit: it cuts our own knockback by 40 %. */
+	public boolean useHitSelect = true;
+	/** Swing at 84.8 % charge when that already kills or the target is about to leave reach. */
+	public boolean allowHalfSwing = true;
+	/** Dodge or block (shield) an incoming mace smash from above. */
+	public boolean antiMace = true;
+	/** Falling with a mace onto a raised shield: axe hit first, then the mace (needs both in the hotbar). */
+	public boolean useStunSlam = true;
 
 	// Human-like behaviour
 	public double aimMaxSpeed = 28.0;
@@ -134,6 +148,7 @@ public final class AgentConfig {
 		aimMaxAccel = clamp(aimMaxAccel, 0.5, 180);
 		aimGain = clamp(aimGain, 0.05, 1.0);
 		aimNoise = clamp(aimNoise, 0, 5);
+		jumpResetChance = clamp(jumpResetChance, 0, 1);
 		reactionTicksMin = (int) clamp(reactionTicksMin, 0, 40);
 		reactionTicksMax = (int) clamp(reactionTicksMax, reactionTicksMin, 60);
 		mistakeChance = clamp(mistakeChance, 0, 0.5);
@@ -195,6 +210,13 @@ public final class AgentConfig {
 		p.setProperty("waterEscapesWebs", Boolean.toString(waterEscapesWebs));
 		p.setProperty("recoverBuckets", Boolean.toString(recoverBuckets));
 		p.setProperty("drainHostileFluids", Boolean.toString(drainHostileFluids));
+		p.setProperty("useJumpReset", Boolean.toString(useJumpReset));
+		p.setProperty("jumpResetChance", Double.toString(jumpResetChance));
+		p.setProperty("useSTap", Boolean.toString(useSTap));
+		p.setProperty("useHitSelect", Boolean.toString(useHitSelect));
+		p.setProperty("allowHalfSwing", Boolean.toString(allowHalfSwing));
+		p.setProperty("antiMace", Boolean.toString(antiMace));
+		p.setProperty("useStunSlam", Boolean.toString(useStunSlam));
 		p.setProperty("offensiveLava", Boolean.toString(offensiveLava));
 		p.setProperty("lavaRetrieveTicks", Integer.toString(lavaRetrieveTicks));
 		p.setProperty("offensiveWebs", Boolean.toString(offensiveWebs));
@@ -261,6 +283,13 @@ public final class AgentConfig {
 		waterEscapesWebs = bool(p, "waterEscapesWebs", waterEscapesWebs);
 		recoverBuckets = bool(p, "recoverBuckets", recoverBuckets);
 		drainHostileFluids = bool(p, "drainHostileFluids", drainHostileFluids);
+		useJumpReset = bool(p, "useJumpReset", useJumpReset);
+		jumpResetChance = dbl(p, "jumpResetChance", jumpResetChance);
+		useSTap = bool(p, "useSTap", useSTap);
+		useHitSelect = bool(p, "useHitSelect", useHitSelect);
+		allowHalfSwing = bool(p, "allowHalfSwing", allowHalfSwing);
+		antiMace = bool(p, "antiMace", antiMace);
+		useStunSlam = bool(p, "useStunSlam", useStunSlam);
 		offensiveLava = bool(p, "offensiveLava", offensiveLava);
 		lavaRetrieveTicks = (int) dbl(p, "lavaRetrieveTicks", lavaRetrieveTicks);
 		offensiveWebs = bool(p, "offensiveWebs", offensiveWebs);

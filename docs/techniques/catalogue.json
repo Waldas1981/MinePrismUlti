@@ -167,7 +167,7 @@
    "summary": "Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback).",
    "prerequisites": [],
    "steps": [],
-   "timing": "Release forward 1-3 ticks after the hit.",
+   "timing": "After a sprint hit: release forward and sprint for 2-4 ticks, so the next hit is a sprint hit again (+0.5 knockback).",
    "version": "26.3",
    "benefits": "Every hit gets sprint knockback; opponent kept at distance.",
    "risks": "Small speed loss.",
@@ -181,18 +181,21 @@
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
     "probe:8"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
-     "core.agent.Agent#wtapTicks"
+     "core.combat.MeleeTactics#afterSprintHit",
+     "core.agent.Agent#engage"
     ],
-    "tests": [],
+    "tests": [
+     "core.MeleeTechniqueTest#tapChoiceAfterSprintHit"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Implemented as config useSprintHits; no dedicated unit test yet, so not marked tested."
+   "notes": "The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus."
   },
   {
    "id": "s-tap",
@@ -207,28 +210,33 @@
    "summary": "Briefly walk backwards after hitting to reset sprint and create spacing.",
    "prerequisites": [],
    "steps": [],
-   "timing": "",
+   "timing": "After a sprint hit, when the target closes faster than 0.12 b/t or is nearer than 2.2 blocks: walk backward for 2-3 ticks (only if the step is safe).",
    "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [
     "W-tap"
    ],
-   "evidence": "wiki",
+   "evidence": "code",
    "confidence": "medium",
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeTactics#afterSprintHit",
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#tapChoiceAfterSprintHit"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "Config: useSTap. Otherwise W-tap."
   },
   {
    "id": "hit-select",
@@ -243,28 +251,34 @@
    "summary": "Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade.",
    "prerequisites": [],
    "steps": [],
-   "timing": "",
+   "timing": "On the ticks right after we take knockback (our hurtTime >= 7) while sprinting and in reach: swing as soon as strength > 0.9; the crit wait is skipped.",
    "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [
     "Jump-reset"
    ],
-   "evidence": "wiki",
+   "evidence": "code",
    "confidence": "medium",
    "sources": [
-    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:10"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeTactics#chargeThreshold",
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#hitSelectNeedsKnockbackAndSprintAndStaysFullStrength"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect."
   },
   {
    "id": "jump-reset",
@@ -277,7 +291,7 @@
    "summary": "Jump at the moment you are hit to reduce the horizontal knockback taken.",
    "prerequisites": [],
    "steps": [],
-   "timing": "",
+   "timing": "On the tick our hurtTime restarts (>= 9 and above last tick), on ground, facing the attacker within 45 deg, attacker within 6 blocks: jump + forward + sprint. Applied with probability jumpResetChance (default 0.6).",
    "version": "26.3",
    "benefits": "",
    "risks": "",
@@ -285,21 +299,31 @@
     "Hit-select",
     "Combo"
    ],
-   "evidence": "wiki",
+   "evidence": "code",
    "confidence": "medium",
    "sources": [
-    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:11"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeTactics#shouldJumpReset",
+     "core.combat.MeleeTactics#knockbackAfterJumpReset",
+     "core.agent.Agent#tick"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#jumpResetHalvesKnockbackWhenFacing",
+     "core.MeleeTechniqueTest#jumpResetOnlyOnFreshHitOnGroundFacingAttacker",
+     "core.MeleeTechniqueTest#agentJumpResetsOnAFreshHitWhileFacing",
+     "core.MeleeTechniqueTest#agentDoesNotJumpResetWhenDisabledOrFacingAway"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game."
   },
   {
    "id": "combo",
@@ -350,28 +374,35 @@
    "summary": "Hit from the edge of the 3-block entity reach so the opponent cannot hit back.",
    "prerequisites": [],
    "steps": [],
-   "timing": "",
+   "timing": "Desired distance from our and their estimated readiness: only ours ready -> reach-0.6; only theirs -> max reach+0.45 (+1.2 comboed); both -> reach-0.15; neither -> reach+0.3.",
    "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [
     "Hit-select"
    ],
-   "evidence": "wiki",
+   "evidence": "code",
    "confidence": "medium",
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeTactics#desiredDistance",
+     "core.model.OpponentModel#theirReadyIn",
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#outspacingUsesBothReadinesses",
+     "core.MeleeTechniqueTest#opponentModelCountsShieldsJumpResetsAndHitTiming"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready."
   },
   {
    "id": "crit-spam",
@@ -451,27 +482,34 @@
    "summary": "Attack at roughly 84.8-100% cooldown to trade a little damage for tempo.",
    "prerequisites": [],
    "steps": [],
-   "timing": "",
+   "timing": "Swing at strength 0.848 (84.8%) only when that hit already kills after a pessimistic armour estimate, or the target is in reach now and predicted out of reach next tick.",
    "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "wiki",
+   "evidence": "code",
    "confidence": "medium",
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
     "probe:8"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeTactics#chargeThreshold",
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#killShotAllowsHalfSwing",
+     "core.MeleeTechniqueTest#leavingReachAllowsHalfSwing",
+     "core.MeleeTechniqueTest#configuredChargeBelowHalfSwingIsNeverRaised"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "With the 26.3 formula, 85% charge gives 0.2 + 0.8*0.85^2 = 78% damage and no crit or sprint knockback (needs > 90%)."
+   "notes": "Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing."
   },
   {
    "id": "sweep-attack",
@@ -533,16 +571,22 @@
    "sources": [
     "probe:8"
    ],
-   "status": "mechanic-verified",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.combat.MeleeTactics#swapWorthIt",
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#swapCostKeepsChargedWeaponUnlessClearlyBetter",
+     "core.MeleeTechniqueTest#agentKeepsChargedSwordInsteadOfMarginalUpgrade"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "The agent's weapon choice must account for this; not yet modelled as a cost."
+   "notes": "26.3 resets the attack ticker on a main-hand change only if !ItemStack.isSameItem (probe 10). The agent keeps a charged weapon unless the other does > 1.35x. Attribute swapping (mixing attributes within one tick) is out of scope."
   },
   {
    "id": "attribute-swapping",
@@ -748,28 +792,30 @@
    "summary": "Disable the shield with an axe, then hit with a mace smash during the stun.",
    "prerequisites": [],
    "steps": [],
-   "timing": "",
+   "timing": "Falling with fall distance > 1.5 onto a target with a raised shield, axe and mace in the hotbar: axe hit (disables the shield 5 s), then the mace on the next tick.",
    "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [
     "Keep distance from airborne mace users"
    ],
-   "evidence": "wiki",
+   "evidence": "code",
    "confidence": "medium",
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
    ],
-   "status": "researched",
+   "status": "implemented",
    "policy": "allowed",
    "implementation": {
-    "code": [],
+    "code": [
+     "core.agent.Agent#engage"
+    ],
     "tests": [],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": ""
+   "notes": "Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not covered by a dedicated unit test yet, so it stays implemented."
   },
   {
    "id": "claim-shield-stealth-nerf",
@@ -2543,6 +2589,116 @@
    "ambiguous": false,
    "meanings": [],
    "notes": "Placeholder for the user's elytra list items; names to be added."
+  },
+  {
+   "id": "anti-mace",
+   "name": "Anti-mace (dodge or block a smash)",
+   "aliases": [
+    "mace dodge",
+    "mace block"
+   ],
+   "category": "mace",
+   "kits": [
+    "mace",
+    "any"
+   ],
+   "summary": "Predict an incoming smash from an opponent falling with a mace above us; run out of reach if there is time and a safe direction, otherwise raise the shield toward the attacker.",
+   "prerequisites": [
+    "Opponent visibly holding a mace and falling",
+    "Shield in offhand for the block fallback"
+   ],
+   "steps": [
+    "Estimate their fall from vertical speed plus predicted drop",
+    "Simulate fall physics to the tick they reach us",
+    "Dodge if (reach+0.7 - horizontal offset) <= sprint speed x usable ticks and the step is safe",
+    "Else shield toward their horizontal direction if the 5-tick block delay fits",
+    "Else brace (logged)"
+   ],
+   "timing": "After a sampled reaction delay (reactionTicksMin..Max). Shield needs 5 ticks of raising before it blocks.",
+   "version": "26.3",
+   "benefits": "Avoids the largest single hits in the game.",
+   "risks": "Fall distance is not visible to the client; wind-charge launches make it underestimated. Directly overhead the shield angle is undefined.",
+   "counters": [
+    "Opponent delays the swing / feints",
+    "Axe disables the shield first (stun-slam)"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:6",
+    "probe:10",
+    "probe:11"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.combat.AntiMace#assess",
+     "core.agent.Agent#tick"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#maceFromHighAboveIsDodgedOrBlocked",
+     "core.MeleeTechniqueTest#antiMaceIgnoresNonThreats",
+     "core.MeleeTechniqueTest#fallForSpeedInvertsTheFallPhysics",
+     "core.MeleeTechniqueTest#agentDodgesAnIncomingMaceSmash",
+     "core.MeleeTechniqueTest#agentBlocksAMaceSmashWithTheShieldWhenBoxedIn",
+     "core.MeleeTechniqueTest#agentFallsBackToShieldWhenEveryDodgeIsUnsafe"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace."
+  },
+  {
+   "id": "opponent-habits",
+   "name": "Opponent habit estimates",
+   "aliases": [
+    "reading the opponent",
+    "gamesense read"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "Track how often the current opponent shields, jump-resets, closes in and pearls, with Wilson 95% intervals; estimate when their next full hit is ready from their visible weapon.",
+   "prerequisites": [],
+   "steps": [
+    "Count shield-blocked swings",
+    "Count lift-offs within 2 ticks after our hits",
+    "Track approach rate outside 3 blocks",
+    "Detect >8 block teleports",
+    "Use the pessimistic end of the interval before acting"
+   ],
+   "timing": "Every tick; reset on target change.",
+   "version": "26.3",
+   "benefits": "Axe kept ready against confident shielders; spacing from their readiness.",
+   "risks": "Small samples; habits change; missed swings and server-side state are invisible.",
+   "counters": [
+    "Changing style mid-fight"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:11"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.model.OpponentModel#observe",
+     "core.model.OpponentModel#theirReadyIn"
+    ],
+    "tests": [
+     "core.MeleeTechniqueTest#wilsonIntervalIsHonestAboutSmallSamples",
+     "core.MeleeTechniqueTest#opponentModelCountsShieldsJumpResetsAndHitTiming",
+     "core.MeleeTechniqueTest#opponentModelSeesPearlsAndApproach"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Estimates are uncertain by design; shown in the Diagnostics tab with intervals."
   }
  ]
 }

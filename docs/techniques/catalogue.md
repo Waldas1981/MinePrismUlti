@@ -9,12 +9,12 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Status | Entries |
 |---|---|
 | catalogued | 10 |
-| researched | 21 |
-| mechanic-verified | 8 |
+| researched | 15 |
+| mechanic-verified | 7 |
 | implemented | 7 |
-| tested-unit | 18 |
+| tested-unit | 27 |
 | tested-client | 7 |
-| **total** | **71** |
+| **total** | **73** |
 
 ## sword-melee
 
@@ -23,17 +23,17 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Full-charge hits (attack cooldown) | tested-client | code / high | Attack only when the attack-strength scale is high: damage is multiplied by 0.2 + 0.8*s^2, and crits and sprint-knockback need s > 0.9. |
 | Critical hit (falling hit) | tested-unit | code / high | x1.5 damage when the attacker is falling (fall distance > 0), airborne, not climbing, not in water, not sprinting, with s > 0.9. — Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1). |
 | Sprint-crit state | mechanic-verified | code / medium | Keep the crit condition while moving fast: the sprint must be cancelled before the hit because sprinting players cannot crit. — Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check. |
-| W-tap (sprint reset) | implemented | code / high | Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback). — Implemented as config useSprintHits; no dedicated unit test yet, so not marked tested. |
-| S-tap | researched | wiki / medium | Briefly walk backwards after hitting to reset sprint and create spacing. |
-| Hit-select | researched | wiki / medium | Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade. |
-| Jump-reset | researched | wiki / medium | Jump at the moment you are hit to reduce the horizontal knockback taken. |
+| W-tap (sprint reset) | tested-unit | code / high | Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback). — The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus. |
+| S-tap | tested-unit | code / medium | Briefly walk backwards after hitting to reset sprint and create spacing. — Config: useSTap. Otherwise W-tap. |
+| Hit-select | tested-unit | code / medium | Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade. — A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect. |
+| Jump-reset | tested-unit | code / medium | Jump at the moment you are hit to reduce the horizontal knockback taken. — Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game. |
 | Combo (let them land) | researched | wiki / medium | Chain hits by letting the opponent land between hits so knockback keeps them in your reach. |
-| Outspacing | researched | wiki / medium | Hit from the edge of the 3-block entity reach so the opponent cannot hit back. |
+| Outspacing | tested-unit | code / medium | Hit from the edge of the 3-block entity reach so the opponent cannot hit back. — Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready. |
 | Crit-spam | researched | wiki / medium | Continuous jumping crits. |
 | P-crit | researched | wiki / low | Crit while the opponent's vertical knockback lifts them, so your falling hit lands. |
-| Half-swing | researched | wiki / medium | Attack at roughly 84.8-100% cooldown to trade a little damage for tempo. — With the 26.3 formula, 85% charge gives 0.2 + 0.8*0.85^2 = 78% damage and no crit or sprint knockback (needs > 90%). |
+| Half-swing | tested-unit | code / medium | Attack at roughly 84.8-100% cooldown to trade a little damage for tempo. — Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing. |
 | Sweep attack | tested-unit | code / high | Grounded, full-charge, non-sprinting sword hit that also damages nearby entities. |
-| Item swap resets attack charge | mechanic-verified | code / high | Switching the main-hand item resets the attack-strength ticker, so swapping weapons right before a hit loses damage. — The agent's weapon choice must account for this; not yet modelled as a cost. |
+| Item swap resets attack charge | tested-unit | code / high | Switching the main-hand item resets the attack-strength ticker, so swapping weapons right before a hit loses damage. — 26.3 resets the attack ticker on a main-hand change only if !ItemStack.isSameItem (probe 10). The agent keeps a charged weapon unless the other does > 1.35x. Attribute swapping (mixing attributes within one tick) is out of scope. |
 | Attribute swapping *(out-of-scope)* | researched | wiki / medium | Same-tick item swap plus attack that mixes one item's attributes with another's enchantments (MC-28289). — Exploit of a known bug; catalogued only, never automated. |
 
 ## axe-shield
@@ -49,11 +49,12 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Stun-slam | researched | wiki / medium | Disable the shield with an axe, then hit with a mace smash during the stun. |
+| Stun-slam | implemented | code / medium | Disable the shield with an axe, then hit with a mace smash during the stun. — Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not covered by a dedicated unit test yet, so it stays implemented. |
 | Mace smash | tested-unit | code / high | Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage. |
 | Density / Breach mace | tested-unit | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified. |
 | Mace fall safety | tested-unit | code / high | While falling with a mace, predict landing time and the opponent's position: smash if it will connect (the hit cancels fall damage), otherwise water-clutch because a miss takes the full fall damage. — Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour. |
 | Claim: Wind Burst launch heights | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Exact heights per level not measured. |
+| Anti-mace (dodge or block a smash) | tested-unit | code / medium | Predict an incoming smash from an opponent falling with a mace above us; run out of reach if there is time and a safe direction, otherwise raise the shield toward the attacker. — mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. |
 
 ## crystal-anchor
 
@@ -181,4 +182,5 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Totem in offhand | tested-unit | code / high | Keep a totem of undying in the offhand and replace it after it pops. |
 | Combo detection and breaker | tested-unit | code / medium | Notice three unanswered hits and break the combo (web, retreat). |
 | Goal commitment with hysteresis | tested-unit | code / high | Commit to a goal for a minimum time and switch only for a clear gain. |
+| Opponent habit estimates | tested-unit | code / medium | Track how often the current opponent shields, jump-resets, closes in and pearls, with Wilson 95% intervals; estimate when their next full hit is ready from their visible weapon. — Estimates are uncertain by design; shown in the Diagnostics tab with intervals. |
 

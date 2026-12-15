@@ -33,6 +33,25 @@ For example, offensive lava needs both `offensiveLava` and `allowLava`, and `all
 | `useCrits`, `useSprintHits`, `useStrafing` | `true` | | Melee techniques |
 | `allowExplosives`, `allowPearls`, `allowPotions`, `allowInventoryMoves` | `false`, `true`, `true`, `true` | | Permissions |
 
+## Technique tab (new in 1.2.0, unreleased)
+
+Melee techniques from the user's technique list, built on the 26.3 code read in API probes 10 and 11 (see `docs/research/api-notes-26.3.md`). Every row has JUnit tests (`MeleeTechniqueTest`). None of these has been checked yet in a real-client scenario against a live opponent.
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `useJumpReset` | `true` | | On the tick a knockback hit arrives (our hurt animation restarts) we jump forward while sprinting. Only when on the ground, facing the attacker within 45° and with the attacker within 6 blocks. The sprint jump adds 0.2 toward the view, so on-ground knockback of about 0.4 drops to about 0.2. It only works if the jump lands on the same server tick, which depends on latency |
+| `jumpResetChance` | 0.6 | 0–1 | Chance of trying it on each hit; humans miss many |
+| `useSTap` | `true` | | After a sprint hit, walk backward for 2–3 ticks if the target is rushing in (closing faster than 0.12 b/t or nearer than 2.2 blocks). Otherwise W-tap for 2–4 ticks. Never steps into a hazard |
+| `useHitSelect` | `true` | | Right after taking knockback while sprinting, swing as soon as strength is above 0.9 and skip the crit wait. A full-strength sprint hit cuts our own horizontal velocity to 60 % |
+| `allowHalfSwing` | `true` | | Swing at 84.8 % charge (damage factor 0.775) only when that hit already kills after a pessimistic armour estimate (netherite-like toughness, Protection IV), or when the target is predicted to leave reach next tick |
+| `antiMace` | `true` | | An opponent visibly holding a mace and falling toward us is detected after a reaction delay. If there is time and a safe direction we run out of their reach; otherwise we raise the shield toward them, which needs 5 ticks of raising; otherwise we brace (logged). Their fall distance isn't visible, so it is estimated from vertical speed |
+| `useStunSlam` | `true` | | When falling (fall > 1.5) with a mace onto a raised shield, and both an axe and a mace are in the hotbar: axe hit first, then the mace on the next tick. The smash bonus isn't reduced by the low charge after the swap. *Implemented, but no dedicated test yet* |
+
+Always active, no toggle:
+- **Outspacing:** spacing comes from our readiness and the opponent's estimated readiness (their visible weapon's attack speed and when they last hit us; unknown means we assume they are ready).
+- **Swap cost:** a charged weapon is kept unless the other does more than 1.35× (a different item resets the attack charge).
+- **Opponent habits:** shield, jump-reset and approach rates with 95 % Wilson intervals, shown in the Diagnostics tab. The axe is kept ready only when the *pessimistic* end of the shield-rate interval is at least 50 %.
+
 ## Tactics tab (new in 1.1.0)
 
 | Key | Default | Range | Meaning |

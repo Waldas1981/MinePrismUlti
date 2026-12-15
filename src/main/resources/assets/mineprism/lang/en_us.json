@@ -4,6 +4,7 @@
  "screen.mineprism.title": "MinePrism Ulti – PvP agent",
  "screen.mineprism.tab.control": "Control",
  "screen.mineprism.tab.combat": "Combat",
+ "screen.mineprism.tab.technique": "Technique",
  "screen.mineprism.tab.tactics": "Tactics",
  "screen.mineprism.tab.human": "Humanlike",
  "screen.mineprism.tab.limits": "Limits",
@@ -95,5 +96,12 @@
  "option.mineprism.hotbarLayout.tooltip": "Nine comma-separated roles for slots 1-9, '-' leaves a slot free. Roles: sword, axe, mace, bow, crossbow, water, lava, bucket, web, heal, gapple, pearl, food, totem, shield, blocks.",
  "option.mineprism.showProfiler": "Profiler in HUD",
  "option.mineprism.recordMatchLogs": "Record local match logs (opt-in)",
- "screen.mineprism.rollbackConfig": "Roll back settings"
+ "screen.mineprism.rollbackConfig": "Roll back settings",
+ "option.mineprism.useJumpReset": "Jump-reset",
+ "option.mineprism.jumpResetChance": "Jump-reset chance",
+ "option.mineprism.useSTap": "S-tap",
+ "option.mineprism.useHitSelect": "Hit-select",
+ "option.mineprism.allowHalfSwing": "Half-swing (kill / leaving)",
+ "option.mineprism.antiMace": "Anti-mace (dodge/block)",
+ "option.mineprism.useStunSlam": "Stun-slam (axe+mace)"
 }
