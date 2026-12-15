@@ -471,10 +471,24 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				fallStart[0] = ctl().tick();
 				hpBefore[0] = mc.player.getHealth();
 			});
-			context.waitFor(mc -> ctl().agent().webClutchesLanded() >= 1 || (mc.player.getY() < 102 && mc.player.onGround())
-					|| ctl().tick() - fallStart[0] > 160, 260);
+			java.util.List<String> webTrace = new java.util.ArrayList<>();
+			boolean[] fallDone = new boolean[1];
+			for (int i = 0; i < 160 && !fallDone[0]; i++) {
+				context.waitTicks(1);
+				context.runOnClient(mc -> {
+					webTrace.add(String.format(java.util.Locale.ROOT, "y=%.2f fd=%.1f vy=%.2f ground=%s web=%s pitch=%.0f held=%s label=%s",
+							mc.player.getY(), mc.player.fallDistance, mc.player.getDeltaMovement().y, mc.player.onGround(),
+							ctl().agent().webClutchesLanded(), mc.player.getXRot(), mc.player.getMainHandItem().getItem(),
+							ctl().agent().lastLabel()));
+					fallDone[0] = ctl().agent().webClutchesLanded() >= 1 || (mc.player.getY() < 102 && mc.player.onGround());
+				});
+			}
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
+				if (ctl().agent().webClutchesLanded() < 1) {
+					for (String tr : webTrace) step("12b trace " + tr);
+					for (var e : ctl().log().recent(15)) step("12b log " + e.format());
+				}
 				boolean inWebBlock = mc.level.getBlockState(mc.player.blockPosition()).is(Blocks.COBWEB);
 				step("12b Nether web clutch: landed in web=" + ctl().agent().webClutchesLanded() + " web block at feet="
 						+ inWebBlock + " health " + hpBefore[0] + " -> " + mc.player.getHealth() + " cobwebs left "
