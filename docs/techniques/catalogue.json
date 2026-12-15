@@ -2145,14 +2145,14 @@
     "opponent hits the webbed player",
     "lava/water washes the web"
    ],
-   "evidence": "code",
+   "evidence": "in-game",
    "confidence": "high",
    "sources": [
     "probe:8",
     "probe:9",
     "probe:17"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [
@@ -2161,9 +2161,12 @@
     ],
     "tests": [
      "core.FallClutchTest#agentPlacesAWebUnderItselfInTheNether",
-     "core.FallClutchTest#choosesWaterThenCobwebAndExplainsNone"
+     "core.FallClutchTest#choosesWaterThenCobwebAndExplainsNone",
+     "core.aim.FrameAimTest#earlyFramesAloneNeverReachTheTargetButCatchUpDoes"
     ],
-    "gametests": []
+    "gametests": [
+     "12b Nether: cobweb clutch"
+    ]
    },
    "ambiguous": false,
    "meanings": [],

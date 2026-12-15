@@ -12,8 +12,8 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | researched | 20 |
 | mechanic-verified | 7 |
 | implemented | 6 |
-| tested-unit | 42 |
-| tested-client | 8 |
+| tested-unit | 41 |
+| tested-client | 9 |
 | **total** | **93** |
 
 ## sword-melee
@@ -141,7 +141,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Walk out of a cobweb | tested-unit | code / medium | Walk to the nearest free side at web speed (x0.25). <br>Combos: partly in web -> step out toward free cell |
 | Cobweb at the opponent's feet | tested-unit | code / medium | Place a web at the opponent's predicted feet, also as a combo breaker. — Not yet tested in the client. <br>Combos: they approach on the ground -> web at their feet -> hit while slowed <br>Switch: `offensiveWebs` |
 | Bubbling | researched | wiki / medium | Place two webs on yourself (feet and head) as protection. |
-| Cobweb fall clutch | tested-unit | code / high | Falling with cobwebs and no usable water (or in the Nether, where water evaporates): look down and place a web on the landing block; entering the web resets fall distance, so the landing does no damage. — Water stays first where it works (it is picked up again; a web leaves you stuck). A real-client game test (12b, Nether) was added; status rises to tested-client only once it passes in CI. <br>Combos: water-clutch (water first where it works); web-escape-cut / web-escape-water after landing |
+| Cobweb fall clutch | tested-client | in-game / high | Falling with cobwebs and no usable water (or in the Nether, where water evaporates): look down and place a web on the landing block; entering the web resets fall distance, so the landing does no damage. — Water stays first where it works (it is picked up again; a web leaves you stuck). A real-client game test (12b, Nether) was added; status rises to tested-client only once it passes in CI. <br>Combos: water-clutch (water first where it works); web-escape-cut / web-escape-water after landing |
 | Claim: crits from inside a web *(fact check: false)* | researched | code / medium | A web resets fall distance every tick, and crits need fall distance > 0, so a player stuck in a web should not crit; not yet tested in game. |
 | Lava destroys webs | mechanic-verified | code / medium | Flowing lava also destroys washed_away_by_fluids blocks, including webs. — Same FlowingFluid code path; not tested in game. |
 | Head web | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Community term from the user list. |

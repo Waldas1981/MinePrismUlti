@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 69, unit-tested 12, mechanic read, not built 6, client-tested 4, implemented, untested 4.*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 69, unit-tested 11, mechanic read, not built 6, client-tested 5, implemented, untested 4.*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -185,7 +185,7 @@ trident; 1.8- and Bedrock-only items.
 | 16 | Water destroys web | client-tested | `web-escape-water`, game tests 8 and 13 |
 | 17 | Water fire cancel | implemented, untested | `extinguish` |
 | 18 | Water fall + reposition | not built | the clutch water is picked up again (game test 9); repositioning is not built |
-| 19 | Cobweb fall clutch | unit-tested | `web-fall-cancel` (new in beta.3); real-client game test 12b added, waits for CI |
+| 19 | Cobweb fall clutch | client-tested | `web-fall-cancel` (new in beta.3), game test 12b (Nether: landed in the web, health 20 -> 20) |
 | 20 | Cobweb void clutch | not built |  |
 | 21 | Cobweb + block | not built |  |
 | 22 | Cobweb + water | not built | water is preferred where it works, the web where it does not; not combined |

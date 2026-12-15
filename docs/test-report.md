@@ -460,6 +460,34 @@ Full results (W-L-D 131-29-0 over 160 matches):
 - 2 matches in 16 is within noise. **No improvement is claimed.**
 - UTILITY vs SHIELDER: 16-0 either way, now with 1 axe disable where there were 0.
 
+## 3h. Unreleased (1.2.0-beta.3 work): Techniques-tab states, cobweb fall clutch, trident throw
+
+**Real client (CI run 49634831684, `175b14c`): all game-test scenarios passed, including the new 12b.** Unit tests 181/0.
+- **12b Nether: cobweb clutch.** The agent fell 16 blocks in the Nether holding 4 cobwebs and a water bucket. It
+  did not use the bucket (water evaporates) and placed a web on the landing block: "landed in web=1 web block at
+  feet=true health 20.0 -> 20.0 cobwebs left 3".
+- **12 Nether: no water clutch** now also logs why there was no clutch (fixed in `bbaf85f`: the log moved from
+  `recover()` to `fallClutch()`, because RECOVER is only entered when some clutch is possible;
+  `FallClutchTest#netherWithOnlyWaterLogsWhyThereIsNoClutch` failed first).
+
+**Bug found by 12b and fixed (reproduced first):**
+- **Symptom.** In 12b the agent chose the cobweb clutch 9 ticks before landing, but its pitch went
+  0, 0, 3, 4, 4, 22, 22, 23 and never passed the 75 degrees needed to look at the landing block. It took the full
+  fall (20 -> 7). The local replay of the same fall reached 90 degrees in 6 ticks.
+- **Cause.** With per-frame aim the camera follows a curve during each tick. The client game test renders one
+  frame right after each tick, so that frame sampled the curve at its start and the view barely moved. The driver
+  only completed a segment when *no* frame had been rendered, so the camera fell further behind every tick. The
+  agent assumes actions are sent from the rotation it chose the tick before, which was not true. A low frame rate
+  causes the same lag in a milder form.
+- **Fix.** `FrameAim.pendingTarget()` returns the segment's end if no frame has shown it yet. At the start of each
+  tick, before perception, `CameraDriver.catchUp` applies it. That point lies on the same curve, so the next frame
+  continues it. The remaining step is at most one tick's controller step, the same bound as the per-tick mode.
+  Rotation made by the user or the server is still respected. The Diagnostics tab counts these catch-ups.
+- **Test.** `FrameAimTest#earlyFramesAloneNeverReachTheTargetButCatchUpDoes` replays the game-test timing: the view
+  stays below 5 degrees without catching up and reaches 90 with it. `AimBenchTest` (snap and speed bounds) still
+  passes; the bench already assumed the view reaches each tick's end.
+- **Not measured:** the effect on aim in normal play at real frame rates. The no-snap bounds are from AimBench only.
+
 ## 4. Not tested (blocked or out of scope)
 
 - Fights against real or moving opponents, including other players. The only live target was a
