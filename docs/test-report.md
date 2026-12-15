@@ -525,6 +525,11 @@ Full results (W-L-D 131-29-0 over 160 matches):
     - `predict` applies ground friction after the first move of a hit taken on the ground, as vanilla does.
     - New tests: `hitWhileStandingAtTheEdgeIsCaughtNotWalled` and the standing matrix.
     - The scenario now starts 0.7 blocks from the edge.
+- **Real client, CI for `bbeed19`: `MINEPRISM_GAMETEST_PASSED all 24 scenarios`.**
+  - 12c result: "clutches=1 catch blocks=2 landed=1 at x=43.86 y=151.00 stone left 14; placed 42,150,0 43,150,0".
+  - The chain starts at the edge, so it joins the platform and no bridge back is needed. Bridging back from a
+    separate island is unit-tested only.
+  - Second run (`4c53e02`): the catch already worked, but the scenario wrongly required a bridge back.
 
 ## 4. Not tested (blocked or out of scope)
 

@@ -163,18 +163,18 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 55, unit-tested 25, mechanic read, not built 6, client-tested 5, implemented, untested 4.*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 55, unit-tested 22, client-tested 8, mechanic read, not built 6, implemented, untested 4.*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
-| 1 | Single block extension | unit-tested | `block-clutch`: one block outward from the edge (`smallKnockbackNeedsOneBlock`); real-client game test 12c added, waiting for CI |
-| 2 | Double block extension | unit-tested | `block-clutch`: chain of 2 (`knockedOffThePlatformTheAgentCatchesItselfWithBlocks`) |
+| 1 | Single block extension | unit-tested | `block-clutch`: one block outward from the edge (`smallKnockbackNeedsOneBlock`) |
+| 2 | Double block extension | client-tested | `block-clutch`: chain of 2. In game test 12c the bot was hit off a sky platform and placed 42,150,0 and 43,150,0, then landed on them |
 | 3 | Triple block extension | unit-tested | `block-clutch`: chains up to 4 are planned (`maxChainLimitsHowFarOutTheCatchMayReach`); misses happen in strong knockback right at the edge (catch matrix 34/48) |
 | 4 | Quad block extension | unit-tested | `block-clutch`: 4 is the chain limit (`MAX_EDGE_CHAIN`) |
 | 5 | Downward block clutch | unit-tested | `block-clutch`: catches below the edge level only where something supports the block (`fallingPastTheEdgeLevelCatchesLowerOnlyIfSomethingSupportsIt`); a block cannot be placed on thin air |
 | 6 | Corner block clutch | unit-tested | `block-clutch`: diagonal knockback off a corner (`diagonalKnockbackOffTheCornerIsCaught`) |
 | 7 | Block reset | unit-tested | `block-clutch`: still sliding on the floor towards the edge, one block in front stops it (`slidingKnockbackOnTheFloorGetsAWallBeforeTheEdge`) |
-| 8 | Moving block clutch | unit-tested | `block-clutch`: every catch is planned on the moving fall path, aiming from where the eye will be |
+| 8 | Moving block clutch | client-tested | `block-clutch`: every catch is planned on the moving fall path, aiming from where the eye will be |
 | 9 | Jump block clutch | not built | deliberately jumping off and catching is not built; ordinary jumps never place blocks (`ordinaryJumpsOnTheFloorNeverPlaceBlocks`) |
 | 10 | Sneak block clutch | unit-tested | `block-clutch`: after the catch it sneak-bridges back to land (`strandedOnTheCatchBlockItBridgesBackSneaking`) |
 | 11 | Water MLG | client-tested | `water-clutch`, game test 9 (and 12: skipped in the Nether) |
@@ -233,7 +233,7 @@ trident; 1.8- and Bedrock-only items.
 | 64 | TNT cart clutch | not built |  |
 | 65 | Explosion + pearl | not built |  |
 | 66 | Void: 1 block | unit-tested | `block-clutch` (as #1) |
-| 67 | Void: 2 blocks | unit-tested | `block-clutch` (as #2) |
+| 67 | Void: 2 blocks | client-tested | `block-clutch` (as #2; 12c is a deadly drop, not the void) |
 | 68 | Void: 3 blocks | unit-tested | `block-clutch` (as #3) |
 | 69 | Void: 4 blocks | unit-tested | `block-clutch` (as #4) |
 | 70 | Void: pearl | not built |  |

@@ -103,7 +103,7 @@ implemented. "Audit" names the finding that changed it.
 | Bucket/source recovery | `PlacementTactics.retrieve` | on | T-c, T-u, T-s | |
 | Hostile fluid draining | `drainHostile`, `FluidWatch` | on | T-c (scenario 13), T-s | |
 | Water clutch | `Agent.recover` | on | T-c | |
-| Block clutch: edge catch, wall, bridge back | `EdgeClutch`, `Agent.edgeRecover` | on (`useBlockClutch`) | T-u (catch matrix 34/48); T-c pending (scenario 12c); the simulator arena has no edges | |
+| Block clutch: edge catch, wall, bridge back | `EdgeClutch`, `Agent.edgeRecover` | on (`useBlockClutch`) | T-c (scenario 12c: 2-block catch), T-u (catch matrices 38/40 standing, 34/48 airborne); the simulator arena has no edges | |
 | Extinguish | `PlacementTactics.extinguish` | on | I | |
 | Pearl escape | `Agent.pearlAway` | on | I, T-s (activations) | |
 | Hazard-aware pathing | `AStarPathfinder`, `safeStep` | on | T-u, T-c | |

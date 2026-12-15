@@ -2548,13 +2548,13 @@
     "Higher knockback (sprint hits, Knockback enchantment)",
     "Breaking the bridge"
    ],
-   "evidence": "code",
+   "evidence": "in-game",
    "confidence": "medium",
    "sources": [
     "probe:18",
     "docs/research/api-notes-26.3.md"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [

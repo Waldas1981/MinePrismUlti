@@ -12,8 +12,8 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | researched | 20 |
 | mechanic-verified | 7 |
 | implemented | 6 |
-| tested-unit | 42 |
-| tested-client | 9 |
+| tested-unit | 41 |
+| tested-client | 10 |
 | **total** | **94** |
 
 ## sword-melee
@@ -177,7 +177,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Block clutch (edge catch, wall and bridge back) | tested-unit | code / medium | Knocked off an edge over the void or a deadly drop, place a chain of 1-4 hotbar blocks outward from the edge so the predicted fall path lands on them (or, still sliding on the floor, one block in front as a wall); then sneak-bridge back from the catch island to real land. — Only hotbar blocks are used. Not built: the jump block clutch (deliberately jumping off and placing). <br>Combos: knocked over the edge -> block chain catch -> sneak-bridge back -> re-engage <br>Switch: `useBlockClutch` |
+| Block clutch (edge catch, wall and bridge back) | tested-client | in-game / medium | Knocked off an edge over the void or a deadly drop, place a chain of 1-4 hotbar blocks outward from the edge so the predicted fall path lands on them (or, still sliding on the floor, one block in front as a wall); then sneak-bridge back from the catch island to real land. — Only hotbar blocks are used. Not built: the jump block clutch (deliberately jumping off and placing). <br>Combos: knocked over the edge -> block chain catch -> sneak-bridge back -> re-engage <br>Switch: `useBlockClutch` |
 | Hazard-aware pathing | tested-unit | code / high | A* with hazard costs, never through lava or fire. <br>Combos: chase -> path avoiding lava/void/webs |
 | Strafing | implemented | code / medium | Circle-strafe while fighting. <br>Combos: in melee range -> strafe -> strike when charged <br>Switch: `useStrafing` |
 | Speed bridging | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Bridging techniques from the user list (names not preserved here). |
