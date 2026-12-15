@@ -88,6 +88,7 @@ public final class Agent {
 	private int prevSelfHurt;
 	private int stunSlamPhase;
 	private long stunSlamStarted;
+	private boolean stunSlamDoneThisFall;
 	private long maceThreatSince = Long.MIN_VALUE;
 	private int maceThreatDelay;
 	private int maceThreatLogged = -1;
@@ -664,6 +665,7 @@ public final class Agent {
 					stunSlamPhase = 2; // axe hit sent: the mace follows next tick
 				} else if (stunSlamPhase == 2 && ItemClassifier.roles(self.mainHand()).contains(ItemRole.MACE)) {
 					stunSlamPhase = 0;
+					stunSlamDoneThisFall = true;
 					stunSlams++;
 					log.add(tick, DecisionLog.Kind.ACTION, "stun-slam: mace after the axe hit",
 							String.format(java.util.Locale.ROOT, "fall %.1f, smash bonus %.1f (not reduced by the low charge)",
@@ -974,8 +976,9 @@ public final class Agent {
 		// Stun-slam: falling with a mace onto a shield. Axe first (disables the shield), then the mace on the next
 		// tick; the smash bonus is not reduced by the low charge after the swap (26.3 code).
 		boolean falling = !s.onGround() && s.velocity().y() < 0 && s.fallDistance() > MeleeRules.MACE_SMASH_MIN_FALL;
+		if (s.onGround()) stunSlamDoneThisFall = false;
 		if (config.useStunSlam && falling && t.blocking() && hasRole(s, ItemRole.MACE) && hasRole(s, ItemRole.AXE)
-				&& dist <= reach && stunSlamPhase == 0) {
+				&& dist <= reach && stunSlamPhase == 0 && !stunSlamDoneThisFall) {
 			stunSlamPhase = 1;
 			stunSlamStarted = tick;
 		}

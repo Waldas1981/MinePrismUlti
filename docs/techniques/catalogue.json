@@ -792,7 +792,7 @@
    "summary": "Disable the shield with an axe, then hit with a mace smash during the stun.",
    "prerequisites": [],
    "steps": [],
-   "timing": "Falling with fall distance > 1.5 onto a target with a raised shield, axe and mace in the hotbar: axe hit (disables the shield 5 s), then the mace on the next tick.",
+   "timing": "Falling with fall distance > 1.5 onto a target with a raised shield, axe and mace in the hotbar: axe hit (disables the shield 5 s), then the mace as soon as the configured attack-rate cap allows (3 ticks at 8/s). Once per fall.",
    "version": "26.3",
    "benefits": "",
    "risks": "",
@@ -804,18 +804,20 @@
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.agent.Agent#engage"
     ],
-    "tests": [],
+    "tests": [
+     "core.MeleeTechniqueTest#agentStunSlamsAxeThenMaceOncePerFall"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not covered by a dedicated unit test yet, so it stays implemented."
+   "notes": "Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not tested in a real client."
   },
   {
    "id": "claim-shield-stealth-nerf",
@@ -2622,14 +2624,14 @@
     "Opponent delays the swing / feints",
     "Axe disables the shield first (stun-slam)"
    ],
-   "evidence": "code",
+   "evidence": "in-game",
    "confidence": "medium",
    "sources": [
     "probe:6",
     "probe:10",
     "probe:11"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [
@@ -2650,7 +2652,7 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace."
+   "notes": "mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. Real client (CI ee048e0, scenario 14): husk with a mace dropped 19 blocks, 2 blocks to the side; decision \"smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks\"; separation 3.13 blocks at landing, health 20/20."
   },
   {
    "id": "opponent-habits",

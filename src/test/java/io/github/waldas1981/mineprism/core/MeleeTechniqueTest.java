@@ -416,6 +416,41 @@ public class MeleeTechniqueTest {
 		assertTrue(in.label(), in.holdUse() && in.label().equals("anti-mace: shield up"));
 	}
 
+	/** Stun-slam: falling with a mace onto a raised shield, axe first, then the mace, once per fall. */
+	@Test
+	public void agentStunSlamsAxeThenMaceOncePerFall() {
+		AgentConfig c = new AgentConfig();
+		Agent a = agent(c);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, mace()).slot(1, Fixtures.axe("diamond", 9));
+		sb.onGround = false;
+		sb.fallDistance = 4;
+		sb.vel = new Vec3d(0, -0.6, 0);
+		sb.pos = new Vec3d(0.5, 66, 0.5);
+		EntityView foe = entity(2, EntityView.Kind.PLAYER, new Vec3d(0.5, 64, 2.0), Vec3d.ZERO, true, true, 0,
+				Fixtures.sword("diamond", 7), false);
+		int axeHitAt = -1, maceHitAt = -1;
+		for (int t = 1; t <= 20; t++) {
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w, foe));
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+			if (in.attackEntity() == 2) {
+				String held = sb.inv.get(sb.selected).id();
+				if (held.equals("minecraft:diamond_axe") && axeHitAt < 0) axeHitAt = t;
+				else if (held.equals("minecraft:mace") && axeHitAt > 0 && maceHitAt < 0) maceHitAt = t;
+				else if (maceHitAt > 0) assertFalse("second stun-slam in the same fall at tick " + t, held.equals("minecraft:diamond_axe"));
+			}
+			if (in.inventoryOp() instanceof InventoryOp.Select s) sb.selected = s.hotbar();
+		}
+		assertTrue("axe hit", axeHitAt > 0);
+		assertTrue("mace hit after the axe", maceHitAt > axeHitAt);
+		// The mace follows as soon as the configured attack-rate cap allows (8/s -> 3 ticks), not later.
+		assertTrue("mace " + (maceHitAt - axeHitAt) + " ticks after the axe", maceHitAt - axeHitAt <= 4);
+		assertEquals(1, a.stunSlams());
+	}
+
 	@Test
 	public void agentKeepsChargedSwordInsteadOfMarginalUpgrade() {
 		AgentConfig c = new AgentConfig();

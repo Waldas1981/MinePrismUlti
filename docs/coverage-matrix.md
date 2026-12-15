@@ -82,6 +82,9 @@ Evidence: [test-report.md](test-report.md).
 |---|---|
 | 26.3 cooldown, crits, sprint knockback, sweep, shields, axe disable, mace | U (formulas); melee hit **G** |
 | Spacing, strafing, w-tap, hitbox aim | I (in Agent); hitbox aim G |
+| Hit-select, half-swing (kill / leaving reach), jump-reset, S-tap/W-tap choice, outspacing from both readinesses, swap cost, stun-slam (1.2.0 work) | U (`MeleeTechniqueTest`); not yet in a real client |
+| Anti-mace: predict a smash from a falling mace holder, then dodge or shield (1.2.0 work) | U + **G** (scenario 14: 3.13 blocks clear, 20/20 HP) |
+| Opponent habit estimates with 95 % intervals (shield, jump-reset, approach, pearls, hit timing) | U; shown in Diagnostics (C) |
 | Terrain-aware movement: melee spacing and direct chase never step into a hazard (e.g. own lava) | U (a regression test fails without each of the two fixes) |
 | Bow/crossbow/trident lead | U (ballistics) + I |
 | Crystal PvP with self-damage check | U (explosion gate) + I; **off by default** |

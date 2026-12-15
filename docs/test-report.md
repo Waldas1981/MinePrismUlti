@@ -283,9 +283,44 @@ was changed.
 - *Catalogue validator.* It rejected free-text gametest references. The Python validator now applies the same
   rule as the Java one.
 
+### Melee techniques and anti-mace (CI run for `ee048e0`)
+
+Implemented from the user's technique list, using the 26.3 code read in API probes 10 and 11 (`Player#attack`,
+`MaceItem`, `BlocksAttacks`, `LivingEntity#hurt/knockback/jumpFromGround`).
+
+**Unit tests: 116 in CI** (`JUnit: tests=116 failures=0`), **117 in the sandbox.** The extra test is the stun-slam
+test, added after that run. `MeleeTechniqueTest` covers:
+- each charge-threshold branch: kill-shot half-swing, hit-select, target leaving reach, configured;
+- jump-reset knockback, 0.4 → 0.2 when facing, and its trigger conditions;
+- the S-tap / W-tap choice and the four outspacing cases;
+- swap cost;
+- Wilson intervals (40/50 → lower bound 0.670, and 2/2 is *not* confident);
+- the opponent model: shields, jump-resets, hit timing from weapon speed, pearls, approach;
+- anti-mace prediction: dodge, block, brace and non-threats;
+- the measured-velocity tracker;
+- agent integration: jump-reset on a fresh hit only, dodge, shield fallback when every dodge step is unsafe, a
+  charged sword kept over a marginal upgrade, and axe → mace stun-slam once per fall.
+
+**Real client, scenario 14 (anti-mace).** A husk holding a mace dropped 19 blocks, 2 blocks to the side:
+- The agent decided "`mace smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks`".
+- The husk landed after 26 ticks with the agent **3.13 blocks** away, at **20.0/20 HP**.
+- Run total: `MINEPRISM_GAMETEST_PASSED all 19 scenarios`.
+- Profile over the scenarios: decide p95 1.08 ms, 109 FPS, failed actions 0/0.
+
+**Bug found:** `safeStep` only checked the point 1 block ahead, so a diagonal step could clip a lava corner. The
+new outspacing exposed this; the existing lava regression test caught it. It now sweeps the player's footprint
+(±0.3) at 0.35, 0.7 and 1.0 blocks.
+
+**Bench** (`agent.tick`, sandbox, 3 runs after the change): p95 0.061–0.072 ms, in line with before.
+
+**Not tested in a real client:**
+- jump-reset, hit-select, S-tap, half-swing, outspacing, swap cost, stun-slam and the opponent model;
+- whether a jump-reset lands on the same server tick as the knockback (it depends on latency).
+
 ### Not tested yet in 1.2.0
 
-- **Mace** smash-or-clutch: unit tests only. There is no real-client scenario with a mace fall yet.
+- **Mace** smash-or-clutch: unit tests only. There is no real-client scenario with a mace fall yet. Anti-mace
+  defence has one (scenario 14, above).
 - **Breach**: the armour-reduction model isn't verified against the game code.
 - **Match log file writing** and the **Roll back settings** button: they compile in CI but haven't been run in a
   client. The core logic (`MatchRecord`, `ConfigHistory`) is unit-tested.

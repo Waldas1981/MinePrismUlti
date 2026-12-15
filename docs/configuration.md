@@ -45,7 +45,7 @@ Melee techniques from the user's technique list, built on the 26.3 code read in 
 | `useHitSelect` | `true` | | Right after taking knockback while sprinting, swing as soon as strength is above 0.9 and skip the crit wait. A full-strength sprint hit cuts our own horizontal velocity to 60 % |
 | `allowHalfSwing` | `true` | | Swing at 84.8 % charge (damage factor 0.775) only when that hit already kills after a pessimistic armour estimate (netherite-like toughness, Protection IV), or when the target is predicted to leave reach next tick |
 | `antiMace` | `true` | | An opponent visibly holding a mace and falling toward us is detected after a reaction delay. If there is time and a safe direction we run out of their reach; otherwise we raise the shield toward them, which needs 5 ticks of raising; otherwise we brace (logged). Their fall distance isn't visible, so it is estimated from vertical speed |
-| `useStunSlam` | `true` | | When falling (fall > 1.5) with a mace onto a raised shield, and both an axe and a mace are in the hotbar: axe hit first, then the mace on the next tick. The smash bonus isn't reduced by the low charge after the swap. *Implemented, but no dedicated test yet* |
+| `useStunSlam` | `true` | | When falling (fall > 1.5) with a mace onto a raised shield, and both an axe and a mace are in the hotbar: axe hit first, then the mace as soon as the attack-rate cap allows (3 ticks at 8/s), once per fall. The smash bonus isn't reduced by the low charge after the swap |
 
 Always active, no toggle:
 - **Outspacing:** spacing comes from our readiness and the opponent's estimated readiness (their visible weapon's attack speed and when they last hit us; unknown means we assume they are ready).

@@ -11,9 +11,9 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | catalogued | 10 |
 | researched | 15 |
 | mechanic-verified | 7 |
-| implemented | 7 |
+| implemented | 6 |
 | tested-unit | 27 |
-| tested-client | 7 |
+| tested-client | 8 |
 | **total** | **73** |
 
 ## sword-melee
@@ -49,12 +49,12 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Stun-slam | implemented | code / medium | Disable the shield with an axe, then hit with a mace smash during the stun. — Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not covered by a dedicated unit test yet, so it stays implemented. |
+| Stun-slam | tested-unit | code / medium | Disable the shield with an axe, then hit with a mace smash during the stun. — Smash bonus is added after the strength scaling and is not reduced by the low charge after the swap (probe 10). Not tested in a real client. |
 | Mace smash | tested-unit | code / high | Falling mace hit (fall distance > 1.5, not gliding): +4 per block up to 3, +2 per block to 8, +1 per block beyond; a hit cancels the fall damage. |
 | Density / Breach mace | tested-unit | code / high | Density adds 0.5 x level per fallen block to the smash; Breach lowers armour effectiveness by 15% per level. — Density is in the smash model (MeleeRules.maceBonus with level). Breach is not modelled yet: the exact clamp of armour effectiveness was not verified. |
 | Mace fall safety | tested-unit | code / high | While falling with a mace, predict landing time and the opponent's position: smash if it will connect (the hit cancels fall damage), otherwise water-clutch because a miss takes the full fall damage. — Fixes v1.1.0, where a dangerous fall always triggered the clutch and threw the smash away. Fall damage is estimated as ceil(fall - 3) before armour. |
 | Claim: Wind Burst launch heights | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Exact heights per level not measured. |
-| Anti-mace (dodge or block a smash) | tested-unit | code / medium | Predict an incoming smash from an opponent falling with a mace above us; run out of reach if there is time and a safe direction, otherwise raise the shield toward the attacker. — mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. |
+| Anti-mace (dodge or block a smash) | tested-client | in-game / medium | Predict an incoming smash from an opponent falling with a mace above us; run out of reach if there is time and a safe direction, otherwise raise the shield toward the attacker. — mace_smash is not in #bypasses_shield per the 26.3 tag provider read so far; which other tags hold MACE_SMASH is not fully confirmed (probe 11 returned nothing for that query). Config: antiMace. Real client (CI ee048e0, scenario 14): husk with a mace dropped 19 blocks, 2 blocks to the side; decision "smash in ~16 t (fall ~17.3, +31 dmg): dodge 2.9 blocks"; separation 3.13 blocks at landing, health 20/20. |
 
 ## crystal-anchor
 
