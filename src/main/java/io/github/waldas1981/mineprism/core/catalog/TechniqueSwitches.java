@@ -21,7 +21,7 @@ public final class TechniqueSwitches {
 	/** The four honest states the tab distinguishes. */
 	public enum Shown {
 		TESTED("implemented and tested"), UNTESTED("implemented, untested"), UNAVAILABLE("unavailable (not implemented)"),
-		BLOCKED("blocked");
+		BLOCKED("blocked"), FACT_CHECK("fact check");
 
 		public final String label;
 
@@ -31,6 +31,7 @@ public final class TechniqueSwitches {
 	}
 
 	public static Shown shown(Technique t) {
+		if (t.claim()) return Shown.FACT_CHECK;
 		if (t.policy() == Policy.OUT_OF_SCOPE || t.ambiguous()) return Shown.BLOCKED;
 		return switch (t.status()) {
 			case TESTED_CLIENT, TESTED_UNIT -> Shown.TESTED;
@@ -45,7 +46,8 @@ public final class TechniqueSwitches {
 		String why = switch (s) {
 			case TESTED -> t.status() == Status.TESTED_CLIENT ? "unit + real-client game test" : "unit tests only (no real-client test)";
 			case UNTESTED -> "code exists, no test exercises it";
-			case UNAVAILABLE -> "catalogue status " + t.status().key();
+			case UNAVAILABLE -> "not built yet (catalogue status " + t.status().key() + ")";
+			case FACT_CHECK -> "verdict: " + t.verdict() + " (a claim, not a feature)";
 			case BLOCKED -> t.policy() == Policy.OUT_OF_SCOPE ? "out of scope (" + t.policy().name().toLowerCase() + ")"
 					: "meaning unresolved";
 		};
@@ -54,7 +56,7 @@ public final class TechniqueSwitches {
 
 	/** Whether the tab offers a working switch for this entry. */
 	public static boolean switchable(Technique t) {
-		return t.hasToggle() && shown(t) != Shown.UNAVAILABLE && shown(t) != Shown.BLOCKED;
+		return t.hasToggle() && (shown(t) == Shown.TESTED || shown(t) == Shown.UNTESTED);
 	}
 
 	public static boolean enabled(Technique t, AgentConfig c) {
@@ -79,8 +81,14 @@ public final class TechniqueSwitches {
 
 	/** Explains the switch: per-technique, shared key, or why there is none. */
 	public static String switchLine(Technique t, TechniqueCatalog all) {
-		if (!t.hasToggle()) return "No separate switch (" + (shown(t) == Shown.TESTED || shown(t) == Shown.UNTESTED
-				? "always part of the agent's behaviour" : "nothing to switch: not implemented") + ")";
+		if (!t.hasToggle()) {
+			return switch (shown(t)) {
+				case TESTED, UNTESTED -> "Always on: part of the agent's behaviour, no separate switch";
+				case FACT_CHECK -> "No switch: a fact check, not a feature";
+				case BLOCKED -> "No switch: blocked";
+				case UNAVAILABLE -> "No switch: not built yet";
+			};
+		}
 		if (!switchable(t)) return "No switch: " + shown(t).label;
 		if (t.perTechniqueToggle()) return "Own switch (needs 'Timing/resource openings' on)";
 		List<String> sharing = new ArrayList<>();
@@ -98,5 +106,11 @@ public final class TechniqueSwitches {
 
 	public static String combos(Technique t) {
 		return t.combos().isEmpty() ? "none: " + t.noComboReason() : String.join(" || ", t.combos());
+	}
+
+	/** Short text for the switch column: on/off for a real switch, "always" for always-on behaviour, "-" otherwise. */
+	public static String switchColumn(Technique t, AgentConfig c) {
+		if (switchable(t)) return enabled(t, c) ? "on" : "off";
+		return shown(t) == Shown.TESTED || shown(t) == Shown.UNTESTED ? "always" : "-";
 	}
 }

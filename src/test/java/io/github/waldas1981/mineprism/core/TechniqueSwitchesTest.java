@@ -76,4 +76,46 @@ public class TechniqueSwitchesTest {
 		assertEquals(Shown.BLOCKED, TechniqueSwitches.shown(c.get("force-wc")));
 		assertEquals(Shown.BLOCKED, TechniqueSwitches.shown(c.get("attribute-swapping")));
 	}
+
+	/**
+	 * Regression for the "most techniques look unavailable" report: working behaviour without its own switch was drawn
+	 * with the same greyed "-" as unbuilt entries, and fact checks were counted as unavailable features.
+	 */
+	@Test
+	public void alwaysOnAndFactChecksAreNotShownAsUnavailable() throws IOException {
+		TechniqueCatalog c = TechniqueCatalogTest.load();
+		AgentConfig cfg = new AgentConfig();
+		int always = 0, claims = 0;
+		for (Technique t : c.all()) {
+			Shown s = TechniqueSwitches.shown(t);
+			String col = TechniqueSwitches.switchColumn(t, cfg);
+			if ((s == Shown.TESTED || s == Shown.UNTESTED) && !t.hasToggle()) {
+				always++;
+				assertEquals(t.id(), "always", col);
+				assertTrue(TechniqueSwitches.switchLine(t, c).startsWith("Always on"));
+			}
+			if (s == Shown.UNAVAILABLE || s == Shown.BLOCKED || s == Shown.FACT_CHECK) assertEquals(t.id(), "-", col);
+			if (t.id().startsWith("claim-")) {
+				claims++;
+				assertEquals(t.id(), Shown.FACT_CHECK, s);
+				assertTrue(t.id(), TechniqueSwitches.statusLine(t).startsWith("fact check - verdict: "));
+			}
+			if (s == Shown.UNAVAILABLE) assertFalse(t.id() + " is a claim", t.claim());
+		}
+		assertTrue("always-on entries exist", always >= 15);
+		assertTrue("fact checks: " + claims, claims >= 11);
+		assertEquals("always", TechniqueSwitches.switchColumn(c.get("attack-cooldown"), cfg));
+	}
+
+	@Test
+	public void claimsAreValidatedAsClaims() {
+		String base = "{\"categories\":[\"cobweb\"],\"techniques\":[{\"id\":\"claim-x\",\"name\":\"X\",\"category\":\"cobweb\","
+				+ "\"summary\":\"s\",\"evidence\":\"code\",\"confidence\":\"high\",\"sources\":[\"probe:1\"],"
+				+ "\"status\":\"researched\",\"noComboReason\":\"claim\",\"kind\":\"claim\"%s}]}";
+		TechniqueCatalog.SourceTree none = path -> null;
+		assertTrue(TechniqueCatalog.parse(String.format(base, ",\"verdict\":\"false\"")).validate(none).isEmpty());
+		assertFalse(TechniqueCatalog.parse(String.format(base, "")).validate(none).isEmpty());
+		assertFalse(TechniqueCatalog.parse(String.format(base, ",\"verdict\":\"false\",\"toggle\":\"useJumpReset\""))
+				.validate(none).isEmpty());
+	}
 }

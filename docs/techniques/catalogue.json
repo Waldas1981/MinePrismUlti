@@ -943,7 +943,9 @@
    "notes": "",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "false"
   },
   {
    "id": "mace-smash",
@@ -1151,7 +1153,9 @@
    "notes": "Exact heights per level not measured.",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "unverified"
   },
   {
    "id": "elytra-mace-dive",
@@ -1310,7 +1314,9 @@
    "notes": "",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "false"
   },
   {
    "id": "air-anchor",
@@ -1628,7 +1634,7 @@
    "kits": [
     "any"
    ],
-   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "summary": "26.3 code: ThrownSplashPotion takes entities in the potion's box inflated by (4, 2, 4), the long-documented splash area. A 2026 change was not found, but older sources were not compared, so this stays unverified.",
    "prerequisites": [],
    "steps": [],
    "timing": "",
@@ -1636,10 +1642,12 @@
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "unresolved",
-   "confidence": "none",
-   "sources": [],
-   "status": "catalogued",
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:17"
+   ],
+   "status": "researched",
    "policy": "allowed",
    "implementation": {
     "code": [],
@@ -1648,10 +1656,12 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Check 26.x patch notes and ThrownSplashPotion before trusting.",
+   "notes": "",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "unverified"
   },
   {
    "id": "bow-lead",
@@ -1841,7 +1851,9 @@
    "notes": "",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "false"
   },
   {
    "id": "bed-explosion",
@@ -2103,39 +2115,65 @@
   },
   {
    "id": "web-fall-cancel",
-   "name": "Web cancels fall damage",
-   "aliases": [],
+   "name": "Cobweb fall clutch",
+   "aliases": [
+    "web clutch",
+    "cobweb clutch",
+    "web fall cancel"
+   ],
    "category": "cobweb",
    "kits": [
     "any"
    ],
-   "summary": "Entering a web resets fall distance (makeStuckInBlock; cobweb is in fall_damage_resetting).",
-   "prerequisites": [],
-   "steps": [],
-   "timing": "",
+   "summary": "Falling with cobwebs and no usable water (or in the Nether, where water evaporates): look down and place a web on the landing block; entering the web resets fall distance, so the landing does no damage.",
+   "prerequisites": [
+    "cobweb in the inventory",
+    "allowWebs and allowBlockPlacement",
+    "ground within 40 blocks below"
+   ],
+   "steps": [
+    "predict landing damage floor(fd + height - 3) x landing factor",
+    "if >= 3 and water is not usable: select the web, pitch 90",
+    "when the landing block's top face is within 4.3 of the eye, use the web on it",
+    "verify: the fall ends with the agent in a web"
+   ],
+   "timing": "use once the landing block is inside block-interaction reach (eye within 4.3), i.e. the last 1-3 ticks of a fast fall",
    "version": "26.3",
-   "benefits": "",
-   "risks": "",
-   "counters": [],
+   "benefits": "no fall damage; works in the Nether",
+   "risks": "the agent is then stuck in a web (escape logic takes over); a miss takes the full fall",
+   "counters": [
+    "opponent hits the webbed player",
+    "lava/water washes the web"
+   ],
    "evidence": "code",
    "confidence": "high",
    "sources": [
     "probe:8",
-    "probe:9"
+    "probe:9",
+    "probe:17"
    ],
-   "status": "mechanic-verified",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.FallClutch#choose",
+     "core.agent.Agent#fallClutch"
+    ],
+    "tests": [
+     "core.FallClutchTest#agentPlacesAWebUnderItselfInTheNether",
+     "core.FallClutchTest#choosesWaterThenCobwebAndExplainsNone"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "",
-   "combos": [],
+   "notes": "Water stays first where it works (it is picked up again; a web leaves you stuck). A real-client game test (12b, Nether) was added; status rises to tested-client only once it passes in CI.",
+   "combos": [
+    "water-clutch (water first where it works)",
+    "web-escape-cut / web-escape-water after landing"
+   ],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": ""
   },
   {
    "id": "claim-web-crit",
@@ -2170,7 +2208,9 @@
    "notes": "",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "false"
   },
   {
    "id": "lava-washes-webs",
@@ -2357,7 +2397,9 @@
    "notes": "Timing claim not checked.",
    "combos": [],
    "toggle": "",
-   "noComboReason": "not implemented"
+   "noComboReason": "not implemented",
+   "kind": "claim",
+   "verdict": "unverified"
   },
   {
    "id": "pearl-combo-bedrock",
@@ -3737,6 +3779,211 @@
    "combos": [],
    "noComboReason": "meaning unresolved",
    "toggle": ""
+  },
+  {
+   "id": "trident-throw",
+   "name": "Trident throw (Loyalty)",
+   "aliases": [
+    "trident throw",
+    "throw trident"
+   ],
+   "category": "trident-spear",
+   "kits": [
+    "any"
+   ],
+   "summary": "At 8-30 blocks with a Loyalty trident (no Riptide): hold use for the 10-tick throw threshold, aim with the ballistic lead (power 2.5, gravity 0.05, drag 0.99) and release.",
+   "prerequisites": [
+    "trident with Loyalty and without Riptide",
+    "target visible at 8-30 blocks"
+   ],
+   "steps": [
+    "select the trident",
+    "hold use >= 10 ticks",
+    "release when the aim error < 1.5 deg and the prediction is confident"
+   ],
+   "timing": "TridentItem.THROW_THRESHOLD_TIME = 10 ticks; releasing earlier throws nothing",
+   "version": "26.3",
+   "benefits": "8 base damage at range without a bow",
+   "risks": "while the item is in use vanilla discards attack clicks; the trident is away until it returns",
+   "counters": [
+    "shield (a thrown trident is a projectile: blocked, but it does not disable the shield)",
+    "strafing"
+   ],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:17",
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Agent#tridentThrow",
+     "core.agent.Agent#safeToThrow"
+    ],
+    "tests": [
+     "core.TridentTest#throwsALoyaltyTridentAfterTheThreshold",
+     "core.TridentTest#neverThrowsATridentThatWouldBeLostOrLaunchUs"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Tridents without Loyalty are never thrown (the item would be lost until picked up). Riptide (only works in water/rain, launches the user) is not used. Melee with the trident (8 damage, speed 1.1) goes through normal melee weapon scoring.",
+   "combos": [
+    "chase -> throw -> close in while it returns"
+   ],
+   "toggle": "useTridentThrow",
+   "noComboReason": ""
+  },
+  {
+   "id": "claim-hay-bale",
+   "name": "Claim: hay bale = 1 block less fall",
+   "aliases": [],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "False. HayBlock.fallOn calls causeFallDamage(fd, 0.2F): fall damage is multiplied by 0.2 (80 % less), not reduced by one block. Honey block is the same (x0.2); slime block x0 unless sneaking; powder snow does no fall damage.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:17"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "fact check",
+   "kind": "claim",
+   "verdict": "false"
+  },
+  {
+   "id": "claim-sneak-kb",
+   "name": "Claim: sneaking/jumping halves knockback",
+   "aliases": [],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "False for sneaking: LivingEntity.knockback has no sneak term (power x (1 - knockback resistance); horizontal v/2 - dir x power). Jumping matters only through being airborne: no vertical knockback is added in the air, and your own velocity is halved, which is what jump-reset exploits.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:17"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "fact check",
+   "kind": "claim",
+   "verdict": "false"
+  },
+  {
+   "id": "claim-no-attack-while-using",
+   "name": "Claim: you cannot attack while eating / blocking / drawing",
+   "aliases": [],
+   "category": "clicking",
+   "kits": [
+    "any"
+   ],
+   "summary": "True for the vanilla client: Minecraft.handleKeybinds discards attack clicks (keyAttack.consumeClick in a loop) while the player is using an item, and continueAttack also needs !isUsingItem.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:17"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Client-side input rule; a modified client could differ.",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "fact check",
+   "kind": "claim",
+   "verdict": "true"
+  },
+  {
+   "id": "claim-lava-damage",
+   "name": "Claim: lava deals 4 damage per tick",
+   "aliases": [],
+   "category": "fluids",
+   "kits": [
+    "any"
+   ],
+   "summary": "Partly. Entity.lavaHurt deals 4.0 lava damage per hit and sets fire for 15 s, but LivingEntity's hurt cooldown limits how often a hit lands, so it is not 4 per tick. Lava also halves fall distance each tick.",
+   "prerequisites": [],
+   "steps": [],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "",
+   "risks": "",
+   "counters": [],
+   "evidence": "code",
+   "confidence": "high",
+   "sources": [
+    "probe:17"
+   ],
+   "status": "researched",
+   "policy": "allowed",
+   "implementation": {
+    "code": [],
+    "tests": [],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "",
+   "combos": [],
+   "toggle": "",
+   "noComboReason": "fact check",
+   "kind": "claim",
+   "verdict": "partly"
   }
  ]
 }

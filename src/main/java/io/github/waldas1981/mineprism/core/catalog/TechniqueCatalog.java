@@ -84,7 +84,16 @@ public final class TechniqueCatalog {
 			String benefits, String risks, List<String> counters, Evidence evidence, String confidence,
 			List<String> sources, Status status, Policy policy, List<String> code, List<String> tests,
 			List<String> gametests, boolean ambiguous, List<String> meanings, String notes, List<String> combos,
-			String noComboReason, String toggle) {
+			String noComboReason, String toggle, String kind, String verdict) {
+
+		/** Entry kinds: a technique the agent may use or counter, or a fact check of a claim (not a feature). */
+		public static final List<String> KINDS = List.of("technique", "claim");
+		/** Verdicts a fact check can reach. */
+		public static final List<String> VERDICTS = List.of("true", "false", "partly", "unverified");
+
+		public boolean claim() {
+			return kind.equals("claim");
+		}
 
 		/**
 		 * Kind of runtime switch: {@code "technique:<id>"} = the per-technique toggle stored in
@@ -161,7 +170,8 @@ public final class TechniqueCatalog {
 						Policy.parse(t.get("policy") == null ? "allowed" : str(t.get("policy"))),
 						strings(impl.get("code")), strings(impl.get("tests")), strings(impl.get("gametests")),
 						Boolean.TRUE.equals(t.get("ambiguous")), strings(t.get("meanings")), str(t.get("notes")),
-						strings(t.get("combos")), str(t.get("noComboReason")), str(t.get("toggle")));
+						strings(t.get("combos")), str(t.get("noComboReason")), str(t.get("toggle")),
+						t.get("kind") == null ? "technique" : str(t.get("kind")), str(t.get("verdict")));
 				if (c.byId.containsKey(id)) c.loadProblems.add("duplicate id " + id);
 				c.byId.put(id, tech);
 			} catch (IllegalArgumentException ex) {
@@ -316,6 +326,14 @@ public final class TechniqueCatalog {
 				p.add(w + "needs at least one combo or a noComboReason");
 			if (lvl >= Status.IMPLEMENTED.ordinal() && t.combos().isEmpty() && !t.noComboReason().equals("standalone behaviour"))
 				p.add(w + "implemented entries need a combo (or noComboReason 'standalone behaviour')");
+			if (!Technique.KINDS.contains(t.kind())) p.add(w + "kind must be technique or claim");
+			if (t.claim()) {
+				if (!Technique.VERDICTS.contains(t.verdict())) p.add(w + "a claim needs verdict true/false/partly/unverified");
+				if (t.hasToggle()) p.add(w + "a claim is not a feature and cannot have a switch");
+				if (lvl >= Status.IMPLEMENTED.ordinal()) p.add(w + "a claim cannot be implemented; implement the technique it is about");
+			} else if (!t.verdict().isEmpty()) {
+				p.add(w + "only claims carry a verdict");
+			}
 			if (t.perTechniqueToggle()) {
 				if (!t.toggle().equals("technique:" + t.id())) p.add(w + "per-technique toggle must be technique:" + t.id());
 				if (lvl < Status.IMPLEMENTED.ordinal()) p.add(w + "a toggle on an unimplemented entry would be a dead control");

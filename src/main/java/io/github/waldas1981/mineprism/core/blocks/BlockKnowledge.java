@@ -30,7 +30,8 @@ public final class BlockKnowledge {
 		put("minecraft:cobweb", 0.25, 0.0, true, null, null, 0);
 		put("minecraft:powder_snow", 0.9, 0.05, true, null, null, 0); // freezing damage when fully frozen
 		put("minecraft:sweet_berry_bush", 0.8, 0.5, false, null, null, 0);
-		put("minecraft:honey_block", 0.4, 0.0, true, null, null, null);
+		// HoneyBlock.fallOn: causeFallDamage(fd, 0.2F) -> 80 % less fall damage, not none (probe round 17).
+		put("minecraft:honey_block", 0.4, 0.0, false, null, null, null);
 		put("minecraft:soul_sand", 0.4, 0.0, false, null, null, null);
 		put("minecraft:slime_block", null, 0.0, true, true, null, null);
 		put("minecraft:hay_block", null, 0.0, false, null, null, null); // reduces fall damage by 80%, not negates

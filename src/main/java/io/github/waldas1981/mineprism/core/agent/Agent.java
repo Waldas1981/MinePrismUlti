@@ -111,6 +111,11 @@ public final class Agent {
 	private boolean sawUsing;
 	private long lastUseOnceTick = Long.MIN_VALUE / 2;
 	private boolean placedClutchWater;
+	private boolean placedClutchWeb;
+	/** Cobweb fall clutches started (counted once per fall). */
+	private int webClutches;
+	private int webClutchesLanded;
+	private int tridentThrows;
 
 	// Placement, verification and reflexes (v1.1)
 	private final PlacedSources sources = new PlacedSources();
@@ -286,6 +291,7 @@ public final class Agent {
 		using = null;
 		sawUsing = false;
 		placedClutchWater = false;
+		placedClutchWeb = false;
 		plan = null;
 		healCheckUntil = effectCheckUntil = -1;
 		preFightActive = false;
@@ -440,6 +446,21 @@ public final class Agent {
 				jumpResets, hitSelects, earlySwings, sTaps, stunSlams, maceDodges, maceBlocks, swapsAvoided);
 	}
 
+	/** Cobweb fall clutches started this session. */
+	public int webClutches() {
+		return webClutches;
+	}
+
+	/** Loyalty-trident throws released this session. */
+	public int tridentThrows() {
+		return tridentThrows;
+	}
+
+	/** Cobweb clutches that ended with the agent in a web (the fall reset). */
+	public int webClutchesLanded() {
+		return webClutchesLanded;
+	}
+
 	public long jumpResets() {
 		return jumpResets;
 	}
@@ -507,8 +528,18 @@ public final class Agent {
 		this.tick = snap.tick();
 		if (state != State.RUNNING) return ControlIntent.NEUTRAL;
 		SelfView self = snap.self();
+		// Cobweb clutch outcome: entering the web resets the fall (Entity.makeStuckInBlock); landing outside it did not.
+		if (placedClutchWeb && self.inWeb()) {
+			placedClutchWeb = false;
+			webClutchesLanded++;
+			log.add(tick, DecisionLog.Kind.OUTCOME, "cobweb clutch: landed in the web", "verified: in a web after the fall",
+					Double.NaN);
+		} else if (placedClutchWeb && (self.onGround() || self.inWater())) {
+			log.add(tick, DecisionLog.Kind.FAILURE, "cobweb clutch missed", "landed outside a web", Double.NaN);
+		}
 		if (self.onGround() || self.inWater()) {
 			placedClutchWater = false; // a new fall may clutch again
+			placedClutchWeb = false;
 			lastMaceSmash = null;
 		}
 
@@ -828,8 +859,7 @@ public final class Agent {
 		boolean canHeal = canHeal(s);
 		boolean healReady = healReady(s);
 		boolean hazard = s.inLava() || feetHazard(snap) || s.inWeb(); // traps are escaped even without an opponent
-		boolean fall = !s.onGround() && s.fallDistance() > 5 && s.velocity().y() < -0.6
-				&& !s.inWater() && !s.gliding() && (config.allowWater && hasRole(s, ItemRole.WATER_BUCKET));
+		boolean fall = fallClutch(snap).method() != FallClutch.Method.NONE;
 		// Mace: a smash that connects cancels the fall damage, so clutching would throw the hit away. Clutch only
 		// when the smash is not going to reach the target (a miss takes the whole fall damage).
 		MaceSafety.Assessment mace = maceAssessment(snap, t);
@@ -1297,6 +1327,10 @@ public final class Agent {
 				&& (hasRole(s, ItemRole.BOW) || hasRole(s, ItemRole.CROSSBOW))) {
 			return ranged(snap, t, b);
 		}
+		if (using == ItemRole.TRIDENT || (visible && dist >= TRIDENT_MIN && dist <= TRIDENT_MAX && throwableTrident(s) >= 0)) {
+			Object[] thrown = tridentThrow(snap, t, b, visible);
+			if (thrown != null) return thrown;
+		}
 		Object[] buff = preFightBuff(snap, t, b);
 		if (buff != null) return buff;
 		using = null;
@@ -1350,6 +1384,65 @@ public final class Agent {
 		// Look where we go when the target is not visible; otherwise watch the target.
 		Vec3d look = visible ? t.eye() : s.eye().add(dir.scale(5));
 		return new Object[] {look, bestMeleeRole(s)};
+	}
+
+	static final double TRIDENT_MIN = 8, TRIDENT_MAX = 30;
+	/** TridentItem.THROW_THRESHOLD_TIME: a release before 10 ticks of use does nothing (probe round 17). */
+	static final int TRIDENT_THROW_TICKS = 10;
+
+	/** True if the trident returns when thrown (Loyalty) and is thrown rather than launching us (no Riptide). */
+	static boolean safeToThrow(ItemDescriptor d) {
+		return ItemClassifier.roles(d).contains(ItemRole.TRIDENT) && d.enchant("minecraft:loyalty") > 0
+				&& d.enchant("minecraft:riptide") == 0 && !d.isBroken() && (d.maxDamage() <= 0 || d.maxDamage() - d.damage() > 1);
+	}
+
+	/** Slot (0–40) of a trident that is safe to throw, or -1 (also -1 when the feature is switched off). */
+	private int throwableTrident(SelfView s) {
+		if (!config.useTridentThrow) return -1;
+		for (int i = 0; i <= 40; i++) if (safeToThrow(s.slot(i))) return i;
+		return -1;
+	}
+
+	/**
+	 * Trident throw: hold use for at least {@link #TRIDENT_THROW_TICKS}, release on the lead solution (power 2.5,
+	 * arrow-like gravity 0.05 and drag 0.99). Only a Loyalty trident (it flies back), so no item is lost; vanilla
+	 * discards attack clicks while an item is in use, so this is not combined with melee.
+	 */
+	private Object[] tridentThrow(Snapshot snap, EntityView t, ControlIntent.Builder b, boolean visible) {
+		SelfView s = snap.self();
+		boolean inHand = safeToThrow(s.mainHand());
+		double dist = t.pos().distanceTo(s.pos());
+		if (!visible || dist < TRIDENT_MIN - 2 || dist > TRIDENT_MAX + 5
+				|| (using == ItemRole.TRIDENT && !inHand && throwableTrident(s) < 0)) {
+			using = null; // lost sight, out of the throwing band, or the trident is in flight / was swapped away
+			return null;
+		}
+		Ballistics.Solution sol = Ballistics.lead(s.eye().add(0, -0.1, 0), ticks -> {
+			Vec3d p = tracker.predict(ticks);
+			return p == null ? t.pos() : p;
+		}, t.eyeHeight() * 0.7, Ballistics.Projectile.trident(), 80);
+		if (sol == null) {
+			using = null;
+			return null;
+		}
+		b.rotation = new Rotation(sol.yaw(), sol.pitch());
+		double err = Math.hypot(Angles.wrap(sol.yaw() - s.yaw()), sol.pitch() - s.pitch());
+		if (using != ItemRole.TRIDENT) {
+			using = ItemRole.TRIDENT;
+			useStarted = tick;
+		}
+		boolean charged = s.usingItem() && s.useTicks() >= TRIDENT_THROW_TICKS;
+		b.holdUse = inHand && !(charged && err < 1.5 && tracker.uncertainty(sol.flightTicks()) < 2.5);
+		if (charged && !b.holdUse) {
+			tridentThrows++;
+			log.add(tick, DecisionLog.Kind.ACTION, "throw trident (Loyalty)", String.format(java.util.Locale.ROOT,
+					"%.0fm, flight=%dt err=%.1f° unc=%.1fm (estimate)", t.pos().distanceTo(s.pos()), sol.flightTicks(), err,
+					tracker.uncertainty(sol.flightTicks())), Double.NaN);
+			using = null;
+		}
+		b.label(String.format(java.util.Locale.ROOT, "trident throw at %s (%.0fm, lead %dt, estimate)", t.name(),
+				t.pos().distanceTo(s.pos()), sol.flightTicks()));
+		return new Object[] {null, ItemRole.TRIDENT};
 	}
 
 	private Object[] ranged(Snapshot snap, EntityView t, ControlIntent.Builder b) {
@@ -1650,7 +1743,8 @@ public final class Agent {
 		metricsInWeb = self.inWeb();
 		// Dangerous fall: to the clutch use, or to the decision to smash instead.
 		if (sit.dangerousFall() && !metricsFall) metrics.trigger("dangerous-fall", tick);
-		if (metrics.open("dangerous-fall") && (out.useOnce() || lastMaceSmash != null)) metrics.respond("dangerous-fall", tick);
+		if (metrics.open("dangerous-fall") && (out.useOnce() || lastMaceSmash != null
+				|| (out.useOnBlock() != null && out.label().equals("recover: cobweb clutch")))) metrics.respond("dangerous-fall", tick);
 		if ((self.onGround() || self.inWater()) && metrics.open("dangerous-fall")) metrics.lapse("dangerous-fall");
 		metricsFall = sit.dangerousFall();
 		// Hostile fluid: from the scan that noticed it to the drain use.
@@ -1968,18 +2062,65 @@ public final class Agent {
 		return new Object[] {null, ItemRole.ENDER_PEARL};
 	}
 
+	/** Height of the ground below and the block the fall would end on, for {@link FallClutch}. */
+	private FallClutch.Inputs fallInputs(Snapshot snap) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		double ground = s.onGround() ? s.pos().y() : w.groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 40);
+		BlockTraits landing = null;
+		if (!Double.isNaN(ground)) {
+			int x = (int) Math.floor(s.pos().x()), z = (int) Math.floor(s.pos().z()), gy = (int) Math.floor(ground);
+			BlockTraits above = w.traitsAt(x, gy, z); // water or a web resting on the ground takes the fall
+			landing = above.water() || above.negatesFallDamage() ? above : w.traitsAt(x, gy - 1, z);
+		}
+		return new FallClutch.Inputs(s.onGround(), s.inWater(), s.gliding(), s.fallDistance(), s.velocity().y(),
+				Double.isNaN(ground) ? Double.NaN : s.pos().y() - ground, landing, config.allowWater,
+				hasRole(s, ItemRole.WATER_BUCKET), PlacementTactics.waterEvaporates(snap),
+				config.allowWebs && config.allowBlockPlacement, hasRole(s, ItemRole.COBWEB));
+	}
+
+	private FallClutch.Choice fallClutch(Snapshot snap) {
+		return FallClutch.choose(fallInputs(snap));
+	}
+
 	private Object[] recover(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
-		// Water-bucket clutch.
+		FallClutch.Choice clutch = fallClutch(snap);
 		boolean evaporates = PlacementTactics.waterEvaporates(snap);
 		if (!s.onGround() && s.fallDistance() > 5 && evaporates && hasRole(s, ItemRole.WATER_BUCKET)
 				&& tick - evaporationNotedTick > 100) {
 			evaporationNotedTick = tick;
 			log.add(tick, DecisionLog.Kind.INFO, "no water clutch: water evaporates here",
-					"dimension " + s.dimension() + "; the bucket would be emptied for nothing", Double.NaN);
+					"dimension " + s.dimension() + "; " + (clutch.method() == FallClutch.Method.COBWEB
+							? "using a cobweb instead" : "the bucket would be emptied for nothing"), Double.NaN);
 		}
-		if (!s.onGround() && s.fallDistance() > 5 && config.allowWater && !evaporates && hasRole(s, ItemRole.WATER_BUCKET)) {
+		if (clutch.method() == FallClutch.Method.COBWEB) {
+			double ground = w.groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 40);
+			b.rotation = new Rotation(s.yaw(), 90.0);
+			// Looking straight down, the crosshair is on the top face of the block below; placing the web on it puts
+			// the web in the air cell the fall ends in. ActionApplier only uses the item if the crosshair really is on
+			// that block; the outcome is checked when the fall ends (in a web or not, see tick()).
+			if (!Double.isNaN(ground) && s.eye().y() - ground <= FallClutch.USE_RANGE && s.pitch() > 75
+					&& ItemClassifier.roles(s.mainHand()).contains(ItemRole.COBWEB)) {
+				// Repeating the use each tick is harmless: once the web exists, the crosshair is on the web, not on
+				// the support block, so ActionApplier skips the use.
+				Pos support = new Pos((int) Math.floor(s.pos().x()), (int) Math.floor(ground) - 1, (int) Math.floor(s.pos().z()));
+				b.useOnBlock = support;
+				b.useOnFace = 1;
+				b.sneak = true; // do not open a clicked container
+				if (!placedClutchWeb) {
+					placedClutchWeb = true;
+					webClutches++;
+					log.add(tick, DecisionLog.Kind.ACTION, "cobweb clutch", String.format(java.util.Locale.ROOT,
+							"fall=%.1f, %.1f above ground, ~%d damage avoided (%s)", s.fallDistance(), s.pos().y() - ground,
+							clutch.expectedDamage(), clutch.reason()), Double.NaN);
+				}
+			}
+			b.label("recover: cobweb clutch");
+			return new Object[] {null, ItemRole.COBWEB};
+		}
+		if (clutch.method() == FallClutch.Method.WATER) {
 			double ground = w.groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 40);
 			b.rotation = new Rotation(s.yaw(), 90.0);
 			// The bucket raycasts from the eye with the block-interaction range (4.5 in vanilla): use it once the

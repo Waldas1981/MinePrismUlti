@@ -110,6 +110,18 @@ def validate(doc):
             probs.append(w + "tested-client needs implementation.gametests")
         if lvl < 3 and impl.get("code"):
             probs.append(w + "lists code below status implemented")
+        kind = t.get("kind", "technique")
+        if kind not in ("technique", "claim"):
+            probs.append(w + "kind must be technique or claim")
+        if kind == "claim":
+            if t.get("verdict") not in ("true", "false", "partly", "unverified"):
+                probs.append(w + "a claim needs verdict true/false/partly/unverified")
+            if t.get("toggle"):
+                probs.append(w + "a claim cannot have a switch")
+            if lvl >= 3:
+                probs.append(w + "a claim cannot be implemented")
+        elif t.get("verdict"):
+            probs.append(w + "only claims carry a verdict")
         if t.get("ambiguous") and len(t.get("meanings", [])) < 2:
             probs.append(w + "ambiguous needs two meanings")
         if impl.get("gametests"):
@@ -148,6 +160,8 @@ def markdown(doc):
         out += ["## " + cat, "", "| Technique | Status | Evidence / confidence | Summary |", "|---|---|---|---|"]
         for t in items:
             name = t["name"] + (" *(ambiguous)*" if t.get("ambiguous") else "")
+            if t.get("kind") == "claim":
+                name += " *(fact check: " + t["verdict"] + ")*"
             if t.get("policy", "allowed") != "allowed":
                 name += " *(" + t["policy"] + ")*"
             summ = t["summary"].replace("|", "\\|")

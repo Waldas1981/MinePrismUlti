@@ -160,6 +160,38 @@ Status legend: **[code]** = read directly in 26.3 decompiled source / javap;
 * **Spear:** `PiercingWeapon` traces with `COLLIDER`, so cobwebs (no collision) do not stop it — it hits through
   webs. Kinetic contact cooldown 10 ticks.
 
+## Falls, landing blocks, knockback, trident, spear, client input (1.2.0-beta.3) — [code, probe round 17]
+
+* **Fall damage** (`LivingEntity.calculateFallDamage`): `floor((fd + 1e-6 − safe_fall_distance) × modifier ×
+  fall_damage_multiplier)`, safe fall distance 3 by default. `Player.causeFallDamage` returns early when
+  `abilities.mayfly`. After an impulse (wind charge etc.) the effective fall distance is capped at
+  `currentImpulseImpactPos.y − y` (`isIgnoringFallDamageFromCurrentImpulse`); the impulse methods themselves were not read.
+* **Landing blocks** (`fallOn`): hay bale `causeFallDamage(fd, 0.2)`, honey block `(fd, 0.2)` (so honey **reduces**
+  by 80 %, it does not negate — `BlockKnowledge` had it wrong before beta.3), slime block `(fd, 0)` unless
+  `isSuppressingBounce` (sneaking), powder snow: no fall damage (and solid for entities with fall distance > 2.5),
+  bed: the probe query (`fallOn|bounceUp` in `BedBlock`) returned no lines, so the bed's effect is unchecked.
+* **Fall-distance resets:** water (`updateFluidInteraction`), entering a cobweb / powder snow (`makeStuckInBlock`),
+  climbables while on them (`handleOnClimbable`), riding (`rideTick`), Slow Falling / Levitation. Lava halves fall distance
+  each tick. `FALL_DAMAGE_RESETTING` = `#climbable` + sweet berry bush + cobweb; `Entity.move` clips up to 8 blocks
+  ahead of fast movement against that tag and water and resets fall distance on a hit, so a fast fall does not
+  tunnel past a web or water.
+* **Lava:** `lavaHurt` = 4.0 damage per hit and 15 s of fire, subject to the hurt cooldown (so not 4 per tick).
+* **Knockback** (`LivingEntity.knockback`): no sneak term. Airborne victims get no added vertical knockback.
+* **Trident:** base damage 8, attack speed −2.9 (1.1/s), use duration 72000, throw needs ≥ 10 ticks of use
+  (`THROW_THRESHOLD_TIME`), thrown with `spawnProjectileFromRotation(..., 0, 2.5, 1.0)`; it is not thrown when the next
+  damage would break it. Riptide only works in water or rain (`use` fails otherwise) and launches the user.
+* **Spear:** seven spears (wood … netherite) built with `Item.Properties.spear(material, …)`. Jab = `PiercingWeapon.attack`
+  (`getHitEntitiesAlong` with `ClipContext.Block.COLLIDER`, then `swingAndResetAttackStrength`). Charge =
+  `KineticWeapon.damageEntities`: damage = base + `floor(relativeSpeed × damage_multiplier)`, where relative speed
+  is the attacker's speed along the look direction minus the target's; dismount/knockback/damage each need their own
+  `Condition(max_duration_ticks, min_speed, min_relative_speed)`; contact cooldown 10 ticks. The meaning of the nine
+  numbers passed to `spear(...)` was not read, so the agent does not model the charge yet.
+* **AttackRange** component: min/max reach (default 0/3), hitbox margin 0.3, used by `isInRange`.
+* **Splash potion:** effect box = potion box inflated by (4, 2, 4) (`ThrownSplashPotion.onHitAsPotion`).
+* **Vanilla client input:** while the player is using an item, `Minecraft.handleKeybinds` drains attack clicks without
+  attacking, and `continueAttack` requires `!isUsingItem()`. Hold-attack does not repeat for items with
+  `PIERCING_WEAPON` (spears).
+
 ## Compile-time verification of the Minecraft-facing layer — [compile]
 
 Every class in `src/main/java/io/github/waldas1981/mineprism/client/` and the game test in

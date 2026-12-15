@@ -51,6 +51,11 @@ public final class AgentConfig {
 	public double maxAttacksPerSecond = 8.0;
 	/** Jump while sprinting on the tick a knockback hit arrives, facing the attacker (roughly halves knockback). */
 	public boolean useJumpReset = true;
+	/**
+	 * Throw a trident at 8–30 blocks when it has Loyalty (it flies back, so it is not lost) and no Riptide (Riptide
+	 * launches the thrower instead of throwing). Tridents without Loyalty are never thrown.
+	 */
+	public boolean useTridentThrow = true;
 	/** Probability of attempting a jump-reset on a given hit (humans miss many; 1.0 = always). */
 	public double jumpResetChance = 0.6;
 	/** After a sprint hit, step back (S-tap) instead of releasing forward (W-tap) when the opponent rushes in. */
@@ -247,6 +252,7 @@ public final class AgentConfig {
 		p.setProperty("recoverBuckets", Boolean.toString(recoverBuckets));
 		p.setProperty("drainHostileFluids", Boolean.toString(drainHostileFluids));
 		p.setProperty("useJumpReset", Boolean.toString(useJumpReset));
+		p.setProperty("useTridentThrow", Boolean.toString(useTridentThrow));
 		p.setProperty("jumpResetChance", Double.toString(jumpResetChance));
 		p.setProperty("useSTap", Boolean.toString(useSTap));
 		p.setProperty("useHitSelect", Boolean.toString(useHitSelect));
@@ -330,6 +336,7 @@ public final class AgentConfig {
 		recoverBuckets = bool(p, "recoverBuckets", recoverBuckets);
 		drainHostileFluids = bool(p, "drainHostileFluids", drainHostileFluids);
 		useJumpReset = bool(p, "useJumpReset", useJumpReset);
+		useTridentThrow = bool(p, "useTridentThrow", useTridentThrow);
 		jumpResetChance = dbl(p, "jumpResetChance", jumpResetChance);
 		useSTap = bool(p, "useSTap", useSTap);
 		useHitSelect = bool(p, "useHitSelect", useHitSelect);

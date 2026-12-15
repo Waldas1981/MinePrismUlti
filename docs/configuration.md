@@ -40,6 +40,7 @@ Melee techniques from the user's technique list, built on the 26.3 code read in 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
 | `useJumpReset` | `true` | | On the tick a knockback hit arrives (our hurt animation restarts) we jump forward while sprinting. Only when on the ground, facing the attacker within 45° and with the attacker within 6 blocks. The sprint jump adds 0.2 toward the view, so on-ground knockback of about 0.4 drops to about 0.2. It only works if the jump lands on the same server tick, which depends on latency |
+| `useTridentThrow` | `true` | Technique tab | While chasing at 8–30 blocks, throw a trident that has Loyalty and no Riptide: hold use for the 10-tick throw threshold, release on the ballistic lead. Tridents without Loyalty are never thrown (they would be lost until picked up) |
 | `jumpResetChance` | 0.6 | 0–1 | Chance of trying it on each hit; humans miss many |
 | `useSTap` | `true` | | After a sprint hit, walk backward for 2–3 ticks if the target is rushing in (closing faster than 0.12 b/t or nearer than 2.2 blocks). Otherwise W-tap for 2–4 ticks. Never steps into a hazard |
 | `useHitSelect` | `true` | | Right after taking knockback while sprinting, swing as soon as strength is above 0.9 and skip the crit wait. A full-strength sprint hit cuts our own horizontal velocity to 60 % |

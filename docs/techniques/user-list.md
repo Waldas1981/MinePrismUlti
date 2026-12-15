@@ -161,6 +161,108 @@ bridge 4-tick delay; attribute swap (exploit, out of scope); shield "stealth ner
 (webs reset fall distance, so no crit from a web fall); 2026 splash radius; lunge belongs to the spear, not the
 trident; 1.8- and Bedrock-only items.
 
+## Third list: clutches (1–95)
+
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 69, unit-tested 12, mechanic read, not built 6, client-tested 4, implemented, untested 4.*
+
+| # | Clutch | Status | Notes |
+|---|---|---|---|
+| 1 | Single block extension | not built | the agent does not place blocks to bridge or clutch yet |
+| 2 | Double block extension | not built |  |
+| 3 | Triple block extension | not built |  |
+| 4 | Quad block extension | not built |  |
+| 5 | Downward block clutch | not built |  |
+| 6 | Corner block clutch | not built |  |
+| 7 | Block reset | not built |  |
+| 8 | Moving block clutch | not built |  |
+| 9 | Jump block clutch | not built |  |
+| 10 | Sneak block clutch | not built |  |
+| 11 | Water MLG | client-tested | `water-clutch`, game test 9 (and 12: skipped in the Nether) |
+| 12 | Downward water | client-tested | same action as #11 (look down, place on the landing block) |
+| 13 | Side water | not built |  |
+| 14 | Void water | not built | no ground below = no clutch (logged as "void clutch not implemented") |
+| 15 | Water knockback cancel | not built |  |
+| 16 | Water destroys web | client-tested | `web-escape-water`, game tests 8 and 13 |
+| 17 | Water fire cancel | implemented, untested | `extinguish` |
+| 18 | Water fall + reposition | not built | the clutch water is picked up again (game test 9); repositioning is not built |
+| 19 | Cobweb fall clutch | unit-tested | `web-fall-cancel` (new in beta.3); real-client game test 12b added, waits for CI |
+| 20 | Cobweb void clutch | not built |  |
+| 21 | Cobweb + block | not built |  |
+| 22 | Cobweb + water | not built | water is preferred where it works, the web where it does not; not combined |
+| 23 | Cobweb knockback cancel | not built |  |
+| 24 | Boat fall save | mechanic read, not built | riding resets fall distance each tick (`LivingEntity.rideTick`); placing and boarding a boat mid-fall not built |
+| 25 | Boat void save | not built |  |
+| 26 | Boat + sword | not built |  |
+| 27 | Boat escape | not built |  |
+| 28 | Lava clutch without Fire Resistance | mechanic read, not built | lava halves fall distance each tick and deals 4 per hit; not built (would burn) |
+| 29 | Lava clutch with Fire Resistance | not built |  |
+| 30 | Lava void clutch | not built |  |
+| 31 | Pearl void save | not built |  |
+| 32 | Pearl fall save | mechanic read, not built | the pearl teleport resets fall distance and costs 5 fall-type damage (probe 6–9); not used as a clutch |
+| 33 | Pearl knockback save | not built |  |
+| 34 | Pearl + block | not built |  |
+| 35 | Pearl behind a wall | implemented, untested | `pearl-escape` throws to a safe landing; choosing a spot behind a wall is not specific |
+| 36 | Flash pearl | not built | timing claim unverified (`claim-flash-pearl`) |
+| 37 | Wind charge fall save | mechanic read, not built | fall damage after an impulse is capped at the impulse height (`currentImpulseImpactPos`); not built |
+| 38 | Wind charge knockback save | not built |  |
+| 39 | Wind charge void save | not built |  |
+| 40 | Wind charge + elytra | not built |  |
+| 41 | Totem at 1 HP | unit-tested | `totem-offhand` |
+| 42 | Totem / gapple swap | not built | re-totem after a pop is not separate |
+| 43 | Gapple at 1 HP | unit-tested | `gapple-timing` |
+| 44 | Splash heal at 1 HP | client-tested | `splash-heal-self`, game test 10 |
+| 45 | Shield at 1 HP | unit-tested | `shield-block` |
+| 46 | Shield + pearl | not built |  |
+| 47 | Strafe at 1 HP | implemented, untested | `strafing` |
+| 48 | S-tap at 1 HP | unit-tested | `s-tap` |
+| 49 | Axe disable at 1 HP | unit-tested | `axe-shield-disable` |
+| 50 | Crystal at 1 HP | unit-tested | `crystal-damage-simulation` (crystal kit only) |
+| 51 | Mace at 1 HP | unit-tested | `mace-smash` |
+| 52 | Bow at 1 HP | unit-tested | `bow-lead` (ranged kit only) |
+| 53 | TNT at 1 HP | not built |  |
+| 54 | Bed at 1 HP | mechanic read, not built | `bed-explosion` mechanic read; not built |
+| 55 | Cobweb at 1 HP | unit-tested | `web-offence` (only with a lava follow-up, see feature audit W) |
+| 56 | Water at 1 HP | not built |  |
+| 57 | Pearl at 1 HP | implemented, untested | `pearl-escape` |
+| 58 | Elytra at 1 HP | not built |  |
+| 59 | Boat at 1 HP | not built |  |
+| 60 | Crafting table at 1 HP | not built | the list's claim that it interrupts attacks is unverified |
+| 61 | TNT clutch | not built |  |
+| 62 | Crystal clutch | not built |  |
+| 63 | Bed clutch | not built |  |
+| 64 | TNT cart clutch | not built |  |
+| 65 | Explosion + pearl | not built |  |
+| 66 | Void: 1 block | not built |  |
+| 67 | Void: 2 blocks | not built |  |
+| 68 | Void: 3 blocks | not built |  |
+| 69 | Void: 4 blocks | not built |  |
+| 70 | Void: pearl | not built |  |
+| 71 | Void: water | not built |  |
+| 72 | Void: cobweb | not built |  |
+| 73 | Void: boat | not built |  |
+| 74 | Void: wind charge | not built |  |
+| 75 | Void: elytra | not built |  |
+| 76 | Void: hay bale | not built | hay takes 80 % off fall damage, it does not cancel it (`claim-hay-bale`) |
+| 77 | Void: ladder | mechanic read, not built | climbables reset fall distance while on them; not built |
+| 78 | KB: jump reset | unit-tested | `jump-reset` |
+| 79 | KB: S-tap | unit-tested | `s-tap` |
+| 80 | KB: sneak | not built | false as a knockback reducer (`claim-sneak-kb`) |
+| 81 | KB: cobweb | not built |  |
+| 82 | KB: water | not built |  |
+| 83 | KB: block reset | not built |  |
+| 84 | KB: pearl | not built |  |
+| 85 | KB: wind charge | not built |  |
+| 86 | KB: elytra | not built |  |
+| 87 | 1v2: isolate | not built | targeting picks one opponent; deliberate isolation not built |
+| 88 | 1v2: pearl split | not built |  |
+| 89 | 1v2: cobweb split | not built |  |
+| 90 | 1v2: TNT split | not built |  |
+| 91 | 1v2: crystal split | not built |  |
+| 92 | 1v2: elytra split | not built |  |
+| 93 | 1v2: bridge pressure | not built |  |
+| 94 | 1v2: snowball disrupt | not built |  |
+| 95 | 1v2: cornering | not built |  |
+
 <!-- ===================================================================================================== -->
 ## ✍️ Additional techniques I will provide
 

@@ -31,7 +31,7 @@ public final class ControlScreen extends Screen {
 
 	/** Which entries the catalogue tab lists. */
 	private enum Filter {
-		ALL, TESTED, UNTESTED, UNAVAILABLE, BLOCKED
+		ALL, TESTED, UNTESTED, UNAVAILABLE, BLOCKED, FACT_CHECK
 	}
 
 	private static final int CAT_ROWS = 6;
@@ -39,6 +39,8 @@ public final class ControlScreen extends Screen {
 	private static String catalogueError = "";
 	private static int catPage;
 	private static Filter catFilter = Filter.ALL;
+	/** Category shown in the Techniques tab ("" = every category). */
+	private static String catCategory = "";
 	private static String catSelected = "";
 
 	private static Tab lastTab = Tab.CONTROL;
@@ -255,6 +257,7 @@ public final class ControlScreen extends Screen {
 		slider(l, "option.mineprism.jumpResetChance", 0, 1, 0.05, cfg().jumpResetChance, v -> cfg().jumpResetChance = v,
 				"%.2f");
 		toggle(l, "option.mineprism.useSTap", cfg().useSTap, v -> cfg().useSTap = v);
+		toggle(l, "option.mineprism.useTridentThrow", cfg().useTridentThrow, v -> cfg().useTridentThrow = v);
 		toggle(l, "option.mineprism.useHitSelect", cfg().useHitSelect, v -> cfg().useHitSelect = v);
 		toggle(l, "option.mineprism.allowHalfSwing", cfg().allowHalfSwing, v -> cfg().allowHalfSwing = v);
 		toggle(l, "option.mineprism.antiMace", cfg().antiMace, v -> cfg().antiMace = v);
@@ -311,7 +314,8 @@ public final class ControlScreen extends Screen {
 		java.util.ArrayList<TechniqueCatalog.Technique> out = new java.util.ArrayList<>();
 		for (TechniqueCatalog.Technique t : c.all()) {
 			TechniqueSwitches.Shown s = TechniqueSwitches.shown(t);
-			if (catFilter == Filter.ALL || s.name().equals(catFilter.name())) out.add(t);
+			if ((catFilter == Filter.ALL || s.name().equals(catFilter.name()))
+					&& (catCategory.isEmpty() || t.category().equals(catCategory))) out.add(t);
 		}
 		return out;
 	}
@@ -354,7 +358,9 @@ public final class ControlScreen extends Screen {
 				sb.setTooltip(Tooltip.create(Component.literal(TechniqueSwitches.switchLine(t, catalogue()))));
 				addRenderableWidget(sb);
 			} else {
-				Button none = Button.builder(Component.literal("-"), b -> {
+				// "always" = working behaviour without its own switch; "-" = nothing to switch (not built, blocked,
+				// fact check). Inactive either way, so there is no dead control.
+				Button none = Button.builder(Component.literal(TechniqueSwitches.switchColumn(t, cfg())), b -> {
 				}).bounds(l.left + l.w - sw, l.y, sw, 20).build();
 				none.active = false;
 				none.setTooltip(Tooltip.create(Component.literal(TechniqueSwitches.switchLine(t, catalogue()))));
@@ -374,6 +380,14 @@ public final class ControlScreen extends Screen {
 		}).bounds(l.left + 44, l.y, 40, 20).build();
 		next.active = catPage < pages - 1;
 		addRenderableWidget(next);
+		List<String> cats = catalogue() == null ? List.of() : catalogue().categories();
+		Button catBtn = Button.builder(Component.literal("Category: " + (catCategory.isEmpty() ? "all" : catCategory)), b -> {
+			int i = cats.indexOf(catCategory);
+			catCategory = i + 1 >= cats.size() ? "" : cats.get(i + 1);
+			catPage = 0;
+			rebuildWidgets();
+		}).bounds(l.left + l.w - 170, l.y, 170, 20).build();
+		addRenderableWidget(catBtn);
 		catPageLabel = (catPage + 1) + "/" + pages + " (" + list.size() + " entries)";
 		catPageLabelX = l.left + 90;
 		catPageLabelY = l.y + 6;

@@ -453,6 +453,39 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 				step("12 Nether fall: bucket kept, health " + mc.player.getHealth());
 				ctl().stop("scenario done");
 			});
+			step("12b Nether: cobweb clutch: begin");
+			// 12b. Same place, now with cobwebs too: water would evaporate, so the agent places a web on the landing
+			// block; entering the web resets the fall distance (Entity.makeStuckInBlock), so no fall damage.
+			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 100 -4 4 120 4 minecraft:air");
+			sp.getServer().runCommand("clear @a");
+			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+			sp.getServer().runCommand("give @a minecraft:cobweb 4");
+			sp.getServer().runCommand("give @a minecraft:water_bucket");
+			context.waitTicks(10);
+			context.runOnClient(mc -> check(ctl().start(mc) == null, "start for the cobweb clutch failed"));
+			context.waitTicks(2);
+			sp.getServer().runCommand("execute in minecraft:the_nether run tp @a 0.5 116 0.5 0 0");
+			context.waitFor(mc -> mc.player.getY() > 112, 100);
+			float[] hpBefore = new float[1];
+			context.runOnClient(mc -> {
+				fallStart[0] = ctl().tick();
+				hpBefore[0] = mc.player.getHealth();
+			});
+			context.waitFor(mc -> ctl().agent().webClutchesLanded() >= 1 || (mc.player.getY() < 102 && mc.player.onGround())
+					|| ctl().tick() - fallStart[0] > 160, 260);
+			context.waitTicks(3);
+			context.runOnClient(mc -> {
+				boolean inWebBlock = mc.level.getBlockState(mc.player.blockPosition()).is(Blocks.COBWEB);
+				step("12b Nether web clutch: landed in web=" + ctl().agent().webClutchesLanded() + " web block at feet="
+						+ inWebBlock + " health " + hpBefore[0] + " -> " + mc.player.getHealth() + " cobwebs left "
+						+ mc.player.getInventory().countItem(Items.COBWEB) + "; " + logLine("cobweb clutch"));
+				check(ctl().agent().webClutchesLanded() >= 1, "the agent did not end the fall in its web");
+				check(mc.player.getHealth() >= hpBefore[0] - 0.01f, "web clutch failed: took fall damage, health "
+						+ hpBefore[0] + " -> " + mc.player.getHealth());
+				check(mc.player.getInventory().countItem(Items.WATER_BUCKET) == 1, "water bucket emptied in the Nether");
+				ctl().stop("scenario done");
+			});
+			sp.getServer().runCommand("execute in minecraft:the_nether run fill -4 100 -4 4 120 4 minecraft:air");
 			sp.getServer().runCommand("execute in minecraft:the_nether run forceload remove all");
 			sp.getServer().runCommand("execute in minecraft:overworld run tp @a 0.5 100 0.5 0 0");
 			context.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.OVERWORLD, 200);
