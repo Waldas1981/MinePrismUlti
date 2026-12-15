@@ -796,7 +796,9 @@ public final class Agent {
 
 	private ItemRole bestMeleeRole(SelfView s) {
 		if (kit == KitMode.MACE && hasRole(s, ItemRole.MACE)) return ItemRole.MACE;
-		if (kit == KitMode.AXE_SHIELD && hasRole(s, ItemRole.AXE)) return ItemRole.AXE;
+		// Audit F1: the axe is the main weapon only without a sword. With both, MELEE scoring picks the sword (higher
+		// sustained DPS) and prefers the axe by itself while the opponent blocks; ShieldBreaker handles the disable.
+		if (kit == KitMode.AXE_SHIELD && hasRole(s, ItemRole.AXE) && !hasRole(s, ItemRole.SWORD)) return ItemRole.AXE;
 		return ItemRole.MELEE;
 	}
 
