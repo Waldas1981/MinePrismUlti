@@ -271,6 +271,30 @@ public final class PlacementTactics {
 		return p;
 	}
 
+	/** Effective health at or below which {@link #waterDefence} is used. */
+	public static final double WATER_DEFENCE_HEALTH = 6.0;
+
+	/**
+	 * Water at 1 HP (user clutch list #56): at critical health with the opponent within 3.5 blocks, empty a water
+	 * bucket at our feet. In 26.3 a critical hit needs the attacker out of water ({@code Player#canCriticalAttack}
+	 * checks {@code isInWater}), and the flow pushes and slows whoever stands in it, so the next hits are plain hits
+	 * while we heal or get away. Kept (not picked up) while the opponent is near; once per 10 s.
+	 */
+	public Plan waterDefence(Snapshot snap, EntityView t, long tick) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (t == null || !config.allowWater || !config.allowBlockPlacement || waterEvaporates(snap)) return null;
+		if (s.effectiveHealth() > WATER_DEFENCE_HEALTH || !s.onGround() || s.inWater() || s.inLava() || s.inWeb()) return null;
+		if (!has(s, ItemRole.WATER_BUCKET) || sources.pendingAny() || sources.placedWithin(Kind.WATER, tick, 200) > 0) return null;
+		if (t.pos().distanceTo(s.pos()) > 3.5) return null;
+		Pos feet = Pos.of(s.pos());
+		for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 1, 0}}) {
+			if (w.traitsAt(feet.x() + d[0], feet.y() + d[1], feet.z() + d[2]).lava()) return null;
+		}
+		return place(snap, List.of(feet), true, true, ItemRole.WATER_BUCKET, Kind.WATER, "crit denial water", 400,
+				"low health: water at feet (no crits in water)");
+	}
+
 	// ------------------------------------------------------------------ recovery
 
 	/**
@@ -290,6 +314,8 @@ public final class PlacementTactics {
 				if (s.inWeb()) continue;
 				if (e.purpose.startsWith("fall") && !s.onGround()) continue;
 				if (e.purpose.startsWith("extinguish") && s.onFire() && e.age(tick) < 40) continue;
+				if (e.purpose.startsWith("crit denial") && e.age(tick) < 200 && t != null
+						&& t.pos().horizontalDistanceTo(cell) < 6) continue;
 			} else {
 				double selfDist = Math.max(Math.abs(Math.floor(s.pos().x()) - e.pos.x()), Math.abs(Math.floor(s.pos().z()) - e.pos.z()));
 				boolean urgent = selfDist <= 2;

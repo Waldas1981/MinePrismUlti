@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 42, not built 28, client-tested 14, not possible 10, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 44, not built 26, client-tested 14, not possible 10, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -199,7 +199,7 @@ trident; 1.8- and Bedrock-only items.
 | 30 | Lava void clutch | not possible | lava needs a block to be placed on |
 | 31 | Pearl void save | unit-tested | `useFallSaves`: over the void, an ender pearl is thrown onto the nearest land it can reach (`FallSaveTest#pearlShotFindsAnIslandAcrossTheVoid`, `voidNeedsElytraOrAPearlOntoLand`) |
 | 32 | Pearl fall save | client-tested | `useFallSaves`: with nothing better, a pearl straight down: 5 damage instead of 15 (`FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse`; real client game test 19d: health lost 5) |
-| 33 | Pearl knockback save | not built |  |
+| 33 | Pearl knockback save | unit-tested (game test 19h measures it) | knocked off over the void (falling, nothing within 40 blocks below) with pearls: one is thrown back onto the land as soon as the fall starts, lobbing up to -88 degrees once below the platform. The shot is accepted only if the point vanilla teleports to (the pearl's position at the start of the tick it hits) has ground under the whole player box (`FallSaveTest#agentKnockedIntoTheVoidPearlsBackOntoTheLand`, `voidPearlStartsAsSoonAsTheFallDoes`). Game test 19h run 1 (old model): the pearl clipped the platform's side and the player was put back beside the edge |
 | 34 | Pearl + block | not built |  |
 | 35 | Pearl behind a wall | unit-tested (not wall-specific) | `pearl-escape` throws away from the threat onto safe ground within 6 blocks of height (`ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat`); it does not look for a spot behind a wall |
 | 36 | Flash pearl | not built | timing claim unverified (`claim-flash-pearl`) |
@@ -222,7 +222,7 @@ trident; 1.8- and Bedrock-only items.
 | 53 | TNT at 1 HP | not built |  |
 | 54 | Bed at 1 HP | unit-tested | `useBedBombs`: bed bomb where beds explode, only when the explosion model says it is worth it (`UtilityTacticsTest#agentPlacesABedNextToTheFoeThenClicksItInTheNether`); not special-cased for 1 HP |
 | 55 | Cobweb at 1 HP | unit-tested | `web-offence` (only with a lava follow-up, see feature audit W) |
-| 56 | Water at 1 HP | not built |  |
+| 56 | Water at 1 HP | unit-tested | `water-crit-denial` (`allowWater`): at 6 health or less with the opponent within 3.5 blocks, water at our feet; no crits while they stand in it (`ImplementedTechniquesTest#atLowHealthWaterGoesDownAtTheFeetWithTheOpponentClose`) |
 | 57 | Pearl at 1 HP | unit-tested | `pearl-escape`: at 3 health with the opponent 3 blocks away, pearl thrown away from them (`ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat`) |
 | 58 | Elytra at 1 HP | unit-tested | the elytra save opens the glide when falling (`useFallSaves`, `FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`); flying away to escape at 1 HP is not built |
 | 59 | Boat at 1 HP | not built |  |

@@ -560,10 +560,12 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
 
 ## 3k. Unreleased (1.2.0-beta.4 work): fall saves, utility tactics, knockback cancel, 1v2
 
-- **Unit tests: 250, 0 failures** (sandbox, and CI for `62fbe74`: `JUnit: tests=250 failures=0 errors=0 skipped=0`). New classes: `FallSaveTest` (16), `UtilityTacticsTest` (11),
+- **Unit tests: 263, 0 failures** (sandbox; CI for `62fbe74`: 250, for `af31269`: 262, all passing). Also new:
+  `ImplementedTechniquesTest` (pre-fight buffs, crossbow, pearl escape, extinguish, strafing, re-totem after a pop,
+  water at low health) and the 1v2 cobweb split. New classes: `FallSaveTest` (16), `UtilityTacticsTest` (11),
   `KnockbackCancelTest` (6), `OutnumberedTest` (5). Duel simulation unchanged at 89-7-0 (96 matches).
-- **Real client, new scenario 19 (fall saves, `MINEPRISM_GAMETEST_PASSED all 26 scenarios`).** 19a and 19b are
-  asserted; 19c–g are report-only (they print a RESULT line and do not fail the run). Health is measured as the
+- **Real client, new scenario 19 (fall saves, `MINEPRISM_GAMETEST_PASSED all 26 scenarios`, 27 with 19h).** 19a and 19b are
+  asserted; 19c–h are report-only (they print a RESULT line and do not fail the run). Health is measured as the
   lowest value seen, so natural regeneration does not hide damage.
 
 | Run | 19a hay | 19b slime | 19c ladder | 19d pearl down | 19e wind charge | 19f boat | 19g elytra |
@@ -581,6 +583,19 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
     that leave that time (`FallSave.boatInTime`, about 11 blocks or less). Run 2 showed that the save also started
     too late (at 5.7 blocks fallen, with the view still 46° above straight down at the ground). Saves now start
     as soon as the landing is predicted to cost 2 or more health, not only after 5 blocks. Run 3: 0 damage.
+- **19h, pearl knockback save (report-only, added in `af31269`).** The 12c hit off a 4x3 sky platform with only
+  ender pearls and 50 blocks of air below (Resistance V so a miss is harmless).
+  - Run 1 (`af31269`): **not saved.** The pearl was thrown 1.9 blocks into the fall, at pitch 4, from a solution
+    computed up to 2 ticks earlier. It clipped the platform's side, and the player was put back at the throw point
+    beside the edge. This showed that vanilla teleports to the pearl's position at the start of the tick it hits,
+    not to the hit point.
+  - Fixed:
+    - A shot only counts when that point has ground under the whole player box, preferring 0.8 blocks inside.
+    - The solution is recomputed every tick of the save, from 0.1 below the eye (the vanilla spawn point).
+    - The save starts as soon as the fall over the void starts.
+    - Lobs up to -88 degrees are searched, with a 1-degree aim tolerance for steep lobs.
+  - Unit test `agentKnockedIntoTheVoidPearlsBackOntoTheLand` now flies the pearl actually thrown and checks the
+    teleport point.
 - **Not tested in the client:** knockback cancel (cobweb/water in the knockback path), the 1v2 behaviour (focus,
   line-up, snowballs at the second, escape when critical), bed bombs, rod, snowballs, double-handing and crit spam.
   These are unit-tested only.

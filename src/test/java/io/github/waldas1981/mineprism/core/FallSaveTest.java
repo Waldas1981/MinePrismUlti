@@ -166,6 +166,26 @@ public class FallSaveTest {
 			if (in.useOnce() && sb.inv.get(sb.selected).id().equals("minecraft:ender_pearl")) {
 				// Yaw 90 = facing -x (west), toward the platform.
 				assertTrue("thrown back west at the platform: yaw " + sb.yaw, Math.abs(Angles.wrap(sb.yaw - 90)) < 25);
+				// Fly the pearl actually thrown (this tick's view, plus our motion) and check where vanilla would put
+				// us: the pearl's position at the start of the tick it hits.
+				// The client applies this tick's rotation before the use.
+				double ty = in.rotation() != null ? in.rotation().yaw() : sb.yaw, tp = in.rotation() != null ? in.rotation().pitch() : sb.pitch;
+				Vec3d pv = io.github.waldas1981.mineprism.core.combat.Ballistics.direction(ty, tp).scale(1.5)
+						.add(new Vec3d(vx, vy, 0));
+				Vec3d pp = new Vec3d(x, y + 1.62 - 0.1, 0.5);
+				Pos land = null;
+				for (int k = 0; k < 80 && land == null; k++) {
+					Vec3d nx = pp.add(pv);
+					if (w.traitsAt((int) Math.floor(nx.x()), (int) Math.floor(nx.y()), (int) Math.floor(nx.z())).collision() > 0) {
+						land = FallSave.landingUnder(w, pp);
+						assertNotNull("the pearl hits at " + nx + " but the teleport point " + pp + " is not over land", land);
+						break;
+					}
+					pp = nx;
+					pv = new Vec3d(pv.x() * 0.99, pv.y() * 0.99 - 0.03, pv.z() * 0.99);
+				}
+				assertNotNull("the pearl came down on the platform", land);
+				assertTrue("on the platform: " + land, land.x() <= 0 && land.y() == 64);
 				thrown = true;
 			}
 			if (in.rotation() != null) {
@@ -181,10 +201,13 @@ public class FallSaveTest {
 		assertTrue(log.recent(512).stream().anyMatch(e -> e.summary().equals("fall save: pearl to land")));
 	}
 
-	/** A jump while bridging over the void (fall distance up to 1.25) never throws a pearl. */
+	/** Over the void the pearl goes as soon as the fall starts; still rising (the hit's lift) it waits. */
 	@Test
-	public void aBridgingJumpOverTheVoidIsNotAPearlSave() {
-		FallSave.Inputs jump = new FallSave.Inputs(false, false, false, false, false, false, 1.2, -0.4, Double.NaN, null, 20,
+	public void voidPearlStartsAsSoonAsTheFallDoes() {
+		FallSave.Inputs rising = new FallSave.Inputs(false, false, false, false, false, false, 0, 0.2, Double.NaN, null, 20,
+				null, false, false, false, false, true, true);
+		assertEquals(Method.NONE, FallSave.choose(rising).method());
+		FallSave.Inputs jump = new FallSave.Inputs(false, false, false, false, false, false, 0.2, -0.1, Double.NaN, null, 20,
 				null, false, false, false, false, true, true);
 		assertEquals(Method.NONE, FallSave.choose(jump).method());
 		FallSave.Inputs knocked = new FallSave.Inputs(false, false, false, false, false, false, 1.8, -0.5, Double.NaN, null, 20,

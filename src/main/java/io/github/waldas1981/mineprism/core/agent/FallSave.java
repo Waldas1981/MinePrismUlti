@@ -183,9 +183,10 @@ public final class FallSave {
 		boolean early = !voidBelow && in.velocityY() < -0.3
 				&& FallClutch.predictedDamage(in.fallDistance(), in.heightAboveGround(), in.landing()) >= 2; // 1 heart or more
 		// Over the void there is no landing to wait for: a pearl back onto land has to go while the land is still
-		// within reach of a throw (players pearl as soon as they are knocked off). 1.5 blocks: below a jump's apex
-		// (1.25), so ordinary jumps while bridging over the void never trigger it.
-		boolean voidFalling = voidBelow && in.velocityY() < -0.1 && in.fallDistance() > 1.5;
+		// within reach of a throw (players pearl as soon as they are knocked off: game test 19h run 1 decided at 1.9
+		// blocks and the platform was out of reach two ticks later). Jumps while bridging do not count: the bridge
+		// block is under the player, so the column is not void.
+		boolean voidFalling = voidBelow && in.velocityY() < 0 && in.fallDistance() > 0.3;
 		if (!early && !voidFalling && (in.fallDistance() <= FallClutch.MIN_FALL || in.velocityY() >= -0.6))
 			return Choice.NONE;
 		if (voidBelow) {
@@ -293,6 +294,27 @@ public final class FallSave {
 	 * {@code radius} blocks, nearest first. The flight is simulated tick by tick; a shot whose path enters a solid
 	 * block before the target is rejected.
 	 */
+	/**
+	 * Where a pearl teleport to {@code at} ends: the ground within 3 blocks below, under the centre and all four
+	 * corners of the player box (so it does not slide off an edge); null if any of them is over air or a hazard.
+	 */
+	public static Pos landingUnder(WorldView w, Vec3d at) {
+		return landingUnder(w, at, 0.3);
+	}
+
+	/** {@link #landingUnder(WorldView, Vec3d)} with ground required {@code margin} blocks around the point. */
+	public static Pos landingUnder(WorldView w, Vec3d at, double margin) {
+		double g = w.groundBelow(at.x(), at.y(), at.z(), 3);
+		if (Double.isNaN(g)) return null;
+		for (double[] d : new double[][] {{margin, margin}, {margin, -margin}, {-margin, margin}, {-margin, -margin}}) {
+			double c = w.groundBelow(at.x() + d[0], at.y(), at.z() + d[1], 3);
+			if (Double.isNaN(c) || Math.abs(c - g) > 1) return null;
+		}
+		int x = (int) Math.floor(at.x()), z = (int) Math.floor(at.z()), y = (int) Math.floor(g);
+		if (w.traitsAt(x, y - 1, z).hazardous()) return null;
+		return new Pos(x, y, z);
+	}
+
 	public static PearlShot pearlToLand(WorldView w, Vec3d eye, Vec3d vel, int radius, int depth) {
 		Ballistics.Projectile p = Ballistics.Projectile.pearl();
 		int ex = (int) Math.floor(eye.x()), ey = (int) Math.floor(eye.y()), ez = (int) Math.floor(eye.z());
@@ -312,23 +334,34 @@ public final class FallSave {
 		}
 		tops.sort(java.util.Comparator.comparingDouble(t -> Math.hypot(t.x() + 0.5 - eye.x(), t.z() + 0.5 - eye.z())
 				+ Math.abs(t.y() - eye.y()) * 0.3));
-		// For each candidate (nearest first) the quickest pitch that lands on its top; a lob up to -80 degrees brings
+		// For each candidate (nearest first) the quickest pitch that lands on its top; a lob up to -88 degrees brings
 		// the pearl back onto a platform the thrower has already fallen below.
 		int tried = 0;
 		for (Pos t : tops) {
 			if (++tried > 40) break;
 			double yaw = Math.toDegrees(Math.atan2(-(t.x() + 0.5 - eye.x()), t.z() + 0.5 - eye.z()));
 			PearlShot best = null;
-			for (int pitch = -80; pitch <= 70; pitch += 2) {
+			boolean bestSafe = false;
+			for (int pitch = -88; pitch <= 70; pitch += 2) {
 				Vec3d v = Ballistics.direction(yaw, pitch).scale(p.speed()).add(vel);
 				Vec3d pos = eye;
-				for (int tick = 1; tick <= 60; tick++) {
+				for (int tick = 1; tick <= 80; tick++) {
 					Vec3d next = pos.add(v);
 					int bx = (int) Math.floor(next.x()), by = (int) Math.floor(next.y()), bz = (int) Math.floor(next.z());
 					if (w.traitsAt(bx, by, bz).collision() > 0) {
-						// Hit something: good only if it is the target block's top (from above).
-						if (bx == t.x() && bz == t.z() && by == t.y() - 1 && v.y() < 0
-								&& (best == null || tick < best.ticks())) best = new PearlShot(yaw, pitch, t, tick);
+						// Hit something. Vanilla teleports to where the pearl was at the start of that tick (the hit is
+						// handled before the move), not to the hit point: game test 19h run 1 clipped the platform's side
+						// and put the player back beside the edge. Good only if that point has ground under the whole
+						// player box, close below.
+						// Prefer a point 0.8 inside the land (a degree of aim error still lands), then the quickest.
+						Pos land = landingUnder(w, pos);
+						if (land != null && v.y() < 0) {
+							boolean safe = landingUnder(w, pos, 0.8) != null;
+							if (best == null || safe && !bestSafe || safe == bestSafe && tick < best.ticks()) {
+								best = new PearlShot(yaw, pitch, land, tick);
+								bestSafe = safe;
+							}
+						}
 						break;
 					}
 					if (next.y() < t.y() - 3 && v.y() < 0) break;

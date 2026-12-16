@@ -519,6 +519,7 @@ public final class Agent {
 		m.put("1v2 line-ups", (long) lineUps);
 		m.put("1v2 snowballs at the second", (long) disruptThrows);
 		m.put("1v2 cobweb splits", (long) webSplits);
+		m.put("low-health water", (long) waterDefences);
 		m.put("fall saves ended", (long) fallSavesLanded);
 		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
 		m.put("goal switches", (long) goalSwitches);
@@ -542,11 +543,11 @@ public final class Agent {
 
 	/**
 	 * Beds placed / bed bombs detonated / rod casts / rod reels / snowballs / double-hand starts / crit-spam jumps /
-	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent / 1v2 cobweb splits.
+	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent / 1v2 cobweb splits / low-health water.
 	 */
 	public int[] utilityCounts() {
 		return new int[] {bedsPlaced, bedBombs, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps, windLaunches,
-				kbCancels, lineUps, disruptThrows, webSplits};
+				kbCancels, lineUps, disruptThrows, webSplits, waterDefences};
 	}
 
 	/** Loyalty-trident throws released this session. */
@@ -2105,6 +2106,8 @@ public final class Agent {
 	private CobwebEscape.Option lastWebChoice;
 	private long lastWebSkipLog = Long.MIN_VALUE / 2;
 	private long lastWebSplitTick = Long.MIN_VALUE / 2;
+	private long lastWaterDefenceTick = Long.MIN_VALUE / 2;
+	private int waterDefences;
 	private int webSplits;
 	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
 
@@ -2126,6 +2129,16 @@ public final class Agent {
 			}
 		}
 		if (p == null && s.onFire() && g != Goal.HEAL) p = placement.extinguish(snap, tick);
+		if (p == null && t != null && (g == Goal.HEAL || g == Goal.ESCAPE || g == Goal.DEFEND || g == Goal.ENGAGE)) {
+			p = placement.waterDefence(snap, t, tick);
+			if (p != null && tick - lastWaterDefenceTick > 100) {
+				waterDefences++;
+				log.add(tick, DecisionLog.Kind.ACTION, "low health: water at feet", String.format(java.util.Locale.ROOT,
+						"health %.1f, %s %.1fm away; no crits while they stand in water", s.effectiveHealth(), t.name(),
+						t.pos().distanceTo(s.pos())), Double.NaN);
+			}
+			if (p != null) lastWaterDefenceTick = tick;
+		}
 		if (p != null) return p;
 		boolean threat = t != null && sit.distance() < 2.5 && sit.targetAttackingUs();
 		if (g != Goal.RECOVER && g != Goal.ESCAPE && g != Goal.HEAL && g != Goal.DEFEND && !threat) {
@@ -2683,9 +2696,11 @@ public final class Agent {
 		boolean wind = readyInHotbar(s, ItemRole.WIND_CHARGE, "minecraft:wind_charge");
 		boolean pearlToLand = false;
 		if (Double.isNaN(h) && pearl && !s.onGround()) {
-			if (tick - savePearlShotTick >= 3) {
+			// Every tick while the save is on (a solution from 2 ticks ago misses at these speeds), else every 3.
+			if (tick - savePearlShotTick >= 3 || saveActive == FallSave.Method.PEARL_TO_LAND) {
 				savePearlShotTick = tick;
-				savePearlShot = FallSave.pearlToLand(w, s.eye(), s.velocity(), 14, 30);
+				// Vanilla spawns the pearl 0.1 below the eye.
+				savePearlShot = FallSave.pearlToLand(w, s.eye().add(0, -0.1, 0), s.velocity(), 14, 30);
 			}
 			pearlToLand = savePearlShot != null;
 		}
@@ -2848,8 +2863,10 @@ public final class Agent {
 				if (shot != null) {
 					b.rotation = new Rotation(shot.yaw(), shot.pitch());
 					this.aim.setGainForNextStep(EDGE_AIM_GAIN);
-					if (held.contains(ItemRole.ENDER_PEARL) && Math.abs(Angles.wrap(s.yaw() - shot.yaw())) < 3
-							&& Math.abs(s.pitch() - shot.pitch()) < 3) {
+					// A steep lob spends 40+ ticks in the air: 1 degree moves its landing by about a block.
+					double tol = shot.pitch() < -60 ? 1.0 : 3.0;
+					if (held.contains(ItemRole.ENDER_PEARL) && Math.abs(Angles.wrap(s.yaw() - shot.yaw())) < tol
+							&& Math.abs(s.pitch() - shot.pitch()) < tol) {
 						b.useOnce = true;
 					}
 				}

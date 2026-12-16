@@ -2863,6 +2863,68 @@
    "noComboReason": ""
   },
   {
+   "id": "water-crit-denial",
+   "name": "Water at low health (deny crits)",
+   "aliases": [
+    "water at 1 hp",
+    "bucket defence",
+    "crit denial water"
+   ],
+   "category": "fluids",
+   "kits": [
+    "any"
+   ],
+   "summary": "At critical health with the opponent close, empty a water bucket at your feet: a player standing in water cannot land critical hits, and the flow pushes and slows them, buying time to heal or escape.",
+   "prerequisites": [
+    "water bucket",
+    "allowWater and allowBlockPlacement",
+    "effective health 6 or less",
+    "opponent within 3.5 blocks",
+    "on the ground, not where water evaporates"
+   ],
+   "steps": [
+    "select the bucket and look down",
+    "empty it on the block under the feet",
+    "keep the source while the opponent is near (no pickup for 10 s)",
+    "pick it up again afterwards"
+   ],
+   "timing": "once per 10 s, during HEAL / ESCAPE / DEFEND / ENGAGE",
+   "version": "26.3",
+   "benefits": "the next hits are plain hits (no x1.5)",
+   "risks": "two hotbar swaps; our own crits are lost too while in water",
+   "counters": [
+    "opponent steps out of the water",
+    "opponent drains it with a bucket"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "probe:8",
+    "https://minecraft.wiki/w/Damage#Critical_hit"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.PlacementTactics#waterDefence",
+     "core.agent.Agent#reflexPlan"
+    ],
+    "tests": [
+     "core.ImplementedTechniquesTest#atLowHealthWaterGoesDownAtTheFeetWithTheOpponentClose"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "The no-crit-in-water rule is the critical-hit entry's condition (Player#canCriticalAttack checks isInWater).",
+   "combos": [
+    "water at feet -> golden apple / splash heal",
+    "water at feet -> pearl-escape"
+   ],
+   "toggle": "allowWater",
+   "noComboReason": ""
+  },
+  {
    "id": "hazard-aware-pathing",
    "name": "Hazard-aware pathing",
    "aliases": [],

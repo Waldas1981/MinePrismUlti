@@ -226,4 +226,27 @@ public class ImplementedTechniquesTest {
 		assertTrue("re-totem within 5 ticks of the pop, was " + swapAt[0], swapAt[0] > 0 && swapAt[0] <= 5);
 		assertTrue("then a gapple", gappleAt[0] > 0);
 	}
+
+	/** Water at 1 HP (#56): critical health, opponent close: water at our feet (no crits for them while in it). */
+	@Test
+	public void atLowHealthWaterGoesDownAtTheFeetWithTheOpponentClose() {
+		assertTrue("4 health, opponent 2.5 blocks away", waterDefenceRun(4, true));
+		assertFalse("full health: no", waterDefenceRun(20, true));
+		assertFalse("allowWater off: no", waterDefenceRun(4, false));
+	}
+
+	static boolean waterDefenceRun(double health, boolean allowWater) {
+		DecisionLog log = new DecisionLog(512);
+		AgentConfig c = config();
+		c.allowWater = allowWater;
+		Agent a = new Agent(c, log);
+		a.start(0, 57);
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6)).slot(2, Fixtures.WATER_BUCKET);
+		sb.health = health;
+		EntityView foe = Fixtures.player(2, "Foe", new Vec3d(0.5, 64, 3.0), 20);
+		boolean placed = run(a, new Fixtures.FakeWorld(), sb, 40, k -> new EntityView[] {foe},
+				(in, b) -> held(b).equals("minecraft:water_bucket") && (in.useOnce() || in.useOnBlock() != null));
+		if (placed) assertTrue(logged(log, "low health: water at feet"));
+		return placed;
+	}
 }

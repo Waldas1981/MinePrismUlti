@@ -12,9 +12,9 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | researched | 18 |
 | mechanic-verified | 5 |
 | implemented | 0 |
-| tested-unit | 54 |
+| tested-unit | 55 |
 | tested-client | 12 |
-| **total** | **97** |
+| **total** | **98** |
 
 ## sword-melee
 
@@ -172,6 +172,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. <br>Combos: falling dangerously -> water below -> pick up <br>Switch: `allowWater` |
 | Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. <br>Combos: they are slowed -> lava near them -> retrieve bucket later <br>Switch: `offensiveLava` |
 | Extinguish with water | tested-unit | code / medium | Water at the feet while burning. — Not tested yet. <br>Combos: on fire -> water -> pick up |
+| Water at low health (deny crits) | tested-unit | code / medium | At critical health with the opponent close, empty a water bucket at your feet: a player standing in water cannot land critical hits, and the flow pushes and slows them, buying time to heal or escape. — The no-crit-in-water rule is the critical-hit entry's condition (Player#canCriticalAttack checks isInWater). <br>Combos: water at feet -> golden apple / splash heal; water at feet -> pearl-escape <br>Switch: `allowWater` |
 | Claim: lava deals 4 damage per tick *(fact check: partly)* | researched | code / high | Partly. Entity.lavaHurt deals 4.0 lava damage per hit and sets fire for 15 s, but LivingEntity's hurt cooldown limits how often a hit lands, so it is not 4 per tick. Lava also halves fall distance each tick. |
 
 ## movement-bridging
