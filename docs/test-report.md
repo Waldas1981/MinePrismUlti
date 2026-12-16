@@ -609,6 +609,24 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
   line-up, snowballs at the second, escape when critical), bed bombs, rod, snowballs, double-handing and crit spam.
   These are unit-tested only.
 
+## 3l. 1.2.0-beta.5 (pre-release): risk gate, death autopsy
+
+Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismUlti/releases/tag/v1.2.0-beta.5>
+(tag on `bec196b`). Build run 49861762855 was green there: `JUnit: tests=272 failures=0 errors=0 skipped=0`,
+`MINEPRISM_GAMETEST_PASSED all 27 scenarios`. The first attempt of release workflow run 49862945911 failed in
+`./gradlew build`. The raw log could not be downloaded from the sandbox. The same commit had just built and tested
+green, and the release workflow has no retry for dependency downloads, so the likely cause is a Maven HTTP 429. A
+re-run of the failed job succeeded. Asset `mineprism-ulti-1.2.0-beta.5.jar`, 550,138 bytes, sha256
+`92e47ca5b7c7c0ec16abb4652be31ca895da5cda6f657ec540014d7578565d71`.
+
+- **Unit tests: 272, 0 failures.** New: `RiskGateTest` (8). It covers even fights, holding off a lethal fight while
+  there is an exit, preparing a totem or golden apple in time, enemy versus own crystals, stacked risks, death
+  classification, death lessons, and an agent-level hold-off with an autopsy that survives a restart.
+  Duel simulation unchanged at 89-7-0 (96 matches).
+- **Real client:** there is no new scenario. The 27 existing scenarios pass with the gate on. Neither the risk gate
+  nor the death autopsy has a real-client test, so both are **unit-tested only**.
+- Source of the doctrine and its fact check: [research/immortal-prompt-review.md](research/immortal-prompt-review.md).
+
 ## 4. Not tested (blocked or out of scope)
 
 - Fights against real or moving opponents, including other players. The only live target was a
