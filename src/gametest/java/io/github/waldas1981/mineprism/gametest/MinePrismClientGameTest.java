@@ -870,14 +870,17 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			r = fallDrill(sp, context, "19c ladder save", 119, "fill 63 101 0 63 118 0 minecraft:stone",
 					"give @a minecraft:ladder 4");
 			float[] r19c = r;
+			// Run 1 aimed at the wall face (grazing angle) and missed; now the floor is clicked looking down.
 			context.runOnClient(mc -> step("19c RESULT ladder: health " + r19c[0] + " -> " + r19c[1] + ", ladder hung "
 					+ (placedNear(mc, Blocks.LADDER) ? "yes" : "no") + " (0 damage when the feet were in the ladder cell at a tick)"));
 			r = fallDrill(sp, context, "19d pearl down save", 119, "give @a minecraft:ender_pearl 2");
 			step("19d RESULT pearl down: health " + r[0] + " -> " + r[1] + " (5 expected instead of 15)");
 			r = fallDrill(sp, context, "19e wind charge save", 122, "give @a minecraft:wind_charge 8");
 			step("19e RESULT wind charge: health " + r[0] + " -> " + r[1] + " (0 when the window was hit, 18 otherwise)");
-			r = fallDrill(sp, context, "19f boat save", 119, "give @a minecraft:oak_boat 1");
-			step("19f RESULT boat: health " + r[0] + " -> " + r[1] + " (0 when boarded before landing)");
+			// A boat needs 3 ticks between placing (from 4.45 blocks) and landing: only falls up to ~11 blocks
+			// (CI run 1 from 18 blocks: placed, landed on it the next tick, 14 damage). 9 blocks here (6 damage).
+			r = fallDrill(sp, context, "19f boat save", 110, "give @a minecraft:oak_boat 1");
+			step("19f RESULT boat: health " + r[0] + " -> " + r[1] + " (0 when boarded before landing, 6 otherwise)");
 			r = fallDrill(sp, context, "19g elytra save", 119, "item replace entity @a armor.chest with minecraft:elytra");
 			step("19g RESULT elytra: health " + r[0] + " -> " + r[1] + " (0 when the glide was opened)");
 			sp.getServer().runCommand("fill 56 100 -4 68 130 60 minecraft:air");
@@ -935,7 +938,6 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 		sp.getServer().runCommand("item replace entity @a armor.chest with minecraft:air");
 		sp.getServer().runCommand("effect clear @a");
 		sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
-		sp.getServer().runCommand("effect give @a minecraft:saturation 1 4");
 		for (String c : setup) sp.getServer().runCommand(c);
 		sp.getServer().runCommand("tp @a 61.5 101 0.5 0 0");
 		context.waitFor(mc -> mc.player.onGround() && mc.player.getY() < 102 && mc.player.getX() < 62, 200);
@@ -952,9 +954,11 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 		});
 		java.util.List<String> trace = new java.util.ArrayList<>();
 		boolean[] done = new boolean[1];
-		for (int i = 0; i < 240 && !done[0]; i++) {
+		float[] low = {hp[0]}; // lowest health seen: natural regeneration would hide the damage a few ticks later
+		for (int i = 0; i < 250 && !done[0]; i++) {
 			context.waitTicks(1);
 			context.runOnClient(mc -> {
+				low[0] = Math.min(low[0], mc.player.getHealth());
 				trace.add(String.format(java.util.Locale.ROOT, "x=%.2f y=%.2f z=%.2f vy=%.2f fd=%.1f ground=%s glide=%s ride=%s climb=%s pitch=%.0f held=%s hp=%.1f label=%s",
 						mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getDeltaMovement().y, mc.player.fallDistance,
 						mc.player.onGround(), mc.player.isFallFlying(), mc.player.isPassenger(), mc.player.onClimbable(),
@@ -963,9 +967,12 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 						|| mc.player.isPassenger() || (mc.player.onClimbable() && mc.player.getY() < 103);
 			});
 		}
-		context.waitTicks(40); // slime bounces settle, ladders and boats are left
+		for (int i = 0; i < 40; i++) { // slime bounces settle
+			context.waitTicks(1);
+			context.runOnClient(mc -> low[0] = Math.min(low[0], mc.player.getHealth()));
+		}
 		context.runOnClient(mc -> {
-			hp[1] = mc.player.getHealth();
+			hp[1] = low[0];
 			int[] c = ctl().agent().fallSaveCounts();
 			step(label + ": health " + hp[0] + " -> " + hp[1] + ", saves started " + (c[0] - before[0]) + "; " + logLine("fall save"));
 			if (hp[1] < hp[0] - 0.01f) {

@@ -30,9 +30,14 @@ public final class TargetSelector {
 
 	/** Lower is better. */
 	static double cost(EntityView e, AgentConfig c, Snapshot s) {
+		return cost(e, c, s, false);
+	}
+
+	/** @param focus outnumbered: fight the one that dies first (see {@link Outnumbered#focusCost}) */
+	static double cost(EntityView e, AgentConfig c, Snapshot s, boolean focus) {
 		var self = s.self();
 		double d = e.pos().distanceTo(self.pos());
-		double cost = switch (c.targetMode) {
+		double cost = focus ? Outnumbered.focusCost(e, d) : switch (c.targetMode) {
 			case LOWEST_HEALTH_PLAYER -> e.effectiveHealth() + d * 0.2;
 			case CROSSHAIR_PLAYER -> Angles.angleToPoint(self.eye(), self.yaw(), self.pitch(), e.box().center()) / 10.0 + d * 0.05;
 			default -> d;
@@ -49,9 +54,12 @@ public final class TargetSelector {
 	public static EntityView select(Snapshot s, AgentConfig c, int currentId) {
 		EntityView best = null, current = null;
 		double bestCost = Double.MAX_VALUE, currentCost = Double.MAX_VALUE;
+		// 1v2 focus only replaces the "nearest" modes; named / crosshair / lowest-health / practice choices stand.
+		boolean focus = c.outnumberedTactics && (c.targetMode == AgentConfig.TargetMode.NEAREST_PLAYER
+				|| c.targetMode == AgentConfig.TargetMode.NEAREST_LIVING) && Outnumbered.count(s, c) >= 2;
 		for (EntityView e : s.entities()) {
 			if (!eligible(e, c, s)) continue;
-			double k = cost(e, c, s);
+			double k = cost(e, c, s, focus);
 			if (e.id() == currentId) {
 				current = e;
 				currentCost = k;

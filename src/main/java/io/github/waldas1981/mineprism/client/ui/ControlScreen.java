@@ -352,6 +352,7 @@ public final class ControlScreen extends Screen {
 		toggle(l, "option.mineprism.useBedBombs", cfg().useBedBombs, v -> cfg().useBedBombs = v);
 		toggle(l, "option.mineprism.doubleHandTotems", cfg().doubleHandTotems, v -> cfg().doubleHandTotems = v);
 		toggle(l, "option.mineprism.useKnockbackCancel", cfg().useKnockbackCancel, v -> cfg().useKnockbackCancel = v);
+		toggle(l, "option.mineprism.outnumberedTactics", cfg().outnumberedTactics, v -> cfg().outnumberedTactics = v);
 		toggle(l, "option.mineprism.useHitSelect", cfg().useHitSelect, v -> cfg().useHitSelect = v);
 		toggle(l, "option.mineprism.allowHalfSwing", cfg().allowHalfSwing, v -> cfg().allowHalfSwing = v);
 		toggle(l, "option.mineprism.antiMace", cfg().antiMace, v -> cfg().antiMace = v);

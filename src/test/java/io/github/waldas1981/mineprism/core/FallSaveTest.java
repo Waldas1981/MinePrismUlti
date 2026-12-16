@@ -220,31 +220,21 @@ public class FallSaveTest {
 		w.fill(1, 64, 0, 1, 70, 0, STONE); // a wall east of the fall column
 		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6)).slot(5, LADDER);
 		ControlIntent[] use = new ControlIntent[1];
-		double[] feet = new double[1], vel = new double[1];
+		double[] feet = new double[1];
 		fall(a, w, sb, 84, (in, b) -> {
 			if (in.useOnBlock() != null && b.inv.get(b.selected).id().equals("minecraft:ladder")) {
 				use[0] = in;
 				feet[0] = b.pos.y();
-				vel[0] = b.vel.y();
+				assertTrue("looking down", b.pitch > 75);
 				return true;
 			}
 			return false;
 		});
 		assertNotNull("ladder placed", use[0]);
-		int ly = use[0].useOnBlock().y();
-		assertEquals(new Pos(1, ly, 0), use[0].useOnBlock());
-		assertEquals("the wall's west face", 4, use[0].useOnFace());
-		assertTrue("placed while our box is still above the ladder cell", feet[0] > ly + 1.0);
-		// The feet must be inside the ladder cell at some tick before the landing: replay the rest of the fall.
-		double y = feet[0], v = vel[0];
-		boolean inside = false;
-		while (y > 64) {
-			if (y >= ly && y < ly + 1) inside = true;
-			if (y + v <= 64) break;
-			y += v;
-			v = (v - 0.08) * 0.98;
-		}
-		assertTrue("a tick starts with the feet inside the ladder cell " + ly, inside);
+		// Clicked on the floor under the landing cell, looking down: the ladder hangs itself on the wall.
+		assertEquals(new Pos(0, 63, 0), use[0].useOnBlock());
+		assertEquals("top face", 1, use[0].useOnFace());
+		assertTrue("in reach", feet[0] + 1.62 - 64 <= FallSave.USE_RANGE + 1e-9);
 		assertTrue(log.recent(256).stream().anyMatch(e -> e.summary().equals("fall save: ladder")));
 	}
 
@@ -262,6 +252,13 @@ public class FallSaveTest {
 		assertTrue(ly >= 64 && ly <= 66);
 	}
 
+	/** The boat entity arrives a tick after the placement: only falls that leave 3 ticks in reach can board it. */
+	@Test
+	public void boatOnlyWhenThereIsTimeToBoard() {
+		assertTrue(FallSave.boatInTime(9, 0));
+		assertFalse("18 blocks (game test 19f): lands on the boat the tick after placing it", FallSave.boatInTime(18, 0));
+	}
+
 	@Test
 	public void agentPlacesABoatThenTriesToBoardIt() {
 		Agent a = agent(new DecisionLog(256));
@@ -270,7 +267,8 @@ public class FallSaveTest {
 		int[] placeTick = {-1};
 		int[] n = {0};
 		boolean[] boarded = new boolean[1];
-		fall(a, w, sb, 84, (in, b) -> {
+		sb.pitch = 60; // a short drop: already looking down-ish
+		fall(a, w, sb, 74, (in, b) -> {
 			n[0]++;
 			if (in.useOnce() && b.inv.get(b.selected).id().equals("minecraft:oak_boat")) {
 				assertTrue(b.pitch > 75);

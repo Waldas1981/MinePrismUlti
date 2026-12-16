@@ -85,6 +85,11 @@ public final class AgentConfig {
 	 * allowWebs / allowWater.
 	 */
 	public boolean useKnockbackCancel = true;
+	/**
+	 * 1v2 play when two or more opponents are within 10 blocks: focus the one that dies first, strafe so the target
+	 * stands between us and the second one, and snowball the second one while our hit recharges.
+	 */
+	public boolean outnumberedTactics = true;
 	/** Probability of attempting a jump-reset on a given hit (humans miss many; 1.0 = always). */
 	public double jumpResetChance = 0.6;
 	/** After a sprint hit, step back (S-tap) instead of releasing forward (W-tap) when the opponent rushes in. */
@@ -290,6 +295,7 @@ public final class AgentConfig {
 		p.setProperty("critSpam", Boolean.toString(critSpam));
 		p.setProperty("doubleHandTotems", Boolean.toString(doubleHandTotems));
 		p.setProperty("useKnockbackCancel", Boolean.toString(useKnockbackCancel));
+		p.setProperty("outnumberedTactics", Boolean.toString(outnumberedTactics));
 		p.setProperty("jumpResetChance", Double.toString(jumpResetChance));
 		p.setProperty("useSTap", Boolean.toString(useSTap));
 		p.setProperty("useHitSelect", Boolean.toString(useHitSelect));
@@ -382,6 +388,7 @@ public final class AgentConfig {
 		critSpam = bool(p, "critSpam", critSpam);
 		doubleHandTotems = bool(p, "doubleHandTotems", doubleHandTotems);
 		useKnockbackCancel = bool(p, "useKnockbackCancel", useKnockbackCancel);
+		outnumberedTactics = bool(p, "outnumberedTactics", outnumberedTactics);
 		jumpResetChance = dbl(p, "jumpResetChance", jumpResetChance);
 		useSTap = bool(p, "useSTap", useSTap);
 		useHitSelect = bool(p, "useHitSelect", useHitSelect);

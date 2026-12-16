@@ -10,11 +10,11 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 |---|---|
 | catalogued | 8 |
 | researched | 18 |
-| mechanic-verified | 6 |
+| mechanic-verified | 5 |
 | implemented | 5 |
-| tested-unit | 48 |
+| tested-unit | 50 |
 | tested-client | 10 |
-| **total** | **95** |
+| **total** | **96** |
 
 ## sword-melee
 
@@ -22,7 +22,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 |---|---|---|---|
 | Full-charge hits (attack cooldown) | tested-client | code / high | Attack only when the attack-strength scale is high: damage is multiplied by 0.2 + 0.8*s^2, and crits and sprint-knockback need s > 0.9. <br>Combos: charged -> strike -> w-tap/s-tap -> strafe while recharging |
 | Critical hit (falling hit) | tested-unit | code / high | x1.5 damage when the attacker is falling (fall distance > 0), airborne, not climbing, not in water, not sprinting, with s > 0.9. — Sprinting blocks crits in 26.3; the agent stops sprinting before a crit (critPhase 1). <br>Combos: charged and in reach -> jump -> strike while falling (crit) -> land -> strafe <br>Switch: `useCrits` |
-| Sprint-crit state | mechanic-verified | code / medium | Keep the crit condition while moving fast: the sprint must be cancelled before the hit because sprinting players cannot crit. — Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check. |
+| Sprint-crit state | tested-unit | code / medium | Keep the crit condition while moving fast: the sprint must be cancelled before the hit because sprinting players cannot crit. — Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check. <br>Combos: sprint in -> release forward -> sprint stops -> jump -> falling crit <br>Switch: `useCrits` |
 | W-tap (sprint reset) | tested-unit | code / high | Release and re-press forward right after a sprint hit so the next hit is a sprint hit again (extra knockback). — The attacker stops sprinting after a sprint hit (probe 10), so re-sprinting is required for the next knockback bonus. <br>Combos: sprint hit -> release sprint (w-tap) -> re-sprint -> next charged hit <br>Switch: `useSprintHits` |
 | S-tap | tested-unit | code / medium | Briefly walk backwards after hitting to reset sprint and create spacing. — Config: useSTap. Otherwise W-tap. <br>Combos: sprint hit -> step back (s-tap) to keep spacing -> re-approach when charged <br>Switch: `useSTap` |
 | Hit-select | tested-unit | code / medium | Hit with sprint knockback right after the opponent hits you; your own horizontal velocity is cut to 60% when you attack, so the timing decides who wins the trade. — A full-strength sprint hit applies velocity x(0.6,1,0.6) and stops sprinting for the attacker (Player#attack, probe 10); that is the 40% horizontal cut. Config: useHitSelect. <br>Combos: they approach -> hold the swing until they enter reach -> strike first <br>Switch: `useHitSelect` |
@@ -205,4 +205,5 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Totem follow-up (#64) | tested-unit | code / medium | After entity event 35 (totem used) on the opponent, reassess from visible health/absorption and our own health: follow up or reset. <br>Combos: totem pop -> assess -> PRESS if we are healthy and they show little absorption, else RESET (back off) <br>Switch: `technique:totem-follow-up` |
 | Force a totem (#69) | tested-unit | code / medium | When a totem is visible in their hand and our expected hit would exceed their visible health, strike as soon as charged: the hit pops a totem rather than kills. <br>Combos: lethal hit with totem visible -> STRIKE_READY -> totem pop (observed) -> totem follow-up <br>Switch: `technique:force-totem` |
 | Force their WC (#70) *(ambiguous)* | catalogued | unresolved / none | User-supplied name; 'WC' is ambiguous. Not implemented until the meaning is confirmed. Meanings: wind charge (make them spend a wind charge, 0.5 s cooldown, finite stack); water clutch / water bucket (make them spend their water; a placed water can usually be picked back up, so it may not consume a limited resource) — Asked the user on 2026-12-14; they chose to leave it unresolved. Not implemented and not guessed; status stays catalogued/ambiguous. |
+| 1v2 play (focus, line up, disrupt, split) | tested-unit | code / medium | Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing. — User clutch list #87, #88, #94, #95. Webbing, TNT, crystal and elytra splits (#89-#93) are not built. <br>Combos: line up -> hit the target -> snowball the second -> back to the target <br>Switch: `outnumberedTactics` |
 

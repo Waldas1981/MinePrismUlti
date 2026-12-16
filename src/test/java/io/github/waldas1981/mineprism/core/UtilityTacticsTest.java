@@ -258,6 +258,40 @@ public class UtilityTacticsTest {
 		assertTrue("crit spam jumps as soon as a falling hit can line up", jumpsAt(true, 10));
 	}
 
+	/**
+	 * Sprint-crit state (26.3: a crit needs !sprinting): while sprinting in range the agent first lets go of forward
+	 * and sprint, and only jumps once the sprint has really stopped, so the falling hit is a crit.
+	 */
+	@Test
+	public void sprintCritStopsTheSprintBeforeTheJump() {
+		AgentConfig c = config();
+		c.useJumpReset = false;
+		c.useHitSelect = false;
+		Agent a = new Agent(c, new DecisionLog(64));
+		a.start(0, 19);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6));
+		sb.attackTicker = tickerFor(4);
+		sb.sprinting = true;
+		boolean[] released = new boolean[1], jumpedWhileSprinting = new boolean[1], jumpedAfter = new boolean[1];
+		run(a, w, sb, new Vec3d(0.5, 64, 2.8), 6, (in, b) -> {
+			if (b.sprinting) {
+				if (in.jump()) jumpedWhileSprinting[0] = true;
+				if (!in.forward() && !in.sprint()) {
+					released[0] = true;
+					b.sprinting = false; // vanilla stops sprinting without a forward impulse
+				}
+			} else if (in.jump()) {
+				jumpedAfter[0] = true;
+				return true;
+			}
+			return false;
+		});
+		assertTrue("forward and sprint released first", released[0]);
+		assertFalse("no jump while still sprinting", jumpedWhileSprinting[0]);
+		assertTrue("jumps once the sprint stopped", jumpedAfter[0]);
+	}
+
 	@Test
 	public void maceKitLaunchesWithAWindCharge() {
 		Agent a = new Agent(config(), new DecisionLog(256));

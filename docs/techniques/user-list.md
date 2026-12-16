@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 38, not built 34, not possible 10, client-tested 8, implemented, untested 4, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 38, not built 30, client-tested 12, not possible 10, implemented, untested 4, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -190,7 +190,7 @@ trident; 1.8- and Bedrock-only items.
 | 21 | Cobweb + block | not built |  |
 | 22 | Cobweb + water | not built | water is preferred where it works, the web where it does not; not combined |
 | 23 | Cobweb knockback cancel | unit-tested | `useKnockbackCancel`: knocked toward an edge with no blocks, look down and put a web in the cell the body is in (x0.25 motion a tick stops it) (`KnockbackCancelTest#agentStopsAHitTowardTheVoidWithACobweb`) |
-| 24 | Boat fall save | unit-tested | `useFallSaves`: boat placed on the floor under the fall from 4.45 blocks, then right-clicked to board (riding resets the fall distance) (`FallSaveTest#agentPlacesABoatThenTriesToBoardIt`); real-client game test 19f measures it |
+| 24 | Boat fall save | unit-tested (short falls only) | `useFallSaves`: boat placed on the floor from 4.45 blocks, then right-clicked to board (riding resets the fall distance) (`FallSaveTest#agentPlacesABoatThenTriesToBoardIt`). Only used when the fall leaves 3 ticks between placing and landing (falls up to ~11 blocks, `boatOnlyWhenThereIsTimeToBoard`): the boat entity reaches the client a tick after the use. Real client, 18 blocks: placed, landed on it the next tick, 14 damage (game test 19f run 1) |
 | 25 | Boat void save | not possible | a boat must be placed on a block or fluid (BoatItem ray-casts within 4.5); the void has neither |
 | 26 | Boat + sword | not built |  |
 | 27 | Boat escape | not built |  |
@@ -198,12 +198,12 @@ trident; 1.8- and Bedrock-only items.
 | 29 | Lava clutch with Fire Resistance | not built | would need Fire Resistance and lava on purpose; `allowLava` is off by default and lava is never placed under ourselves |
 | 30 | Lava void clutch | not possible | lava needs a block to be placed on |
 | 31 | Pearl void save | unit-tested | `useFallSaves`: over the void, an ender pearl is thrown onto the nearest land it can reach (`FallSaveTest#pearlShotFindsAnIslandAcrossTheVoid`, `voidNeedsElytraOrAPearlOntoLand`) |
-| 32 | Pearl fall save | unit-tested | `useFallSaves`: with nothing better, a pearl straight down: 5 damage instead of the fall (`FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse`); game test 19d measures it |
+| 32 | Pearl fall save | client-tested | `useFallSaves`: with nothing better, a pearl straight down: 5 damage instead of 15 (`FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse`; real client game test 19d: health lost 5) |
 | 33 | Pearl knockback save | not built |  |
 | 34 | Pearl + block | not built |  |
 | 35 | Pearl behind a wall | implemented, untested | `pearl-escape` throws to a safe landing; choosing a spot behind a wall is not specific |
 | 36 | Flash pearl | not built | timing claim unverified (`claim-flash-pearl`) |
-| 37 | Wind charge fall save | unit-tested | `useFallSaves`: a wind charge at the floor in the narrow window where it explodes before the landing; the impulse caps the fall damage (`FallSaveTest#agentThrowsAWindChargeInTheWindow`, `windChargeWindowNeedsTheExplosionBeforeTheLanding`); game test 19e measures it |
+| 37 | Wind charge fall save | client-tested | `useFallSaves`: a wind charge at the floor in the narrow window where it explodes before the landing (`FallSaveTest#agentThrowsAWindChargeInTheWindow`); real client game test 19e, 21 blocks: 0 damage. The window is narrow: it is not hit on every fall height |
 | 38 | Wind charge knockback save | not built |  |
 | 39 | Wind charge void save | not possible | a wind charge explodes on a block or entity; over the void there is nothing in reach |
 | 40 | Wind charge + elytra | not built |  |
@@ -241,9 +241,9 @@ trident; 1.8- and Bedrock-only items.
 | 72 | Void: cobweb | not possible | as #20 |
 | 73 | Void: boat | not possible | as #25 |
 | 74 | Void: wind charge | not possible | as #39 |
-| 75 | Void: elytra | unit-tested | `useFallSaves`: elytra opened with a fresh jump press while falling, also over the void (`FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`, `voidNeedsElytraOrAPearlOntoLand`) |
-| 76 | Void: hay bale | unit-tested (not over the void) | hay bale placed on the floor under the fall: x0.2 damage (`claim-hay-bale`), slime 0 (`FallSaveTest#agentPlacesAHayBaleWhereTheFallEnds`, `slimeIsNotSneakedOnceItIsThere`); game tests 19a/19b. Over the void a hay bale has nothing to sit on |
-| 77 | Void: ladder | unit-tested (needs a wall) | `useFallSaves`: a ladder hung on a wall beside the fall, in the cell the feet are in on the last tick before landing (`FallSaveTest#agentHangsALadderOnTheWallBesideTheLandingCell`, `ladderCellIsWhereTheLastTickBeforeLandingStarts`); game test 19c measures it. A pure void has no wall |
+| 75 | Void: elytra | client-tested | `useFallSaves`: elytra opened with a fresh jump press while falling, also over the void (`FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`); real client game test 19g: 0 damage (over a floor) |
+| 76 | Void: hay bale | client-tested (not over the void) | hay bale / slime block placed on the floor under the fall (`FallSaveTest#agentPlacesAHayBaleWhereTheFallEnds`, `slimeIsNotSneakedOnceItIsThere`); real client game tests 19a (hay) and 19b (slime): asserted. Hay is x0.2 damage (`claim-hay-bale`), slime 0. Over the void a hay bale has nothing to sit on |
+| 77 | Void: ladder | unit-tested (needs a wall) | `useFallSaves`: looking down, click the floor under the landing cell with a ladder; the ladder hangs itself on the wall beside it (`FallSaveTest#agentHangsALadderOnTheWallBesideTheLandingCell`). It saves the fall when the last tick before landing starts inside that cell (`ladderCellY`). Real client run 1 aimed at the wall face and missed (11 damage); game test 19c measures the floor click. A pure void has no wall |
 | 78 | KB: jump reset | unit-tested | `jump-reset` |
 | 79 | KB: S-tap | unit-tested | `s-tap` |
 | 80 | KB: sneak | not built | false as a knockback reducer (`claim-sneak-kb`) |
@@ -253,15 +253,15 @@ trident; 1.8- and Bedrock-only items.
 | 84 | KB: pearl | unit-tested | knocked out over the void, the pearl-onto-land save (#31) throws back to the nearest land |
 | 85 | KB: wind charge | not built |  |
 | 86 | KB: elytra | unit-tested | knocked out over the void, the elytra save (#75) opens the glide |
-| 87 | 1v2: isolate | not built | targeting picks one opponent; deliberate isolation not built |
-| 88 | 1v2: pearl split | not built |  |
+| 87 | 1v2: isolate | unit-tested | `outnumberedTactics`: with 2+ opponents near, the target is the one that dies first, kept with the usual stickiness (`OutnumberedTest#focusPicksTheOneThatDiesFirst`) |
+| 88 | 1v2: pearl split | unit-tested | at critical health with more than one enemy near, ESCAPE (pearl away) beats healing in place (`OutnumberedTest#criticalAndOutnumberedEscapes`) |
 | 89 | 1v2: cobweb split | not built |  |
 | 90 | 1v2: TNT split | not built |  |
 | 91 | 1v2: crystal split | not built |  |
 | 92 | 1v2: elytra split | not built |  |
 | 93 | 1v2: bridge pressure | not built |  |
-| 94 | 1v2: snowball disrupt | not built |  |
-| 95 | 1v2: cornering | not built |  |
+| 94 | 1v2: snowball disrupt | unit-tested | `outnumberedTactics`: snowball the second opponent when it closes in while our hit recharges (`OutnumberedTest#agentSnowballsTheSecondWhileItsHitRecharges`) |
+| 95 | 1v2: cornering | unit-tested | `outnumberedTactics`: strafe round the target so it stands between us and the second opponent (`OutnumberedTest#agentStrafesToLineThemUp`); walls/corners are not used |
 
 <!-- ===================================================================================================== -->
 ## ✍️ Additional techniques I will provide

@@ -144,6 +144,31 @@ public final class FallSave {
 		return false;
 	}
 
+	/**
+	 * Ticks a boat save needs from the placement to the landing: the boat entity only exists on the client a tick
+	 * after the use (it comes from the server), and the right-click to board must be in before the landing move.
+	 * Real client (game test 19f, 18 blocks, 1.4 blocks a tick): placed from 4.45 blocks, landed on the boat the
+	 * next tick, 14 damage.
+	 */
+	public static final int BOAT_TICKS = 3;
+
+	/**
+	 * Whether a boat placed as soon as the ground is in reach ({@link #BOAT_RANGE} from the eye) leaves
+	 * {@link #BOAT_TICKS} ticks (counting the placement tick) before the landing. True for falls up to about 11
+	 * blocks; faster falls land on the boat before they can board it.
+	 */
+	public static boolean boatInTime(double feetHeight, double vy) {
+		double y = feetHeight, v = vy;
+		int first = -1;
+		for (int t = 0; t < 400; t++) {
+			if (first < 0 && y + 1.62 <= BOAT_RANGE) first = t;
+			if (y + v <= 0) return first >= 0 && t - first + 1 >= BOAT_TICKS;
+			y += v;
+			v = (v - 0.08) * 0.98;
+		}
+		return false;
+	}
+
 	public static Choice choose(Inputs in) {
 		if (in.onGround() || in.inFluid() || in.inWeb() || in.passenger() || in.onClimbable())
 			return Choice.NONE;

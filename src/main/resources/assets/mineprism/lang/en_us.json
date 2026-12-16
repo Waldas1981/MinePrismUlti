@@ -151,6 +151,7 @@
  "option.mineprism.useBedBombs": "Bed bombs (Nether / End)",
  "option.mineprism.doubleHandTotems": "Double-hand totems at low health",
  "option.mineprism.useKnockbackCancel": "Knockback cancel (web / water in the path)",
+ "option.mineprism.outnumberedTactics": "1v2 tactics (focus, line up, snowball the other)",
  "option.mineprism.jumpResetChance": "Jump-reset chance",
  "option.mineprism.useSTap": "S-tap",
  "option.mineprism.useHitSelect": "Hit-select",

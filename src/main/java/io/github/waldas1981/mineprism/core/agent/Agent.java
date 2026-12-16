@@ -146,6 +146,9 @@ public final class Agent {
 	private int windLaunches;
 	/** Knockback cancels (cobweb / water on the floor in the path) started, and the tick of the last plan. */
 	private int kbCancels;
+	/** 1v2: line-up strafes started, snowballs thrown at the second opponent; tick of the last line-up. */
+	private int lineUps, disruptThrows;
+	private long lastLineUpTick = Long.MIN_VALUE / 2;
 	private long lastKbTick = Long.MIN_VALUE / 2;
 	private KnockbackCancel.Plan kbPlan, kbGate;
 	private long kbPlanTick = Long.MIN_VALUE;
@@ -513,6 +516,8 @@ public final class Agent {
 		m.put("crit-spam jumps", (long) critSpamJumps);
 		m.put("wind-charge launches", (long) windLaunches);
 		m.put("knockback cancels", (long) kbCancels);
+		m.put("1v2 line-ups", (long) lineUps);
+		m.put("1v2 snowballs at the second", (long) disruptThrows);
 		m.put("fall saves ended", (long) fallSavesLanded);
 		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
 		m.put("goal switches", (long) goalSwitches);
@@ -536,11 +541,11 @@ public final class Agent {
 
 	/**
 	 * Beds placed / bed bombs detonated / rod casts / rod reels / snowballs / double-hand starts / crit-spam jumps /
-	 * wind-charge launches / knockback cancels.
+	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent.
 	 */
 	public int[] utilityCounts() {
 		return new int[] {bedsPlaced, bedBombs, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps, windLaunches,
-				kbCancels};
+				kbCancels, lineUps, disruptThrows};
 	}
 
 	/** Loyalty-trident throws released this session. */
@@ -1214,6 +1219,11 @@ public final class Agent {
 		int readyIn = Math.max(0, MeleeRules.ticksUntilStrength(charge.threshold(), s.attackSpeed()) - s.attackTicker());
 		boolean ready = strength >= charge.threshold();
 		boolean hitSelect = charge.reason().startsWith("hit-select");
+		EntityView second = config.outnumberedTactics ? Outnumbered.second(snap, config, t) : null;
+		if (second != null && readyIn > 8) {
+			Object[] r = disruptSecond(snap, second, b);
+			if (r != null) return r;
+		}
 		io.github.waldas1981.mineprism.core.tactics.Openings.Opening op = chooseOpening(s, t, reach, readyIn);
 		io.github.waldas1981.mineprism.core.tactics.Openings.Act act = op == null ? null : op.act();
 		if (act == io.github.waldas1981.mineprism.core.tactics.Openings.Act.STRIKE_READY && hitSelect) {
@@ -1251,7 +1261,22 @@ public final class Agent {
 				strafeDir = rnd.chance(0.5) ? 1 : -1;
 				strafeUntil = tick + rnd.rangeInt(8, 25);
 			}
-			Vec3d side = new Vec3d(-toTarget.z(), 0, toTarget.x()).scale(strafeDir);
+			Vec3d base = new Vec3d(-toTarget.z(), 0, toTarget.x());
+			// 1v2: strafe toward the side that puts the target between us and the second opponent.
+			Vec3d lineUp = second == null ? Vec3d.ZERO : Outnumbered.lineUpStep(s.pos(), t.pos(), second.pos());
+			if (lineUp.length() > 0) {
+				strafeDir = base.dot(lineUp) >= 0 ? 1 : -1;
+				strafeUntil = tick + 4;
+				if (tick - lastLineUpTick > 40) {
+					lineUps++;
+					log.add(tick, DecisionLog.Kind.ACTION, "1v2: line up", String.format(java.util.Locale.ROOT,
+							"%s is %.0f deg from %s; strafing %s", second.name(),
+							Outnumbered.screenAngle(s.pos(), t.pos(), second.pos()), t.name(), strafeDir > 0 ? "left" : "right"),
+							Double.NaN);
+				}
+				lastLineUpTick = tick;
+			}
+			Vec3d side = base.scale(strafeDir);
 			move = move.add(side.scale(0.8));
 		}
 		// Never step into a hazard (lava we placed at the opponent's feet, fire, a drop) to land a hit.
@@ -1591,6 +1616,35 @@ public final class Agent {
 	}
 
 	/** Walk (sprinting) straight at the target if the step is safe; used while throwing. */
+	/**
+	 * 1v2 snowball disrupt: while our hit recharges, a snowball at the second opponent when they close in (knockback
+	 * and a sprint reset; 0 damage). Null when there is nothing to do.
+	 */
+	private Object[] disruptSecond(Snapshot snap, EntityView second, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		if (!config.useSnowballs || !inHotbar(s, ItemRole.SNOWBALL)) return null;
+		double d = second.pos().distanceTo(s.pos());
+		if (d < Outnumbered.DISRUPT_MIN || d > Outnumbered.DISRUPT_MAX || !Outnumbered.closingIn(s.pos(), second)) return null;
+		if (tick - lastSnowballTick < UtilityTactics.SNOWBALL_INTERVAL) return null;
+		if (!snap.world().lineOfSight(s.eye(), second.eye())) return null;
+		Vec3d v = second.velocity() == null ? Vec3d.ZERO : second.velocity();
+		Ballistics.Solution sol = Ballistics.lead(s.eye().add(0, -0.1, 0), ticks -> second.pos().add(v.horizontal().scale(ticks)),
+				second.eyeHeight() * 0.6, Ballistics.Projectile.snowball(), 40);
+		if (sol == null) return null;
+		b.rotation = new Rotation(sol.yaw(), sol.pitch());
+		double err = Math.hypot(Angles.wrap(sol.yaw() - s.yaw()), sol.pitch() - s.pitch());
+		if (ItemClassifier.roles(s.mainHand()).contains(ItemRole.SNOWBALL) && err < 2.0) {
+			b.useOnce = true;
+			lastSnowballTick = tick;
+			snowballs++;
+			disruptThrows++;
+			log.add(tick, DecisionLog.Kind.ACTION, "1v2: snowball the second", String.format(java.util.Locale.ROOT,
+					"%s closing in at %.1fm while our hit recharges", second.name(), d), Double.NaN);
+		}
+		b.label(String.format(java.util.Locale.ROOT, "1v2: snowball at %s (%.1fm)", second.name(), d));
+		return new Object[] {null, ItemRole.SNOWBALL};
+	}
+
 	private void closeIn(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		Vec3d dir = t.pos().sub(s.pos()).horizontal().normalize();
@@ -2597,7 +2651,8 @@ public final class Agent {
 			int gy = (int) Math.floor(s.pos().y() - h + 1e-6);
 			ladder = place && inHotbar(s, ItemRole.LADDER) && FallSave.ladderSpot(w, s.pos(), gy) != null;
 			int x = (int) Math.floor(s.pos().x()), z = (int) Math.floor(s.pos().z());
-			boat = (inHotbar(s, ItemRole.BOAT) || (saveActive == FallSave.Method.BOAT && saveUsed))
+			boat = (saveActive == FallSave.Method.BOAT && saveUsed
+					|| inHotbar(s, ItemRole.BOAT) && FallSave.boatInTime(h, s.velocity().y()))
 					&& w.traitsAt(x, gy, z).passable() && w.traitsAt(x, gy + 1, z).passable()
 					&& !w.traitsAt(x, gy - 1, z).water();
 		}
@@ -2689,30 +2744,22 @@ public final class Agent {
 				return new Object[] {null, ItemRole.LANDING_BLOCK};
 			}
 			case LADDER -> {
-				// The ladder goes in the cell the feet will be in at the last tick before landing (falling faster
-				// than a block a tick skips the landing cell's ladder), else in the landing cell.
-				int ly = Double.isNaN(ground) ? gy : FallSave.ladderCellY(s.pos().y(), s.velocity().y(), gy);
-				int[] spot = Double.isNaN(ground) ? null : FallSave.ladderSpotAt(w, s.pos(), ly);
-				if (spot == null && ly != gy && !Double.isNaN(ground)) {
-					ly = gy;
-					spot = FallSave.ladderSpot(w, s.pos(), gy);
-				}
-				Vec3d aim = null;
-				b.sneak = true; // the wall block may be clickable
-				if (spot != null) {
-					aim = FallSave.faceCenter(spot[0], spot[1], spot[2], spot[3]);
-					b.rotation = new Rotation(Angles.yawTo(s.eye(), aim), Angles.pitchTo(s.eye(), aim));
-					this.aim.setGainForNextStep(EDGE_AIM_GAIN);
-					// The ladder has a thin collision box: it cannot be placed while our box overlaps its cell, so
-					// place it while the feet are still above that cell.
-					if (held.contains(ItemRole.LADDER) && s.eye().distanceTo(aim) <= FallSave.USE_RANGE
-							&& s.pos().y() > ly + 1.05) {
-						b.useOnBlock = new Pos(spot[0], spot[1], spot[2]);
-						b.useOnFace = spot[3];
-					}
+				// Look straight down and click the top face of the floor under the landing cell, like the cobweb
+				// clutch: LadderBlock.getStateForPlacement tries the horizontal directions (nearest to the view first)
+				// and hangs the ladder on the first sturdy wall, so it goes in the landing cell. Aiming at the wall
+				// face itself needs sub-degree precision at that grazing angle (game test 19c: missed, 11 damage).
+				// The save works when the last tick before landing starts inside that cell (see ladderCellY).
+				int[] spot = Double.isNaN(ground) ? null : FallSave.ladderSpot(w, s.pos(), gy);
+				b.rotation = new Rotation(s.yaw(), 90.0);
+				b.sneak = true; // the floor block may be clickable
+				BlockTraits cell = w.traitsAt(x, gy, z);
+				if (spot != null && held.contains(ItemRole.LADDER) && s.eye().y() - ground <= FallSave.USE_RANGE
+						&& s.pitch() > 75 && cell.replaceable() && !cell.climbable()) {
+					b.useOnBlock = new Pos(x, gy - 1, z);
+					b.useOnFace = 1;
 				}
 				b.label("recover: ladder");
-				return new Object[] {aim, ItemRole.LADDER};
+				return new Object[] {null, ItemRole.LADDER};
 			}
 			case BOAT -> {
 				// Look down; place the boat on the ground once it is in reach (BoatItem.use ray-casts from the view),

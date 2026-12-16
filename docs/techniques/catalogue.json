@@ -152,19 +152,25 @@
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
     "probe:8"
    ],
-   "status": "mechanic-verified",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.UtilityTacticsTest#sprintCritStopsTheSprintBeforeTheJump"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
    "notes": "Wiki glossary term; code confirms 'not sprinting' in Player#attack crit check.",
-   "combos": [],
-   "toggle": "",
-   "noComboReason": "not implemented"
+   "combos": [
+    "sprint in -> release forward -> sprint stops -> jump -> falling crit"
+   ],
+   "toggle": "useCrits",
+   "noComboReason": ""
   },
   {
    "id": "w-tap",
@@ -4193,6 +4199,70 @@
    "noComboReason": "fact check",
    "kind": "claim",
    "verdict": "partly"
+  },
+  {
+   "id": "outnumbered-1v2",
+   "name": "1v2 play (focus, line up, disrupt, split)",
+   "aliases": [
+    "1v2",
+    "outnumbered",
+    "isolate",
+    "cornering",
+    "line up"
+   ],
+   "category": "gamesense",
+   "kits": [
+    "any"
+   ],
+   "summary": "Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing.",
+   "prerequisites": [
+    "two or more opponents near"
+   ],
+   "steps": [
+    "re-rank targets by effective health",
+    "strafe toward the side away from the second opponent",
+    "snowball the second when it closes in and our hit is not ready",
+    "critical: ESCAPE beats HEAL"
+   ],
+   "timing": "",
+   "version": "26.3",
+   "benefits": "Fights one at a time instead of being sandwiched",
+   "risks": "The weak target may run; snowballs cost a slot",
+   "counters": [
+    "split up and come from opposite sides"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "docs/techniques/user-list.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.Outnumbered#lineUpStep",
+     "core.agent.Outnumbered#focusCost",
+     "core.agent.TargetSelector#select",
+     "core.agent.Agent#disruptSecond",
+     "core.planner.UtilityPlanner#score"
+    ],
+    "tests": [
+     "core.OutnumberedTest#focusPicksTheOneThatDiesFirst",
+     "core.OutnumberedTest#agentStrafesToLineThemUp",
+     "core.OutnumberedTest#agentSnowballsTheSecondWhileItsHitRecharges",
+     "core.OutnumberedTest#criticalAndOutnumberedEscapes"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "User clutch list #87, #88, #94, #95. Webbing, TNT, crystal and elytra splits (#89-#93) are not built.",
+   "combos": [
+    "line up -> hit the target -> snowball the second -> back to the target"
+   ],
+   "toggle": "outnumberedTactics",
+   "noComboReason": ""
   }
  ]
 }

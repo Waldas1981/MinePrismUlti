@@ -82,6 +82,9 @@ public final class UtilityPlanner {
 			// Healing in melee range while the enemy is ready to hit is risky: prefer disengaging first.
 			if (s.hasTarget() && s.distance() < s.reach() + 1 && !critical) heal *= 0.7;
 			if (!s.healReady()) heal *= 0.3;
+			// 1v2 at critical health: healing in place between two of them gets interrupted; split first (pearl /
+			// run, ESCAPE), then heal.
+			if (critical && s.nearbyEnemies() > 1 && s.hasTarget() && s.distance() < s.reach() + 3) heal *= 0.8;
 		} else if (s.lowFood() && s.canHeal()) {
 			heal = s.hasTarget() && s.distance() < 8 ? 0.15 : 0.4;
 		}
