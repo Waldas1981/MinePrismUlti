@@ -133,5 +133,8 @@ suspicious properties get a **conservative** path cost, so the pathfinder avoids
   costs from our own block knowledge.
 - **No remote LLM.** All decisions are local and deterministic for a given seed. A network model
   could not meet a 50 ms tick budget and would leak game state.
+  Doctrine written for LLM prompts is turned into tested code instead. For example, the risk gate
+  (`RiskGate`) and the death autopsy (`DeathMemory`) come from the "IMMORTAL" prompt; see
+  [research/immortal-prompt-review.md](research/immortal-prompt-review.md).
 - **Input injection instead of packets.** The mod drives the same client paths a player uses, so
   vanilla validation (cooldowns, reach, `missTime`, `cannotAttackWithItem`) still applies.

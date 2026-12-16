@@ -6,7 +6,7 @@ inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ra
 (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental (1.2.0-beta.4).** The jar builds in CI. The pure-Java decision core has 264 passing unit
+> **Status: experimental (1.2.0-beta.4).** The jar builds in CI. The pure-Java decision core has 272 passing unit
 > tests (including benchmarks and a duel simulator), and 27 real 26.3 client game-test scenarios pass in CI. See
 > [docs/test-report.md](docs/test-report.md) for exactly what was and was not verified. Nobody has play-tested it
 > against human opponents. The simulator numbers come from a model, not from Minecraft matches.
@@ -71,6 +71,14 @@ from an in-game panel opened with **`[`**.
   - **Utility**: bed bombs in the Nether/End, fishing rod, snowballs, double-handing totems, sprint-reset crits and
     crit spam (off by default).
   - Knockback cancel, 1v2, low-health water, shield + pearl and utility are unit-tested only.
+- Unreleased (on the branch, not in a jar yet):
+  - **Risk gate** (`riskGate`): before closing in, it compares the worst 3 s of damage (crits at the enemies' weapon
+    rates after your armour, plus a crystal/TNT blast at your feet) with health + absorption. It goes in, prepares
+    (totem to hand, golden apple) or holds off a fight that would kill it, as long as there is a way out.
+  - **Death autopsy** (`deathLessons`): the cause of each death (void, lava/fire, explosion, fall, outnumbered, melee)
+    is remembered for the session, and the risk gate gets stricter about that cause.
+  - Both come from the doctrine in the "IMMORTAL" LLM prompt. They are built deterministically, without an LLM. See
+    [docs/research/immortal-prompt-review.md](docs/research/immortal-prompt-review.md).
 - **Limits** tab: allow or deny block placing/breaking, webs, water, lava, explosives (off by default),
   pearls, potions and inventory moves; the path-search budget; pause on manual keys / mouse look; auto-respawn;
   stop on death; and the multiplayer confirmation.
@@ -130,6 +138,7 @@ scripts/local-core-test.sh      # core-only unit tests without Gradle (needs ecj
 | [docs/architecture.md](docs/architecture.md) | Module layout, tick pipeline, design decisions |
 | [docs/research/report.md](docs/research/report.md) | Research report with sources, access dates and uncertainty |
 | [docs/research/api-notes-26.3.md](docs/research/api-notes-26.3.md) | 26.3 API names and mechanics read from the game code in CI |
+| [docs/research/immortal-prompt-review.md](docs/research/immortal-prompt-review.md) | Fact check of the "MASTER PROMPT v5.0 — THE IMMORTAL" LLM prompt, and how its risk gate / death autopsy were built without an LLM |
 | [docs/research/blocks-and-items.md](docs/research/blocks-and-items.md) | Combat-relevant blocks and items and how the mod treats them |
 | [docs/configuration.md](docs/configuration.md) | Every setting: key, default, range, effect |
 | [docs/coverage-matrix.md](docs/coverage-matrix.md) | Every requirement: implemented / tested / not done |

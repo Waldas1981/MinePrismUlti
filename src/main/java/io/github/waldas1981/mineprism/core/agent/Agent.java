@@ -521,6 +521,9 @@ public final class Agent {
 		m.put("1v2 cobweb splits", (long) webSplits);
 		m.put("low-health water", (long) waterDefences);
 		m.put("shield up before a pearl", (long) shieldPearls);
+		m.put("risk gate holds", (long) riskHolds);
+		m.put("risk gate preparations", (long) riskPrepares);
+		m.put("deaths remembered", (long) deaths.total());
 		m.put("fall saves ended", (long) fallSavesLanded);
 		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
 		m.put("goal switches", (long) goalSwitches);
@@ -549,6 +552,21 @@ public final class Agent {
 	public int[] utilityCounts() {
 		return new int[] {bedsPlaced, bedBombs, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps, windLaunches,
 				kbCancels, lineUps, disruptThrows, webSplits, waterDefences, shieldPearls};
+	}
+
+	/** Times the risk gate held the agent off a fight / made it prepare first (each counted on the switch). */
+	public int[] riskCounts() {
+		return new int[] {riskHolds, riskPrepares};
+	}
+
+	/** What earlier deaths taught the agent this session (survives start/stop). */
+	public DeathMemory deathMemory() {
+		return deaths;
+	}
+
+	/** The most recent risk-gate assessment, or {@code null}. */
+	public RiskGate.Result lastRisk() {
+		return lastRisk;
 	}
 
 	/** Loyalty-trident throws released this session. */
@@ -666,6 +684,14 @@ public final class Agent {
 			return ControlIntent.NEUTRAL;
 		}
 		if (self.health() <= 0) {
+			if (!deathNoted) {
+				deathNoted = true;
+				if (config.deathLessons && lastClues != null) {
+					DeathMemory.Cause cause = deaths.record(lastClues);
+					log.add(tick, DecisionLog.Kind.OUTCOME, "death autopsy: " + cause.name().toLowerCase(java.util.Locale.ROOT)
+							.replace('_', ' '), "remembered: " + deaths.summary(), Double.NaN);
+				}
+			}
 			if (config.stopOnDeath) {
 				stop(tick, "died");
 				return ControlIntent.NEUTRAL;
@@ -675,6 +701,8 @@ public final class Agent {
 			resetTransient(tick);
 			return b.build();
 		}
+		deathNoted = false;
+		lastClues = clues(snap);
 		if (self.screenOpen()) {
 			// A foreign screen (chat, menu, container) is open: hold still but stay running.
 			lastLabel = "waiting: screen open";
@@ -742,7 +770,7 @@ public final class Agent {
 		double progress = target == null ? 0 : -target.pos().distanceTo(self.pos());
 		if (planner.current() == Goal.HEAL || planner.current() == Goal.RECOVER) progress = self.effectiveHealth() * 2;
 		if (planner.current() == Goal.ESCAPE && target != null) progress = target.pos().distanceTo(self.pos());
-		Goal g = planner.decide(tick, sit, progress);
+		Goal g = riskGate(snap, target, planner.decide(tick, sit, progress));
 		if (g != lastGoal) {
 			goalSwitches++;
 			log.add(tick, DecisionLog.Kind.GOAL, "goal " + lastGoal + " -> " + g, planner.lastReason(),
@@ -1843,6 +1871,72 @@ public final class Agent {
 		return new Object[] {null, weapon};
 	}
 
+	/** State of this (living) tick, kept for the death autopsy. */
+	private static DeathMemory.Clues clues(Snapshot snap) {
+		SelfView s = snap.self();
+		double explosive = Double.POSITIVE_INFINITY, enemy = Double.POSITIVE_INFINITY;
+		int enemies = 0;
+		for (EntityView e : snap.entities()) {
+			double d = e.pos().distanceTo(s.pos());
+			if (e.kind() == EntityView.Kind.END_CRYSTAL || e.kind() == EntityView.Kind.TNT) explosive = Math.min(explosive, d);
+			else if (RiskGate.hostile(e) && e.health() > 0 && d <= RiskGate.FAR) {
+				enemies++;
+				enemy = Math.min(enemy, d);
+			}
+		}
+		// Vanilla minimum build heights: overworld -64, nether and end 0 (custom dimensions: assume 0).
+		double minY = s.dimension() != null && s.dimension().endsWith("overworld") ? -64 : 0;
+		return new DeathMemory.Clues(s.pos().y() < minY, s.fallDistance(), s.inLava(), s.onFire(),
+				s.health() + s.absorption(), explosive, enemies, enemy);
+	}
+
+	/**
+	 * Risk gate before closing in (opponent farther than reach + 2): a fight whose worst 3 s kills us is not
+	 * walked into while there is a way out. RETREAT holds off (DISENGAGE) for at least 2 s; PREPARE keeps the goal and
+	 * makes {@link #needs} put a totem in hand and {@link #preFightBuff} eat a golden apple closer than usual.
+	 */
+	private Goal riskGate(Snapshot snap, EntityView t, Goal g) {
+		SelfView s = snap.self();
+		// Only before the fight: within reach + 2 blocks (one sprint step) it has started, and turning away hands
+		// the opponent free hits; low health in the fight is HEAL / ESCAPE's job.
+		boolean before = t != null && (g == Goal.CHASE || g == Goal.DISENGAGE || g == Goal.ENGAGE)
+				&& t.pos().distanceTo(s.pos()) > s.entityReach() + 2.0;
+		if (!config.riskGate || !before) {
+			riskVerdict = RiskGate.Verdict.GO;
+			return g;
+		}
+		RiskGate.Verdict was = riskVerdict;
+		if (was == RiskGate.Verdict.RETREAT && tick < riskHoldUntil) return g == Goal.DISENGAGE ? g : Goal.DISENGAGE;
+		lastRisk = RiskGate.assess(snap, t, haveExit(snap, t), config.deathLessons ? deaths : null);
+		riskVerdict = lastRisk.verdict();
+		if (riskVerdict != was) {
+			if (riskVerdict == RiskGate.Verdict.RETREAT) riskHolds++;
+			if (riskVerdict == RiskGate.Verdict.PREPARE) riskPrepares++;
+			log.add(tick, riskVerdict == RiskGate.Verdict.GO ? DecisionLog.Kind.INFO : DecisionLog.Kind.GOAL,
+					"risk gate: " + riskVerdict.name().toLowerCase(java.util.Locale.ROOT), lastRisk.summary(), Double.NaN);
+		}
+		if (riskVerdict == RiskGate.Verdict.RETREAT) {
+			riskHoldUntil = tick + 40;
+			return Goal.DISENGAGE;
+		}
+		return g;
+	}
+
+	/** A way out right now: a safe step away from (or beside) the threat, or a pearl we may throw. */
+	private boolean haveExit(Snapshot snap, EntityView t) {
+		SelfView s = snap.self();
+		if (config.allowPearls && hasRole(s, ItemRole.ENDER_PEARL) && s.cooldown("minecraft:ender_pearl") <= 0) return true;
+		Vec3d away = s.pos().sub(t.pos()).horizontal();
+		if (away.lengthSq() < 1e-6) return false;
+		away = away.normalize();
+		Vec3d side = new Vec3d(-away.z(), 0, away.x());
+		return safeStep(snap, away) || safeStep(snap, side) || safeStep(snap, side.scale(-1));
+	}
+
+	private boolean riskPrepare() {
+		return config.riskGate && riskVerdict == RiskGate.Verdict.PREPARE;
+	}
+
 	private Vec3d disengage(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		if (t == null) return null;
@@ -2018,7 +2112,8 @@ public final class Agent {
 		if (!preFightActive) {
 			Vec3d v = tracker == null ? Vec3d.ZERO : tracker.velocity();
 			double closing = v.dot(s.pos().sub(t.pos()).horizontal().normalize());
-			if (dist < 12 || dist > 32 || closing > 0.25 || s.healthFraction() < 0.8 || s.usingItem()) return null;
+			boolean prepare = riskPrepare() && dist >= RiskGate.PREPARE_DISTANCE;
+			if (!prepare && (dist < 12 || dist > 32 || closing > 0.25 || s.healthFraction() < 0.8) || s.usingItem()) return null;
 		}
 		if (hasRole(s, ItemRole.GOLDEN_APPLE) && s.absorption() <= 0 && !s.hasEffect("minecraft:regeneration")
 				&& s.cooldown("minecraft:golden_apple") <= 0) {
@@ -2110,6 +2205,14 @@ public final class Agent {
 	private long lastWaterDefenceTick = Long.MIN_VALUE / 2;
 	private long lastShieldPearlTick = Long.MIN_VALUE / 2;
 	private int shieldPearls;
+	// Risk gate and death lessons.
+	private final DeathMemory deaths = new DeathMemory();
+	private DeathMemory.Clues lastClues;
+	private boolean deathNoted;
+	private RiskGate.Result lastRisk;
+	private RiskGate.Verdict riskVerdict = RiskGate.Verdict.GO;
+	private long riskHoldUntil = Long.MIN_VALUE;
+	private int riskHolds, riskPrepares;
 	private int waterDefences;
 	private int webSplits;
 	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
@@ -2995,7 +3098,8 @@ public final class Agent {
 		ItemRole offhand = null;
 		boolean wantTotem = switch (config.totemPolicy) {
 			case ALWAYS_OFFHAND -> true;
-			case WHEN_LOW -> s.healthFraction() < config.healThreshold || kit == KitMode.CRYSTAL || kit == KitMode.ANCHOR;
+			case WHEN_LOW -> s.healthFraction() < config.healThreshold || kit == KitMode.CRYSTAL || kit == KitMode.ANCHOR
+					|| riskPrepare();
 			case NEVER -> false;
 		};
 		if (wantTotem && hasRole(s, ItemRole.TOTEM)) offhand = ItemRole.TOTEM;

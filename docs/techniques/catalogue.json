@@ -4423,6 +4423,128 @@
    ],
    "toggle": "outnumberedTactics",
    "noComboReason": ""
+  },
+  {
+   "version": "26.3",
+   "evidence": "code",
+   "policy": "allowed",
+   "ambiguous": false,
+   "meanings": [],
+   "noComboReason": "",
+   "kits": [
+    "any"
+   ],
+   "id": "risk-gate",
+   "name": "Risk gate before engaging",
+   "aliases": [
+    "pre-engage risk check",
+    "never fight without margin",
+    "ehp vs burst"
+   ],
+   "category": "gamesense",
+   "summary": "Before closing in on an opponent, estimate the worst 3 s of damage (the target and nearby enemies landing full-charge crits at their weapon's rate, after our armour, plus a crystal or primed TNT blast at our feet) and compare it with health + absorption. Go with a 1.5x margin or a won damage race; otherwise put a totem in hand / eat a golden apple first, or hold off when the worst case kills.",
+   "prerequisites": [
+    "a target farther than reach + 2 blocks",
+    "riskGate on"
+   ],
+   "steps": [
+    "sum the expected burst of every threat in 12 blocks (others beyond 6 blocks at half weight)",
+    "add the biggest explosive blast within 8 blocks (crystals closer to us than to the target only)",
+    "go if health + absorption >= worst x margin, or if they die first in the damage race, or if there is no way out",
+    "prepare (totem to hand, golden apple) when the opponent is still 8+ blocks away",
+    "otherwise hold off (disengage) for at least 2 s when the worst case kills or two risks stack"
+   ],
+   "timing": "every tick before the fight; a hold lasts at least 40 ticks",
+   "benefits": "does not walk into fights it cannot survive (unarmoured vs full diamond, crystal next to us)",
+   "risks": "estimates from client-visible data: enemy Strength and enchantments are invisible; the target can still close in, and inside reach + 2 the fight is on",
+   "counters": [
+    "opponent chases (then the fight happens in reach anyway)",
+    "hidden Strength / Sharpness makes the estimate low"
+   ],
+   "confidence": "medium",
+   "sources": [
+    "docs/research/api-notes-26.3.md",
+    "https://minecraft.wiki/w/Armor#Damage_protection",
+    "https://minecraft.wiki/w/Explosion#Damage"
+   ],
+   "status": "tested-unit",
+   "implementation": {
+    "code": [
+     "core.agent.RiskGate#assess",
+     "core.agent.Agent#riskGate"
+    ],
+    "tests": [
+     "core.RiskGateTest#aFightThatKillsIsHeldOffWhileThereIsAWayOut",
+     "core.RiskGateTest#whatCanBeFixedInTimeIsFixedFirst",
+     "core.RiskGateTest#evenFightsGo",
+     "core.RiskGateTest#aCrystalPutNextToUsCountsOursNextToThemDoesNot",
+     "core.RiskGateTest#stackedRisksTurnShortOfTheMarginIntoAHold",
+     "core.RiskGateTest#theAgentHoldsOffALethalFightAndRemembersHowItDied"
+    ],
+    "gametests": []
+   },
+   "notes": "From the 'MASTER PROMPT v5.0' doctrine (risk gate, EHP thinking), built deterministically: no remote LLM. See docs/research/immortal-prompt-review.md.",
+   "combos": [
+    "risk gate (prepare) -> pre-fight golden apple",
+    "risk gate (prepare) -> totem to offhand"
+   ],
+   "toggle": "riskGate"
+  },
+  {
+   "version": "26.3",
+   "evidence": "code",
+   "policy": "allowed",
+   "ambiguous": false,
+   "meanings": [],
+   "noComboReason": "",
+   "kits": [
+    "any"
+   ],
+   "id": "death-lessons",
+   "name": "Death autopsy (don't die the same way twice)",
+   "aliases": [
+    "death autopsy",
+    "learn from deaths",
+    "no repeat deaths"
+   ],
+   "category": "gamesense",
+   "summary": "On death, classify the cause from the last living tick (void, lava/fire, explosion, fall, outnumbered, melee) and remember it for the session; the risk gate becomes stricter for that cause: +0.25 margin per melee death, explosions weigh 1.5x/2x, and after an outnumbered death being short of the margin against two or more enemies is a hold on its own.",
+   "prerequisites": [
+    "deathLessons on",
+    "the agent object lives for the game session (survives stop/start)"
+   ],
+   "steps": [
+    "keep the clues of each living tick",
+    "on the first dead tick classify and count the cause",
+    "log 'death autopsy: <cause>'",
+    "feed the counts to the risk gate"
+   ],
+   "timing": "once per death",
+   "benefits": "repeated deaths to the same thing make the agent more careful about exactly that thing",
+   "risks": "session-only memory (not saved to disk); the classification is a heuristic from the last tick",
+   "counters": [],
+   "confidence": "medium",
+   "sources": [
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-unit",
+   "implementation": {
+    "code": [
+     "core.agent.DeathMemory#classify",
+     "core.agent.Agent#clues"
+    ],
+    "tests": [
+     "core.RiskGateTest#deathCausesAreClassifiedFromTheLastLivingTick",
+     "core.RiskGateTest#theSameDeathTwiceIsMadeHarder",
+     "core.RiskGateTest#theAgentHoldsOffALethalFightAndRemembersHowItDied"
+    ],
+    "gametests": []
+   },
+   "notes": "From the 'MASTER PROMPT v5.0' doctrine (death autopsy), built deterministically.",
+   "combos": [
+    "death lessons -> risk gate"
+   ],
+   "toggle": "deathLessons"
   }
  ]
 }

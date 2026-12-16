@@ -172,6 +172,10 @@ public final class AgentConfig {
 	public int webCooldownTicks = 40;
 	/** Eat a golden apple / drink missing buff potions before a fight when the opponent is still far away. */
 	public boolean preFightBuffs = true;
+	/** Before closing in, compare the worst 3 s of damage with our health; hold off a fight that could kill us. */
+	public boolean riskGate = true;
+	/** Remember how the agent died this session and make the risk gate stricter about that cause. */
+	public boolean deathLessons = true;
 	/** Random delay (0..n ticks) before swapping to the axe against a raised shield (avoids a fixed rhythm). */
 	public int shieldBreakMaxDelay = 4;
 	/** Ignore shields that are raised and lowered rapidly (baiting the axe swap). */
@@ -307,6 +311,8 @@ public final class AgentConfig {
 		p.setProperty("offensiveWebs", Boolean.toString(offensiveWebs));
 		p.setProperty("webCooldownTicks", Integer.toString(webCooldownTicks));
 		p.setProperty("preFightBuffs", Boolean.toString(preFightBuffs));
+		p.setProperty("riskGate", Boolean.toString(riskGate));
+		p.setProperty("deathLessons", Boolean.toString(deathLessons));
 		p.setProperty("shieldBreakMaxDelay", Integer.toString(shieldBreakMaxDelay));
 		p.setProperty("shieldBaitGuard", Boolean.toString(shieldBaitGuard));
 		p.setProperty("placementReach", Double.toString(placementReach));
@@ -400,6 +406,8 @@ public final class AgentConfig {
 		offensiveWebs = bool(p, "offensiveWebs", offensiveWebs);
 		webCooldownTicks = (int) dbl(p, "webCooldownTicks", webCooldownTicks);
 		preFightBuffs = bool(p, "preFightBuffs", preFightBuffs);
+		riskGate = bool(p, "riskGate", riskGate);
+		deathLessons = bool(p, "deathLessons", deathLessons);
 		shieldBreakMaxDelay = (int) dbl(p, "shieldBreakMaxDelay", shieldBreakMaxDelay);
 		shieldBaitGuard = bool(p, "shieldBaitGuard", shieldBaitGuard);
 		placementReach = dbl(p, "placementReach", placementReach);

@@ -371,6 +371,8 @@ public final class ControlScreen extends Screen {
 		slider(l, "option.mineprism.lavaRetrieveTicks", 10, 400, 5, cfg().lavaRetrieveTicks,
 				v -> cfg().lavaRetrieveTicks = (int) v, "%.0f t");
 		toggle(l, "option.mineprism.preFightBuffs", cfg().preFightBuffs, v -> cfg().preFightBuffs = v);
+		toggle(l, "option.mineprism.riskGate", cfg().riskGate, v -> cfg().riskGate = v);
+		toggle(l, "option.mineprism.deathLessons", cfg().deathLessons, v -> cfg().deathLessons = v);
 		toggle(l, "option.mineprism.shieldBaitGuard", cfg().shieldBaitGuard, v -> cfg().shieldBaitGuard = v);
 		slider(l, "option.mineprism.shieldBreakMaxDelay", 0, 20, 1, cfg().shieldBreakMaxDelay,
 				v -> cfg().shieldBreakMaxDelay = (int) v, "%.0f t");

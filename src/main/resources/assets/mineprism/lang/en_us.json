@@ -132,6 +132,8 @@
  "option.mineprism.offensiveLava": "Offensive lava (needs lava allowed)",
  "option.mineprism.lavaRetrieveTicks": "Lava pickup after",
  "option.mineprism.preFightBuffs": "Drink buffs before a fight",
+ "option.mineprism.riskGate": "Risk gate: don't walk into a lethal fight",
+ "option.mineprism.deathLessons": "Learn from deaths (this session)",
  "option.mineprism.shieldBaitGuard": "Shield bait guard",
  "option.mineprism.shieldBreakMaxDelay": "Axe reaction jitter",
  "option.mineprism.placementReach": "Placement reach",

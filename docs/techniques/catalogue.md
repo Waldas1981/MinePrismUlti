@@ -12,9 +12,9 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | researched | 18 |
 | mechanic-verified | 5 |
 | implemented | 0 |
-| tested-unit | 55 |
+| tested-unit | 57 |
 | tested-client | 12 |
-| **total** | **98** |
+| **total** | **100** |
 
 ## sword-melee
 
@@ -208,4 +208,6 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Force a totem (#69) | tested-unit | code / medium | When a totem is visible in their hand and our expected hit would exceed their visible health, strike as soon as charged: the hit pops a totem rather than kills. <br>Combos: lethal hit with totem visible -> STRIKE_READY -> totem pop (observed) -> totem follow-up <br>Switch: `technique:force-totem` |
 | Force their WC (#70) *(ambiguous)* | catalogued | unresolved / none | User-supplied name; 'WC' is ambiguous. Not implemented until the meaning is confirmed. Meanings: wind charge (make them spend a wind charge, 0.5 s cooldown, finite stack); water clutch / water bucket (make them spend their water; a placed water can usually be picked back up, so it may not consume a limited resource) — Asked the user on 2026-12-14; they chose to leave it unresolved. Not implemented and not guessed; status stays catalogued/ambiguous. |
 | 1v2 play (focus, line up, disrupt, split) | tested-unit | code / medium | Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing; a cobweb at the feet of the second as it closes in (cobweb split). — User clutch list #87, #88, #94, #95. Webbing, TNT, crystal and elytra splits (#89-#93) are not built. <br>Combos: line up -> hit the target -> snowball the second -> back to the target <br>Switch: `outnumberedTactics` |
+| Risk gate before engaging | tested-unit | code / medium | Before closing in on an opponent, estimate the worst 3 s of damage (the target and nearby enemies landing full-charge crits at their weapon's rate, after our armour, plus a crystal or primed TNT blast at our feet) and compare it with health + absorption. Go with a 1.5x margin or a won damage race; otherwise put a totem in hand / eat a golden apple first, or hold off when the worst case kills. — From the 'MASTER PROMPT v5.0' doctrine (risk gate, EHP thinking), built deterministically: no remote LLM. See docs/research/immortal-prompt-review.md. <br>Combos: risk gate (prepare) -> pre-fight golden apple; risk gate (prepare) -> totem to offhand <br>Switch: `riskGate` |
+| Death autopsy (don't die the same way twice) | tested-unit | code / medium | On death, classify the cause from the last living tick (void, lava/fire, explosion, fall, outnumbered, melee) and remember it for the session; the risk gate becomes stricter for that cause: +0.25 margin per melee death, explosions weigh 1.5x/2x, and after an outnumbered death being short of the margin against two or more enemies is a hold on its own. — From the 'MASTER PROMPT v5.0' doctrine (death autopsy), built deterministically. <br>Combos: death lessons -> risk gate <br>Switch: `deathLessons` |
 
