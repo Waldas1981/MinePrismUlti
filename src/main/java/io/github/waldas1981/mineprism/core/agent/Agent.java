@@ -518,6 +518,7 @@ public final class Agent {
 		m.put("knockback cancels", (long) kbCancels);
 		m.put("1v2 line-ups", (long) lineUps);
 		m.put("1v2 snowballs at the second", (long) disruptThrows);
+		m.put("1v2 cobweb splits", (long) webSplits);
 		m.put("fall saves ended", (long) fallSavesLanded);
 		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
 		m.put("goal switches", (long) goalSwitches);
@@ -541,11 +542,11 @@ public final class Agent {
 
 	/**
 	 * Beds placed / bed bombs detonated / rod casts / rod reels / snowballs / double-hand starts / crit-spam jumps /
-	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent.
+	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent / 1v2 cobweb splits.
 	 */
 	public int[] utilityCounts() {
 		return new int[] {bedsPlaced, bedBombs, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps, windLaunches,
-				kbCancels, lineUps, disruptThrows};
+				kbCancels, lineUps, disruptThrows, webSplits};
 	}
 
 	/** Loyalty-trident throws released this session. */
@@ -2103,6 +2104,8 @@ public final class Agent {
 
 	private CobwebEscape.Option lastWebChoice;
 	private long lastWebSkipLog = Long.MIN_VALUE / 2;
+	private long lastWebSplitTick = Long.MIN_VALUE / 2;
+	private int webSplits;
 	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
 
 	private PlacementTactics.Plan reflexPlan(Snapshot snap, EntityView t, Goal g, Situation sit) {
@@ -2134,6 +2137,23 @@ public final class Agent {
 		if (comboed && t != null && g != Goal.RECOVER && g != Goal.HEAL) {
 			p = placement.webOffence(snap, t, tracker, path, tick, true);
 			if (p != null) return p;
+		}
+		if ((g == Goal.ENGAGE || g == Goal.CHASE) && config.outnumberedTactics && t != null) {
+			// 1v2 cobweb split: unlike audit W below, trapping the second turns the fight into a 1v1 for seconds,
+			// which is worth the swaps. Only for a second that is closing in.
+			EntityView second = Outnumbered.second(snap, config, t);
+			if (second != null && Outnumbered.closingIn(s.pos(), second)) {
+				p = placement.webSplit(snap, second, path, tick);
+				if (p != null) {
+					if (tick - lastWebSplitTick > 100) {
+						webSplits++;
+						log.add(tick, DecisionLog.Kind.ACTION, "1v2: cobweb the second", String.format(java.util.Locale.ROOT,
+								"%s closing in at %.1fm", second.name(), second.pos().distanceTo(s.pos())), Double.NaN);
+					}
+					lastWebSplitTick = tick;
+					return p;
+				}
+			}
 		}
 		if (g == Goal.ENGAGE || g == Goal.CHASE) {
 			// Audit W: a plain web costs two hotbar swaps, each resetting the attack charge, and a sword cuts it in

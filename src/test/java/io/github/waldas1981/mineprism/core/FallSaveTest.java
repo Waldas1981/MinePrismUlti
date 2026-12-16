@@ -17,6 +17,7 @@ import io.github.waldas1981.mineprism.core.diag.DecisionLog;
 import io.github.waldas1981.mineprism.core.inventory.InventoryOp;
 import io.github.waldas1981.mineprism.core.inventory.ItemClassifier;
 import io.github.waldas1981.mineprism.core.inventory.ItemRole;
+import io.github.waldas1981.mineprism.core.math.Angles;
 import io.github.waldas1981.mineprism.core.math.Vec3d;
 import io.github.waldas1981.mineprism.core.model.ItemDescriptor;
 import io.github.waldas1981.mineprism.core.model.SelfView;
@@ -136,6 +137,59 @@ public class FallSaveTest {
 		Fixtures.FakeWorld empty = new Fixtures.FakeWorld();
 		empty.voidWorld = true;
 		assertNull("nothing to land on", FallSave.pearlToLand(empty, new Vec3d(0.5, 66, 0.5), Vec3d.ZERO, 14, 30));
+	}
+
+	/**
+	 * Pearl knockback save (user clutch list #33): knocked off the platform over the void with only pearls, throw one
+	 * back onto the platform.
+	 */
+	@Test
+	public void agentKnockedIntoTheVoidPearlsBackOntoTheLand() {
+		DecisionLog log = new DecisionLog(512);
+		Agent a = agent(log);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		w.voidWorld = true;
+		w.fill(-6, 63, -3, 0, 63, 3, STONE); // platform top at y=64, its east edge at x=1
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6)).slot(6, PEARL);
+		sb.onGround = false;
+		sb.yaw = 90; // facing west, back at the platform after the hit
+		double x = 1.6, y = 64.2, vx = 0.5, vy = 0.3, apex = y;
+		boolean thrown = false;
+		for (int t = 1; t <= 80 && !thrown && y > 20; t++) {
+			sb.pos = new Vec3d(x, y, 0.5);
+			sb.vel = new Vec3d(vx, vy, 0);
+			apex = Math.max(apex, y);
+			sb.fallDistance = apex - y; // vanilla counts the fall from the top of the arc
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w));
+			if (Boolean.getBoolean("mineprism.test.trace")) System.out.printf("t=%d x=%.2f y=%.2f vy=%.2f yaw=%.1f pitch=%.1f sel=%d use=%b %s%n", t, x, y, vy, sb.yaw, sb.pitch, sb.selected, in.useOnce(), in.label());
+			if (in.inventoryOp() instanceof InventoryOp.Select sel) sb.selected = sel.hotbar();
+			if (in.useOnce() && sb.inv.get(sb.selected).id().equals("minecraft:ender_pearl")) {
+				// Yaw 90 = facing -x (west), toward the platform.
+				assertTrue("thrown back west at the platform: yaw " + sb.yaw, Math.abs(Angles.wrap(sb.yaw - 90)) < 25);
+				thrown = true;
+			}
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+			x += vx;
+			y += vy;
+			vx *= 0.91;
+			vy = (vy - 0.08) * 0.98;
+		}
+		assertTrue("pearl thrown back onto the land", thrown);
+		assertTrue(log.recent(512).stream().anyMatch(e -> e.summary().equals("fall save: pearl to land")));
+	}
+
+	/** A jump while bridging over the void (fall distance up to 1.25) never throws a pearl. */
+	@Test
+	public void aBridgingJumpOverTheVoidIsNotAPearlSave() {
+		FallSave.Inputs jump = new FallSave.Inputs(false, false, false, false, false, false, 1.2, -0.4, Double.NaN, null, 20,
+				null, false, false, false, false, true, true);
+		assertEquals(Method.NONE, FallSave.choose(jump).method());
+		FallSave.Inputs knocked = new FallSave.Inputs(false, false, false, false, false, false, 1.8, -0.5, Double.NaN, null, 20,
+				null, false, false, false, false, true, true);
+		assertEquals(Method.PEARL_TO_LAND, FallSave.choose(knocked).method());
 	}
 
 	// ---------------------------------------------------------------------------------------------------- agent loop

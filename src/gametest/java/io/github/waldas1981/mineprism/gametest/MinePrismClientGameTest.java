@@ -885,6 +885,58 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			step("19g RESULT elytra: health " + r[0] + " -> " + r[1] + " (0 when the glide was opened)");
 			sp.getServer().runCommand("fill 56 100 -4 68 130 60 minecraft:air");
 			sp.getServer().runCommand("forceload remove 52 -8 72 64");
+
+			step("19h pearl knock-off save: begin");
+			// 19h. Pearl knockback save (user clutch list #33): the 12c hit off a sky platform, but with only ender
+			// pearls and 50+ blocks of air below (more than the 40 the agent looks down, so it is treated as the void).
+			// The agent must pearl back onto the platform. Resistance V so a miss cannot kill the player here.
+			// Report-only.
+			sp.getServer().runCommand("forceload add 32 -8 48 8");
+			context.waitTicks(40);
+			sp.getServer().runCommand("fill 34 100 -6 48 160 6 minecraft:air");
+			sp.getServer().runCommand("fill 34 99 -6 48 99 6 minecraft:stone");
+			sp.getServer().runCommand("fill 38 150 -1 41 150 1 minecraft:stone");
+			sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+			sp.getServer().runCommand("clear @a");
+			sp.getServer().runCommand("effect clear @a");
+			sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+			sp.getServer().runCommand("effect give @a minecraft:resistance 60 4");
+			sp.getServer().runCommand("give @a minecraft:ender_pearl 4");
+			sp.getServer().runCommand("tp @a 41.3 151 0.5 90 10");
+			context.waitFor(mc -> mc.player.getY() > 150.5 && mc.player.onGround(), 200);
+			context.waitTicks(10);
+			context.runOnClient(mc -> check(ctl().start(mc) == null, "start for the pearl knock-off save failed"));
+			context.waitTicks(3);
+			context.runOnClient(mc -> mc.player.setDeltaMovement(0.4, 0.36, 0.0));
+			java.util.List<String> pearlTrace = new java.util.ArrayList<>();
+			boolean[] pearlDone = new boolean[1];
+			boolean[] wasOff = new boolean[1];
+			for (int i = 0; i < 200 && !pearlDone[0]; i++) {
+				context.waitTicks(1);
+				context.runOnClient(mc -> {
+					pearlTrace.add(String.format(java.util.Locale.ROOT, "x=%.2f y=%.2f vy=%.2f ground=%s yaw=%.0f pitch=%.0f held=%s pearls=%d label=%s",
+							mc.player.getX(), mc.player.getY(), mc.player.getDeltaMovement().y, mc.player.onGround(), mc.player.getYRot(),
+							mc.player.getXRot(), mc.player.getMainHandItem().getItem(), mc.player.getInventory().countItem(Items.ENDER_PEARL),
+							ctl().agent().lastLabel()));
+					if (mc.player.getX() > 42.3) wasOff[0] = true;
+					boolean back = wasOff[0] && mc.player.onGround() && mc.player.getY() > 150.5;
+					pearlDone[0] = back || (mc.player.onGround() && mc.player.getY() < 101);
+				});
+			}
+			context.runOnClient(mc -> {
+				boolean back = mc.player.onGround() && mc.player.getY() > 150.5;
+				if (!back) {
+					for (int i = Math.max(0, pearlTrace.size() - 60); i < pearlTrace.size(); i++) step("19h trace " + pearlTrace.get(i));
+				}
+				for (var e : ctl().log().recent(12)) step("19h log " + e.format());
+				step("19h RESULT pearl knock-off: knocked off " + (wasOff[0] ? "yes" : "no") + ", back on the platform "
+						+ (back ? "yes" : "no") + String.format(java.util.Locale.ROOT, " (x=%.2f y=%.2f), pearls left %d",
+						mc.player.getX(), mc.player.getY(), mc.player.getInventory().countItem(Items.ENDER_PEARL)));
+				ctl().stop("scenario done");
+			});
+			sp.getServer().runCommand("fill 34 99 -6 48 160 6 minecraft:air");
+			sp.getServer().runCommand("forceload remove 32 -8 48 8");
+			sp.getServer().runCommand("effect clear @a");
 			sp.getServer().runCommand("clear @a");
 			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
 			context.waitTicks(20);
@@ -912,7 +964,7 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 26 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 27 scenarios");
 	}
 
 	/** Whether {@code block} is anywhere in the fall column area of the fall-save drills (y 101..103). */

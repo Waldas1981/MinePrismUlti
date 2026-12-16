@@ -11,8 +11,8 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | catalogued | 8 |
 | researched | 18 |
 | mechanic-verified | 5 |
-| implemented | 5 |
-| tested-unit | 49 |
+| implemented | 0 |
+| tested-unit | 54 |
 | tested-client | 12 |
 | **total** | **97** |
 
@@ -79,7 +79,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 |---|---|---|---|
 | Splash healing at own feet | tested-client | code / high | Throw a healing splash potion at your own feet when low. <br>Combos: low health -> look down -> splash heal -> re-engage <br>Switch: `allowPotions` |
 | Golden apple timing | tested-unit | code / medium | Eat when low and out of the opponent's reach. <br>Combos: mid-low health and safe distance -> eat gapple -> re-engage |
-| Pre-fight buffs | implemented | code / medium | Drink or splash Strength / Speed / Fire Resistance before engaging. — No dedicated test yet. <br>Combos: no target yet -> drink buffs -> engage <br>Switch: `preFightBuffs` |
+| Pre-fight buffs | tested-unit | code / medium | Drink or splash Strength / Speed / Fire Resistance before engaging. — No dedicated test yet. <br>Combos: no target yet -> drink buffs -> engage <br>Switch: `preFightBuffs` |
 | Deivi pop | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Community nethpot term; meaning not confirmed from a source. |
 | Claim: 2026 splash radius change *(fact check: unverified)* | researched | code / medium | 26.3 code: ThrownSplashPotion takes entities in the potion's box inflated by (4, 2, 4), the long-documented splash area. A 2026 change was not found, but older sources were not compared, so this stays unverified. |
 | Gapple punish (#58) | tested-unit | code / high | While the opponent is seen eating a golden apple (synced use flag + apple in hand) for >= 3 ticks, press: they are slowed and not blocking. — A gapple is counted only when eating ends with a visible absorption rise. <br>Combos: they eat -> PRESS -> scan hazards (normal hazard checks keep running) -> respond to their escape (pearl follow if a pearl appears) <br>Switch: `technique:gapple-punish` |
@@ -96,7 +96,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Crossbow shot | implemented | code / medium | Loaded crossbow arrow with a fixed launch speed. — No crossbow-specific test. <br>Combos: loaded crossbow -> shoot -> switch to melee |
+| Crossbow shot | tested-unit | code / medium | Loaded crossbow arrow with a fixed launch speed. — No crossbow-specific test. <br>Combos: loaded crossbow -> shoot -> switch to melee |
 
 ## trident-spear
 
@@ -151,7 +151,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Ender pearl away from a threat | implemented | code / medium | Throw a pearl away from a close threat onto safe ground. — No closed-loop test yet. <br>Combos: low and losing -> pearl away -> heal -> re-engage <br>Switch: `allowPearls` |
+| Ender pearl away from a threat | tested-unit | code / medium | Throw a pearl away from a close threat onto safe ground. — No closed-loop test yet. <br>Combos: low and losing -> pearl away -> heal -> re-engage <br>Switch: `allowPearls` |
 | Claim: flash pearl '0.6 s' *(fact check: unverified)* | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Timing claim not checked. |
 | Pearl combo *(out-of-scope)* | researched | wiki / low | Bedrock Edition technique. |
 | Pearl follow (#59) | tested-unit | code / medium | When an ender pearl appears next to the opponent, move toward where it landed (teleport sound) or, until then, a ballistic landing estimate. — The intercept point also steers CHASE (it used to apply only in ENGAGE). The flight prediction ignores blocks; once the landing is observed the opening lasts 10 t, then the normal chase applies. Confirmed = back in reach within 60 t of the landing. DuelSim (PEARLER, 16 seeds): 43/42/13 and 47/44/10 detected/acted/confirmed. <br>Combos: pearl appears near them -> INTERCEPT toward the predicted spot -> switch to the observed landing when the teleport sound arrives -> re-engage <br>Switch: `technique:pearl-follow` |
@@ -171,7 +171,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Drain hostile water / lava | tested-client | code / medium | Notice fluid sources someone else placed (cell seen empty, now a source, not ours, not a pool) and pick them up with an empty bucket: lava within 3 blocks first, water when we have none or it is next to the opponent. The stolen water is then used for the cobweb escape. — Pickup verified: source gone and filled bucket gained. Client gametest '13 stolen water washes a web' added; tested-client only once CI passes. CI run 49414218373 (real client): opponent water at 0,99,-2 drained and verified, then used to wash the web away, 36 ticks in total. <br>Combos: enemy water near us -> pick it up -> keep fighting <br>Switch: `drainHostileFluids` |
 | Water bucket clutch | tested-client | in-game / high | Place water just before landing to cancel fall damage, then pick it up. <br>Combos: falling dangerously -> water below -> pick up <br>Switch: `allowWater` |
 | Lava at the opponent's feet | tested-client | in-game / high | Lava at the predicted feet at a safe distance, retrieved later. <br>Combos: they are slowed -> lava near them -> retrieve bucket later <br>Switch: `offensiveLava` |
-| Extinguish with water | implemented | code / medium | Water at the feet while burning. — Not tested yet. <br>Combos: on fire -> water -> pick up |
+| Extinguish with water | tested-unit | code / medium | Water at the feet while burning. — Not tested yet. <br>Combos: on fire -> water -> pick up |
 | Claim: lava deals 4 damage per tick *(fact check: partly)* | researched | code / high | Partly. Entity.lavaHurt deals 4.0 lava damage per hit and sets fire for 15 s, but LivingEntity's hurt cooldown limits how often a hit lands, so it is not 4 per tick. Lava also halves fall distance each tick. |
 
 ## movement-bridging
@@ -181,7 +181,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Fall saves (slime/hay, ladder, boat, elytra, wind charge, pearl down) | tested-client | in-game / high | The other MLG saves players use when water and webs are not an option: place slime (no damage) or hay (x0.2) on the landing block, hang a ladder on a wall beside the landing cell, place a boat and board it, open an elytra, burst a wind charge at the ground just before landing, or throw a pearl straight down (5 damage instead of the fall). — Real client (CI for 62fbe74): hay, slime, ladder, boat (9 blocks), wind charge and elytra 0 damage; pearl down 5. 19c-g print results and do not fail CI. <br>Combos: water-clutch and web-fall-cancel come first where they work <br>Switch: `useFallSaves` |
 | Block clutch (edge catch, wall and bridge back) | tested-client | in-game / medium | Knocked off an edge over the void or a deadly drop, place a chain of 1-4 hotbar blocks outward from the edge so the predicted fall path lands on them (or, still sliding on the floor, one block in front as a wall); then sneak-bridge back from the catch island to real land. — Only hotbar blocks are used. Not built: the jump block clutch (deliberately jumping off and placing). <br>Combos: knocked over the edge -> block chain catch -> sneak-bridge back -> re-engage <br>Switch: `useBlockClutch` |
 | Hazard-aware pathing | tested-unit | code / high | A* with hazard costs, never through lava or fire. <br>Combos: chase -> path avoiding lava/void/webs |
-| Strafing | implemented | code / medium | Circle-strafe while fighting. <br>Combos: in melee range -> strafe -> strike when charged <br>Switch: `useStrafing` |
+| Strafing | tested-unit | code / medium | Circle-strafe while fighting. <br>Combos: in melee range -> strafe -> strike when charged <br>Switch: `useStrafing` |
 | Speed bridging | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Bridging techniques from the user list (names not preserved here). |
 | Strafe intercept (#61) | tested-unit | code / low | When the opponent is strafing (sideways speed share >= 0.5), move toward where they will be instead of where they are. <br>Combos: they strafe -> INTERCEPT (our own strafing paused) -> strike in reach -> resume strafing <br>Switch: `technique:strafe-intercept` |
 | Claim: hay bale = 1 block less fall *(fact check: false)* | researched | code / high | False. HayBlock.fallOn calls causeFallDamage(fd, 0.2F): fall damage is multiplied by 0.2 (80 % less), not reduced by one block. Honey block is the same (x0.2); slime block x0 unless sneaking; powder snow does no fall damage. — Used by fall-saves; real client game test 19a (18-block fall onto a placed hay bale): lowest health seen 20 -> 20. |
@@ -206,5 +206,5 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Totem follow-up (#64) | tested-unit | code / medium | After entity event 35 (totem used) on the opponent, reassess from visible health/absorption and our own health: follow up or reset. <br>Combos: totem pop -> assess -> PRESS if we are healthy and they show little absorption, else RESET (back off) <br>Switch: `technique:totem-follow-up` |
 | Force a totem (#69) | tested-unit | code / medium | When a totem is visible in their hand and our expected hit would exceed their visible health, strike as soon as charged: the hit pops a totem rather than kills. <br>Combos: lethal hit with totem visible -> STRIKE_READY -> totem pop (observed) -> totem follow-up <br>Switch: `technique:force-totem` |
 | Force their WC (#70) *(ambiguous)* | catalogued | unresolved / none | User-supplied name; 'WC' is ambiguous. Not implemented until the meaning is confirmed. Meanings: wind charge (make them spend a wind charge, 0.5 s cooldown, finite stack); water clutch / water bucket (make them spend their water; a placed water can usually be picked back up, so it may not consume a limited resource) — Asked the user on 2026-12-14; they chose to leave it unresolved. Not implemented and not guessed; status stays catalogued/ambiguous. |
-| 1v2 play (focus, line up, disrupt, split) | tested-unit | code / medium | Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing. — User clutch list #87, #88, #94, #95. Webbing, TNT, crystal and elytra splits (#89-#93) are not built. <br>Combos: line up -> hit the target -> snowball the second -> back to the target <br>Switch: `outnumberedTactics` |
+| 1v2 play (focus, line up, disrupt, split) | tested-unit | code / medium | Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing; a cobweb at the feet of the second as it closes in (cobweb split). — User clutch list #87, #88, #94, #95. Webbing, TNT, crystal and elytra splits (#89-#93) are not built. <br>Combos: line up -> hit the target -> snowball the second -> back to the target <br>Switch: `outnumberedTactics` |
 

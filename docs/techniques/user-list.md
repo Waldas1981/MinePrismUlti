@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 36, not built 30, client-tested 14, not possible 10, implemented, untested 4, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 42, not built 28, client-tested 14, not possible 10, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -183,7 +183,7 @@ trident; 1.8- and Bedrock-only items.
 | 14 | Void water | not possible | water needs a block to be placed on; over the void there is none (block clutch #66–69, pearl #70 or elytra #75 instead) |
 | 15 | Water knockback cancel | unit-tested | `useKnockbackCancel`: knocked toward an edge with no blocks, empty a water bucket on the floor under the feet (x0.8 drag a tick, about half the distance) (`KnockbackCancelTest#agentEmptiesAWaterBucketInThePath`) |
 | 16 | Water destroys web | client-tested | `web-escape-water`, game tests 8 and 13 |
-| 17 | Water fire cancel | implemented, untested | `extinguish` |
+| 17 | Water fire cancel | unit-tested | `extinguish`: on fire with a water bucket, water at the feet looking down (`ImplementedTechniquesTest#agentPutsOutFireWithWaterAtItsFeet`) |
 | 18 | Water fall + reposition | not built | the clutch water is picked up again (game test 9); repositioning is not built |
 | 19 | Cobweb fall clutch | client-tested | `web-fall-cancel` (new in beta.3), game test 12b (Nether: landed in the web, health 20 -> 20) |
 | 20 | Cobweb void clutch | not possible | a web needs a block to be placed on; over the void there is none |
@@ -201,19 +201,19 @@ trident; 1.8- and Bedrock-only items.
 | 32 | Pearl fall save | client-tested | `useFallSaves`: with nothing better, a pearl straight down: 5 damage instead of 15 (`FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse`; real client game test 19d: health lost 5) |
 | 33 | Pearl knockback save | not built |  |
 | 34 | Pearl + block | not built |  |
-| 35 | Pearl behind a wall | implemented, untested | `pearl-escape` throws to a safe landing; choosing a spot behind a wall is not specific |
+| 35 | Pearl behind a wall | unit-tested (not wall-specific) | `pearl-escape` throws away from the threat onto safe ground within 6 blocks of height (`ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat`); it does not look for a spot behind a wall |
 | 36 | Flash pearl | not built | timing claim unverified (`claim-flash-pearl`) |
 | 37 | Wind charge fall save | client-tested | `useFallSaves`: a wind charge at the floor in the narrow window where it explodes before the landing (`FallSaveTest#agentThrowsAWindChargeInTheWindow`); real client game test 19e, 21 blocks: 0 damage. The window is narrow: it is not hit on every fall height |
 | 38 | Wind charge knockback save | not built |  |
 | 39 | Wind charge void save | not possible | a wind charge explodes on a block or entity; over the void there is nothing in reach |
 | 40 | Wind charge + elytra | not built |  |
 | 41 | Totem at 1 HP | unit-tested | `totem-offhand` |
-| 42 | Totem / gapple swap | not built | re-totem after a pop is not separate |
+| 42 | Totem / gapple swap | unit-tested | after a pop the next totem is swapped to the offhand on the first tick, then a golden apple is eaten (tick 8) (`ImplementedTechniquesTest#afterATotemPopTheNextTotemGoesToTheOffhandThenAGapple`) |
 | 43 | Gapple at 1 HP | unit-tested | `gapple-timing` |
 | 44 | Splash heal at 1 HP | client-tested | `splash-heal-self`, game test 10 |
 | 45 | Shield at 1 HP | unit-tested | `shield-block` |
 | 46 | Shield + pearl | not built |  |
-| 47 | Strafe at 1 HP | implemented, untested | `strafing` |
+| 47 | Strafe at 1 HP | unit-tested | `strafing` (`useStrafing`): A/D in melee range, none when switched off (`ImplementedTechniquesTest#agentStrafesInMeleeRange`, `strafeCountDependsOnTheToggle`) |
 | 48 | S-tap at 1 HP | unit-tested | `s-tap` |
 | 49 | Axe disable at 1 HP | unit-tested | `axe-shield-disable` |
 | 50 | Crystal at 1 HP | unit-tested | `crystal-damage-simulation` (crystal kit only) |
@@ -223,7 +223,7 @@ trident; 1.8- and Bedrock-only items.
 | 54 | Bed at 1 HP | unit-tested | `useBedBombs`: bed bomb where beds explode, only when the explosion model says it is worth it (`UtilityTacticsTest#agentPlacesABedNextToTheFoeThenClicksItInTheNether`); not special-cased for 1 HP |
 | 55 | Cobweb at 1 HP | unit-tested | `web-offence` (only with a lava follow-up, see feature audit W) |
 | 56 | Water at 1 HP | not built |  |
-| 57 | Pearl at 1 HP | implemented, untested | `pearl-escape` |
+| 57 | Pearl at 1 HP | unit-tested | `pearl-escape`: at 3 health with the opponent 3 blocks away, pearl thrown away from them (`ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat`) |
 | 58 | Elytra at 1 HP | unit-tested | the elytra save opens the glide when falling (`useFallSaves`, `FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`); flying away to escape at 1 HP is not built |
 | 59 | Boat at 1 HP | not built |  |
 | 60 | Crafting table at 1 HP | not built | the list's claim that it interrupts attacks is unverified |
@@ -255,7 +255,7 @@ trident; 1.8- and Bedrock-only items.
 | 86 | KB: elytra | unit-tested | knocked out over the void, the elytra save (#75) opens the glide |
 | 87 | 1v2: isolate | unit-tested | `outnumberedTactics`: with 2+ opponents near, the target is the one that dies first, kept with the usual stickiness (`OutnumberedTest#focusPicksTheOneThatDiesFirst`) |
 | 88 | 1v2: pearl split | unit-tested | at critical health with more than one enemy near, ESCAPE (pearl away) beats healing in place (`OutnumberedTest#criticalAndOutnumberedEscapes`) |
-| 89 | 1v2: cobweb split | not built |  |
+| 89 | 1v2: cobweb split | unit-tested | `outnumberedTactics`: a cobweb at the feet of the second opponent as it closes in (1.6-4.2 blocks), same rate limit as offensive webs (`OutnumberedTest#agentWebsTheSecondAsItClosesIn`) |
 | 90 | 1v2: TNT split | not built |  |
 | 91 | 1v2: crystal split | not built |  |
 | 92 | 1v2: elytra split | not built |  |

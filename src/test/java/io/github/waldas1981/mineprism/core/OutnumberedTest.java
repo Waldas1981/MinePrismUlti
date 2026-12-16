@@ -107,6 +107,43 @@ public class OutnumberedTest {
 		assertTrue(a.utilityCounts()[10] >= 1);
 	}
 
+	/** Cobweb split (#89): the second opponent closing in gets a web at its feet; the target does not. */
+	@Test
+	public void agentWebsTheSecondAsItClosesIn() {
+		assertEquals("web placed under the second", 1, webSplitRun(true));
+		assertEquals("switched off: no web (no lava follow-up)", 0, webSplitRun(false));
+	}
+
+	static int webSplitRun(boolean on) {
+		DecisionLog log = new DecisionLog(512);
+		Agent a = new Agent(config(on), log);
+		a.start(0, 44);
+		Fixtures.FakeWorld w = new Fixtures.FakeWorld();
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6)).slot(4, Fixtures.COBWEBS);
+		EntityView target = Fixtures.player(2, "Target", new Vec3d(0.5, 64, 2.8), 8);
+		int webs = 0;
+		for (int t = 1; t <= 30; t++) {
+			// The second walks in from the east, slowly, and is 4 blocks away after a few ticks.
+			double x = Math.max(2.6, 6.5 - 0.15 * t);
+			EntityView second = Fixtures.player(3, "Second", new Vec3d(x, 64, 0.5), new Vec3d(x > 2.6 ? -0.15 : 0, 0, 0), 20, 0);
+			ControlIntent in = a.tick(Fixtures.snapshot(t, sb.build(), w, target, second));
+			if (in.inventoryOp() instanceof InventoryOp.Select sel) sb.selected = sel.hotbar();
+			if (in.useOnBlock() != null && sb.inv.get(sb.selected).id().equals("minecraft:cobweb")) {
+				int cx = (int) Math.floor(x);
+				assertEquals("support under the second", cx, in.useOnBlock().x(), 1);
+				assertEquals(63, in.useOnBlock().y());
+				webs++;
+				break;
+			}
+			if (in.rotation() != null) {
+				sb.yaw = in.rotation().yaw();
+				sb.pitch = in.rotation().pitch();
+			}
+		}
+		if (webs > 0) assertTrue(log.recent(512).stream().anyMatch(e -> e.summary().equals("1v2: cobweb the second")));
+		return webs;
+	}
+
 	/** Pearl split (#88): at critical health with two enemies near, escaping beats healing in place. */
 	@Test
 	public void criticalAndOutnumberedEscapes() {

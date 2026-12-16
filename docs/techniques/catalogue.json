@@ -1607,13 +1607,16 @@
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.agent.Agent#preFightBuff"
     ],
-    "tests": [],
+    "tests": [
+     "core.ImplementedTechniquesTest#agentEatsAGappleBeforeTheFightAndStopsWhenTheyCloseIn",
+     "core.ImplementedTechniquesTest#noPreFightBuffWhenSwitchedOff"
+    ],
     "gametests": []
    },
    "ambiguous": false,
@@ -1760,13 +1763,15 @@
    "sources": [
     "docs/research/api-notes-26.3.md"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.combat.Ballistics#crossbowArrow"
     ],
-    "tests": [],
+    "tests": [
+     "core.ImplementedTechniquesTest#agentLoadsAndFiresACrossbowAtRange"
+    ],
     "gametests": []
    },
    "ambiguous": false,
@@ -2535,13 +2540,16 @@
     "probe:7",
     "probe:8"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.agent.Agent#pearlAway"
     ],
-    "tests": [],
+    "tests": [
+     "core.ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat",
+     "core.ImplementedTechniquesTest#noPearlEscapeWhenPearlsAreNotAllowed"
+    ],
     "gametests": []
    },
    "ambiguous": false,
@@ -2834,13 +2842,15 @@
    "sources": [
     "docs/research/api-notes-26.3.md"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.agent.PlacementTactics#extinguish"
     ],
-    "tests": [],
+    "tests": [
+     "core.ImplementedTechniquesTest#agentPutsOutFireWithWaterAtItsFeet"
+    ],
     "gametests": []
    },
    "ambiguous": false,
@@ -2915,13 +2925,16 @@
    "sources": [
     "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.agent.Movement#steer"
     ],
-    "tests": [],
+    "tests": [
+     "core.ImplementedTechniquesTest#agentStrafesInMeleeRange",
+     "core.ImplementedTechniquesTest#strafeCountDependsOnTheToggle"
+    ],
     "gametests": []
    },
    "ambiguous": false,
@@ -4294,7 +4307,7 @@
    "kits": [
     "any"
    ],
-   "summary": "Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing.",
+   "summary": "Two or more opponents within 10 blocks: focus the one that dies first, strafe so the target stands between us and the second one, snowball the second while our hit recharges, and at critical health escape (pearl away) before healing; a cobweb at the feet of the second as it closes in (cobweb split).",
    "prerequisites": [
     "two or more opponents near"
    ],
@@ -4325,13 +4338,15 @@
      "core.agent.Outnumbered#focusCost",
      "core.agent.TargetSelector#select",
      "core.agent.Agent#disruptSecond",
-     "core.planner.UtilityPlanner#score"
+     "core.planner.UtilityPlanner#score",
+     "core.agent.PlacementTactics#webSplit"
     ],
     "tests": [
      "core.OutnumberedTest#focusPicksTheOneThatDiesFirst",
      "core.OutnumberedTest#agentStrafesToLineThemUp",
      "core.OutnumberedTest#agentSnowballsTheSecondWhileItsHitRecharges",
-     "core.OutnumberedTest#criticalAndOutnumberedEscapes"
+     "core.OutnumberedTest#criticalAndOutnumberedEscapes",
+     "core.OutnumberedTest#agentWebsTheSecondAsItClosesIn"
     ],
     "gametests": []
    },

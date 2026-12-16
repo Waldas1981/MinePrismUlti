@@ -407,6 +407,22 @@ public final class PlacementTactics {
 	 */
 	public Plan webOffence(Snapshot snap, EntityView t, TargetTracker tr, List<Pos> ownPath, long tick,
 			boolean comboBreak) {
+		return webAt(snap, t, tr, ownPath, tick, comboBreak,
+				comboBreak ? "cobweb combo break" : "cobweb at opponent's feet",
+				comboBreak ? "combo break: cobweb" : "cobweb at opponent's feet");
+	}
+
+	/**
+	 * 1v2 cobweb split (user clutch list #89): a web at the feet of the second opponent as it closes in, so the
+	 * fight with the target is one against one while it is stuck (a web slows to 0.25 per tick; a sword needs ~8
+	 * ticks to cut it, a hand much longer). Same placement rules and rate limit as {@link #webOffence}.
+	 */
+	public Plan webSplit(Snapshot snap, EntityView second, List<Pos> ownPath, long tick) {
+		return webAt(snap, second, null, ownPath, tick, false, "cobweb 1v2 split", "1v2: cobweb the second");
+	}
+
+	private Plan webAt(Snapshot snap, EntityView t, TargetTracker tr, List<Pos> ownPath, long tick, boolean comboBreak,
+			String purpose, String label) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
 		if (t == null || !config.allowWebs || !config.offensiveWebs || !config.allowBlockPlacement) return null;
@@ -434,8 +450,6 @@ public final class PlacementTactics {
 			ok.add(p);
 		}
 		if (ok.isEmpty()) return null;
-		return place(snap, ok, false, false, ItemRole.COBWEB, Kind.COBWEB,
-				comboBreak ? "cobweb combo break" : "cobweb at opponent's feet", 600,
-				comboBreak ? "combo break: cobweb" : "cobweb at opponent's feet");
+		return place(snap, ok, false, false, ItemRole.COBWEB, Kind.COBWEB, purpose, 600, label);
 	}
 }

@@ -182,7 +182,12 @@ public final class FallSave {
 		// left and the pitch was still 46 degrees at the ground).
 		boolean early = !voidBelow && in.velocityY() < -0.3
 				&& FallClutch.predictedDamage(in.fallDistance(), in.heightAboveGround(), in.landing()) >= 2; // 1 heart or more
-		if (!early && (in.fallDistance() <= FallClutch.MIN_FALL || in.velocityY() >= -0.6)) return Choice.NONE;
+		// Over the void there is no landing to wait for: a pearl back onto land has to go while the land is still
+		// within reach of a throw (players pearl as soon as they are knocked off). 1.5 blocks: below a jump's apex
+		// (1.25), so ordinary jumps while bridging over the void never trigger it.
+		boolean voidFalling = voidBelow && in.velocityY() < -0.1 && in.fallDistance() > 1.5;
+		if (!early && !voidFalling && (in.fallDistance() <= FallClutch.MIN_FALL || in.velocityY() >= -0.6))
+			return Choice.NONE;
 		if (voidBelow) {
 			if (in.elytraWorn()) return new Choice(Method.ELYTRA, -1, 0, "void below: glide with the elytra");
 			if (in.havePearl() && in.pearlToLand()) return new Choice(Method.PEARL_TO_LAND, -1, PEARL_DAMAGE,
@@ -295,7 +300,7 @@ public final class FallSave {
 		for (int dx = -radius; dx <= radius; dx++) {
 			for (int dz = -radius; dz <= radius; dz++) {
 				if (dx * dx + dz * dz > radius * radius) continue;
-				for (int y = ey + 4; y >= ey - depth; y--) {
+				for (int y = ey + 12; y >= ey - depth; y--) {
 					BlockTraits b = w.traitsAt(ex + dx, y, ez + dz);
 					if (!b.solid() || b.hazardous()) continue;
 					if (w.traitsAt(ex + dx, y + 1, ez + dz).passable() && w.traitsAt(ex + dx, y + 2, ez + dz).passable()) {
@@ -307,11 +312,14 @@ public final class FallSave {
 		}
 		tops.sort(java.util.Comparator.comparingDouble(t -> Math.hypot(t.x() + 0.5 - eye.x(), t.z() + 0.5 - eye.z())
 				+ Math.abs(t.y() - eye.y()) * 0.3));
+		// For each candidate (nearest first) the quickest pitch that lands on its top; a lob up to -80 degrees brings
+		// the pearl back onto a platform the thrower has already fallen below.
 		int tried = 0;
 		for (Pos t : tops) {
 			if (++tried > 40) break;
 			double yaw = Math.toDegrees(Math.atan2(-(t.x() + 0.5 - eye.x()), t.z() + 0.5 - eye.z()));
-			for (int pitch = -50; pitch <= 70; pitch += 2) {
+			PearlShot best = null;
+			for (int pitch = -80; pitch <= 70; pitch += 2) {
 				Vec3d v = Ballistics.direction(yaw, pitch).scale(p.speed()).add(vel);
 				Vec3d pos = eye;
 				for (int tick = 1; tick <= 60; tick++) {
@@ -319,14 +327,16 @@ public final class FallSave {
 					int bx = (int) Math.floor(next.x()), by = (int) Math.floor(next.y()), bz = (int) Math.floor(next.z());
 					if (w.traitsAt(bx, by, bz).collision() > 0) {
 						// Hit something: good only if it is the target block's top (from above).
-						if (bx == t.x() && bz == t.z() && by == t.y() - 1 && v.y() < 0) return new PearlShot(yaw, pitch, t, tick);
+						if (bx == t.x() && bz == t.z() && by == t.y() - 1 && v.y() < 0
+								&& (best == null || tick < best.ticks())) best = new PearlShot(yaw, pitch, t, tick);
 						break;
 					}
-					if (next.y() < t.y() - 3) break;
+					if (next.y() < t.y() - 3 && v.y() < 0) break;
 					pos = next;
 					v = new Vec3d(v.x() * p.drag(), v.y() * p.drag() - p.gravity(), v.z() * p.drag());
 				}
 			}
+			if (best != null) return best;
 		}
 		return null;
 	}
