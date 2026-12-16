@@ -520,6 +520,7 @@ public final class Agent {
 		m.put("1v2 snowballs at the second", (long) disruptThrows);
 		m.put("1v2 cobweb splits", (long) webSplits);
 		m.put("low-health water", (long) waterDefences);
+		m.put("shield up before a pearl", (long) shieldPearls);
 		m.put("fall saves ended", (long) fallSavesLanded);
 		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
 		m.put("goal switches", (long) goalSwitches);
@@ -543,11 +544,11 @@ public final class Agent {
 
 	/**
 	 * Beds placed / bed bombs detonated / rod casts / rod reels / snowballs / double-hand starts / crit-spam jumps /
-	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent / 1v2 cobweb splits / low-health water.
+	 * wind-charge launches / knockback cancels / 1v2 line-ups / 1v2 snowballs at the second opponent / 1v2 cobweb splits / low-health water / shield up before a pearl.
 	 */
 	public int[] utilityCounts() {
 		return new int[] {bedsPlaced, bedBombs, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps, windLaunches,
-				kbCancels, lineUps, disruptThrows, webSplits, waterDefences};
+				kbCancels, lineUps, disruptThrows, webSplits, waterDefences, shieldPearls};
 	}
 
 	/** Loyalty-trident throws released this session. */
@@ -2107,6 +2108,8 @@ public final class Agent {
 	private long lastWebSkipLog = Long.MIN_VALUE / 2;
 	private long lastWebSplitTick = Long.MIN_VALUE / 2;
 	private long lastWaterDefenceTick = Long.MIN_VALUE / 2;
+	private long lastShieldPearlTick = Long.MIN_VALUE / 2;
+	private int shieldPearls;
 	private int waterDefences;
 	private int webSplits;
 	private long lastWebChoiceLog = Long.MIN_VALUE / 2;
@@ -2433,7 +2436,23 @@ public final class Agent {
 				: snap.world().traitsAt(landing.x(), (int) Math.floor(ground) - 1, landing.z());
 		if (Double.isNaN(ground) || lt.hazardous() || s.pos().y() - ground >= 6) return null;
 		b.rotation = new Rotation(yaw, -25.0);
-		if (Math.abs(Angles.wrap(yaw - s.yaw())) < 8 && Math.abs(s.pitch() + 25) < 6) {
+		boolean aimed = Math.abs(Angles.wrap(yaw - s.yaw())) < 8 && Math.abs(s.pitch() + 25) < 6;
+		// Shield + pearl (user clutch list #46): while turning away, keep the shield up. Use with a pearl in the main
+		// hand would throw it instead of blocking, so the pearl is only selected once the aim has settled.
+		boolean shield = ItemClassifier.roles(s.offHand()).contains(ItemRole.SHIELD) && s.cooldown("minecraft:shield") <= 0
+				&& t.pos().distanceTo(s.pos()) < 4.5;
+		if (!aimed && shield) {
+			b.holdUse = true;
+			if (tick - lastShieldPearlTick > 100) {
+				shieldPearls++;
+				log.add(tick, DecisionLog.Kind.ACTION, "shield up while turning to pearl", why, Double.NaN);
+			}
+			lastShieldPearlTick = tick;
+			b.label("escape: shield up, turning to pearl");
+			ItemRole melee = bestMeleeRole(s);
+			return new Object[] {null, melee};
+		}
+		if (aimed && ItemClassifier.roles(s.mainHand()).contains(ItemRole.ENDER_PEARL)) {
 			b.useOnce = true;
 			log.add(tick, DecisionLog.Kind.ACTION, why, "landing≈" + landing, Double.NaN);
 		}

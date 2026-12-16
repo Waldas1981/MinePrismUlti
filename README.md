@@ -6,8 +6,8 @@ inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ra
 (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental (1.2.0-beta.4).** The jar builds in CI. The pure-Java decision core has 250 passing unit
-> tests (including benchmarks and a duel simulator), and 26 real 26.3 client game-test scenarios pass in CI. See
+> **Status: experimental (1.2.0-beta.4).** The jar builds in CI. The pure-Java decision core has 264 passing unit
+> tests (including benchmarks and a duel simulator), and 27 real 26.3 client game-test scenarios pass in CI. See
 > [docs/test-report.md](docs/test-report.md) for exactly what was and was not verified. Nobody has play-tested it
 > against human opponents. The simulator numbers come from a model, not from Minecraft matches.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
@@ -63,11 +63,14 @@ from an in-game panel opened with **`[`**.
   - **Fall saves** (`useFallSaves`): slime or hay bale, ladder, boat, elytra, wind charge and pearl straight down.
     Each one ran in the real client: 0 damage, except the pearl, which costs its usual 5.
   - **Knockback cancel**: a cobweb or water in the path of a hit that would carry you off an edge.
+  - **Pearl back onto land** when knocked off over the void (lobs too, once below the platform).
   - **1v2 tactics** (`outnumberedTactics`): focus the enemy that dies first, keep both in front of you, throw
-    snowballs at the second while your hit recharges, and escape when critical.
+    snowballs at the second while your hit recharges, web the second as it closes in, and escape when critical.
+  - **Low health**: water at your feet when the opponent is close (no crits for them in water), and the shield
+    stays up while turning to pearl away.
   - **Utility**: bed bombs in the Nether/End, fishing rod, snowballs, double-handing totems, sprint-reset crits and
     crit spam (off by default).
-  - Knockback cancel, 1v2 and utility are unit-tested only.
+  - Knockback cancel, 1v2, low-health water, shield + pearl and utility are unit-tested only.
 - **Limits** tab: allow or deny block placing/breaking, webs, water, lava, explosives (off by default),
   pearls, potions and inventory moves; the path-search budget; pause on manual keys / mouse look; auto-respawn;
   stop on death; and the multiplayer confirmation.

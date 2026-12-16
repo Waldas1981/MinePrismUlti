@@ -2231,7 +2231,7 @@
   },
   {
    "id": "fall-saves",
-   "name": "Fall saves (slime/hay, ladder, boat, elytra, wind charge, pearl down)",
+   "name": "Fall saves (slime/hay, ladder, boat, elytra, wind charge, pearl down, pearl back onto land)",
    "aliases": [
     "mlg",
     "slime clutch",
@@ -2287,7 +2287,8 @@
      "core.FallSaveTest#agentPlacesABoatThenTriesToBoardIt",
      "core.FallSaveTest#boatOnlyWhenThereIsTimeToBoard",
      "core.FallSaveTest#agentThrowsAWindChargeInTheWindow",
-     "core.FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse"
+     "core.FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse",
+     "core.FallSaveTest#agentKnockedIntoTheVoidPearlsBackOntoTheLand"
     ],
     "gametests": [
      "19a hay bale save",
@@ -2295,12 +2296,13 @@
      "19c ladder save",
      "19d pearl down save",
      "19e wind charge save",
-     "19f boat save"
+     "19f boat save",
+     "19h pearl knock-off save"
     ]
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Real client (CI for 62fbe74): hay, slime, ladder, boat (9 blocks), wind charge and elytra 0 damage; pearl down 5. 19c-g print results and do not fail CI.",
+   "notes": "Real client (CI for 62fbe74): hay, slime, ladder, boat (9 blocks), wind charge and elytra 0 damage; pearl down 5. 19c-g print results and do not fail CI. Pearl back onto land after a knock-off over the void: game test 19h run 2 saved (run 1 missed, see test report 3k).",
    "combos": [
     "water-clutch and web-fall-cancel come first where they work"
    ],
@@ -2548,13 +2550,14 @@
     ],
     "tests": [
      "core.ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat",
-     "core.ImplementedTechniquesTest#noPearlEscapeWhenPearlsAreNotAllowed"
+     "core.ImplementedTechniquesTest#noPearlEscapeWhenPearlsAreNotAllowed",
+     "core.ImplementedTechniquesTest#shieldStaysUpWhileTurningThenThePearlIsThrown"
     ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "No closed-loop test yet.",
+   "notes": "No closed-loop test yet. With a shield in the offhand it blocks while turning and only then selects and throws the pearl.",
    "combos": [
     "low and losing -> pearl away -> heal -> re-engage"
    ],

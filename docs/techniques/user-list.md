@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 44, not built 26, client-tested 14, not possible 10, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 45, not built 24, client-tested 15, not possible 10, mechanic read, not built 1 (4 of the not built deliberately). "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -199,12 +199,12 @@ trident; 1.8- and Bedrock-only items.
 | 30 | Lava void clutch | not possible | lava needs a block to be placed on |
 | 31 | Pearl void save | unit-tested | `useFallSaves`: over the void, an ender pearl is thrown onto the nearest land it can reach (`FallSaveTest#pearlShotFindsAnIslandAcrossTheVoid`, `voidNeedsElytraOrAPearlOntoLand`) |
 | 32 | Pearl fall save | client-tested | `useFallSaves`: with nothing better, a pearl straight down: 5 damage instead of 15 (`FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse`; real client game test 19d: health lost 5) |
-| 33 | Pearl knockback save | unit-tested (game test 19h measures it) | knocked off over the void (falling, nothing within 40 blocks below) with pearls: one is thrown back onto the land as soon as the fall starts, lobbing up to -88 degrees once below the platform. The shot is accepted only if the point vanilla teleports to (the pearl's position at the start of the tick it hits) has ground under the whole player box (`FallSaveTest#agentKnockedIntoTheVoidPearlsBackOntoTheLand`, `voidPearlStartsAsSoonAsTheFallDoes`). Game test 19h run 1 (old model): the pearl clipped the platform's side and the player was put back beside the edge |
+| 33 | Pearl knockback save | client-tested | knocked off over the void (falling, nothing within 40 blocks below) with pearls: one is thrown back onto the land as soon as the fall starts, lobbing up to -88 degrees once below the platform. The shot is accepted only if the point vanilla teleports to (the pearl's position at the start of the tick it hits) has ground under the whole player box (`FallSaveTest#agentKnockedIntoTheVoidPearlsBackOntoTheLand`, `voidPearlStartsAsSoonAsTheFallDoes`). Game test 19h run 1 (old model): the pearl clipped the platform's side and the player was put back beside the edge. Run 2 (`3532d7a`): back on the platform, one pearl used (game test 19h) |
 | 34 | Pearl + block | not built |  |
 | 35 | Pearl behind a wall | unit-tested (not wall-specific) | `pearl-escape` throws away from the threat onto safe ground within 6 blocks of height (`ImplementedTechniquesTest#agentPearlsAwayFromACloseThreat`); it does not look for a spot behind a wall |
 | 36 | Flash pearl | not built | timing claim unverified (`claim-flash-pearl`) |
 | 37 | Wind charge fall save | client-tested | `useFallSaves`: a wind charge at the floor in the narrow window where it explodes before the landing (`FallSaveTest#agentThrowsAWindChargeInTheWindow`); real client game test 19e, 21 blocks: 0 damage. The window is narrow: it is not hit on every fall height |
-| 38 | Wind charge knockback save | not built |  |
+| 38 | Wind charge knockback save | not built | only possible while still over the floor: a wind charge on the floor ahead bursts and pushes back. Over the void there is nothing for it to burst on (it explodes only on a hit), and the only surfaces in reach are on the land side, so the burst pushes further out. Not built; onto ground below, the wind charge fall save (#37) applies |
 | 39 | Wind charge void save | not possible | a wind charge explodes on a block or entity; over the void there is nothing in reach |
 | 40 | Wind charge + elytra | not built |  |
 | 41 | Totem at 1 HP | unit-tested | `totem-offhand` |
@@ -212,7 +212,7 @@ trident; 1.8- and Bedrock-only items.
 | 43 | Gapple at 1 HP | unit-tested | `gapple-timing` |
 | 44 | Splash heal at 1 HP | client-tested | `splash-heal-self`, game test 10 |
 | 45 | Shield at 1 HP | unit-tested | `shield-block` |
-| 46 | Shield + pearl | not built |  |
+| 46 | Shield + pearl | unit-tested | pearl escape with a shield in the offhand: shield up (sword in hand) while turning away, pearl selected and thrown once aimed; never holds use with the pearl in hand, which would throw it (`ImplementedTechniquesTest#shieldStaysUpWhileTurningThenThePearlIsThrown`) |
 | 47 | Strafe at 1 HP | unit-tested | `strafing` (`useStrafing`): A/D in melee range, none when switched off (`ImplementedTechniquesTest#agentStrafesInMeleeRange`, `strafeCountDependsOnTheToggle`) |
 | 48 | S-tap at 1 HP | unit-tested | `s-tap` |
 | 49 | Axe disable at 1 HP | unit-tested | `axe-shield-disable` |
@@ -227,11 +227,11 @@ trident; 1.8- and Bedrock-only items.
 | 58 | Elytra at 1 HP | unit-tested | the elytra save opens the glide when falling (`useFallSaves`, `FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`); flying away to escape at 1 HP is not built |
 | 59 | Boat at 1 HP | not built |  |
 | 60 | Crafting table at 1 HP | not built | the list's claim that it interrupts attacks is unverified |
-| 61 | TNT clutch | not built |  |
-| 62 | Crystal clutch | not built |  |
-| 63 | Bed clutch | not built |  |
-| 64 | TNT cart clutch | not built |  |
-| 65 | Explosion + pearl | not built |  |
+| 61 | TNT clutch | not built (deliberately) | TNT needs flint and steel and has an 80-tick (4 s) fuse; a power-4 blast next to you costs more health than the fall it would save. `allowExplosives` is off by default |
+| 62 | Crystal clutch | not built (deliberately) | a crystal (power 6) bursting next to you deals more damage than nearly any fall without Blast Protection; the agent never detonates explosives at its own position |
+| 63 | Bed clutch | not built (deliberately) | a bed (power 5) in the Nether/End next to you: same reason as #62. Bed bombs at the opponent are built (`bed-explosion`) |
+| 64 | TNT cart clutch | not built (deliberately) | needs rails, a TNT minecart and a trigger; far too slow as a clutch |
+| 65 | Explosion + pearl | unit-tested (via #33) | the void pearl save does not care what caused the fall: launched off by an explosion, it pearls back the same way (#33, `FallSaveTest#agentKnockedIntoTheVoidPearlsBackOntoTheLand`) |
 | 66 | Void: 1 block | unit-tested | `block-clutch` (as #1) |
 | 67 | Void: 2 blocks | client-tested | `block-clutch` (as #2; 12c is a deadly drop, not the void) |
 | 68 | Void: 3 blocks | unit-tested | `block-clutch` (as #3) |
@@ -251,7 +251,7 @@ trident; 1.8- and Bedrock-only items.
 | 82 | KB: water | unit-tested | as #15 |
 | 83 | KB: block reset | unit-tested | `block-clutch`: the wall block (as #7) |
 | 84 | KB: pearl | unit-tested | knocked out over the void, the pearl-onto-land save (#31) throws back to the nearest land |
-| 85 | KB: wind charge | not built |  |
+| 85 | KB: wind charge | not built | only possible while still over the floor: a wind charge on the floor ahead bursts and pushes back. Over the void there is nothing for it to burst on (it explodes only on a hit), and the only surfaces in reach are on the land side, so the burst pushes further out. Not built; onto ground below, the wind charge fall save (#37) applies |
 | 86 | KB: elytra | unit-tested | knocked out over the void, the elytra save (#75) opens the glide |
 | 87 | 1v2: isolate | unit-tested | `outnumberedTactics`: with 2+ opponents near, the target is the one that dies first, kept with the usual stickiness (`OutnumberedTest#focusPicksTheOneThatDiesFirst`) |
 | 88 | 1v2: pearl split | unit-tested | at critical health with more than one enemy near, ESCAPE (pearl away) beats healing in place (`OutnumberedTest#criticalAndOutnumberedEscapes`) |

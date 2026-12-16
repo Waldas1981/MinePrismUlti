@@ -249,4 +249,27 @@ public class ImplementedTechniquesTest {
 		if (placed) assertTrue(logged(log, "low health: water at feet"));
 		return placed;
 	}
+
+	/** Shield + pearl (#46): the shield is up (sword in hand) while turning away, then the pearl is thrown. */
+	@Test
+	public void shieldStaysUpWhileTurningThenThePearlIsThrown() {
+		DecisionLog log = new DecisionLog(512);
+		Agent a = new Agent(config(), log);
+		a.start(0, 53);
+		Fixtures.SelfBuilder sb = new Fixtures.SelfBuilder().slot(0, Fixtures.sword("iron", 6)).slot(5, PEARLS)
+				.slot(SelfView.OFFHAND, Fixtures.SHIELD);
+		sb.health = 3;
+		EntityView threat = Fixtures.player(2, "Threat", new Vec3d(0.5, 64, 3.5), 20);
+		boolean[] blocked = new boolean[1];
+		boolean thrown = run(a, new Fixtures.FakeWorld(), sb, 80, k -> new EntityView[] {threat}, (in, b) -> {
+			if (in.holdUse() && !held(b).equals("minecraft:ender_pearl")) blocked[0] = true;
+			assertFalse("never holds use with the pearl in hand (that would throw it)",
+					in.holdUse() && held(b).equals("minecraft:ender_pearl"));
+			return in.useOnce() && held(b).equals("minecraft:ender_pearl");
+		});
+		assertTrue("blocked with the shield first", blocked[0]);
+		assertTrue("then threw the pearl", thrown);
+		assertTrue("away from the threat: yaw " + sb.yaw, Math.abs(Math.abs(sb.yaw) - 180) < 10);
+		assertTrue(logged(log, "shield up while turning to pearl"));
+	}
 }

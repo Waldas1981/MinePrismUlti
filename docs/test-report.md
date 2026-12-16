@@ -560,9 +560,9 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
 
 ## 3k. Unreleased (1.2.0-beta.4 work): fall saves, utility tactics, knockback cancel, 1v2
 
-- **Unit tests: 263, 0 failures** (sandbox; CI for `62fbe74`: 250, for `af31269`: 262, all passing). Also new:
+- **Unit tests: 264, 0 failures** (sandbox; CI for `62fbe74`: 250, `af31269`: 262, `3532d7a`: 263, all passing). Also new:
   `ImplementedTechniquesTest` (pre-fight buffs, crossbow, pearl escape, extinguish, strafing, re-totem after a pop,
-  water at low health) and the 1v2 cobweb split. New classes: `FallSaveTest` (16), `UtilityTacticsTest` (11),
+  water at low health, shield + pearl) and the 1v2 cobweb split. New classes: `FallSaveTest` (16), `UtilityTacticsTest` (11),
   `KnockbackCancelTest` (6), `OutnumberedTest` (5). Duel simulation unchanged at 89-7-0 (96 matches).
 - **Real client, new scenario 19 (fall saves, `MINEPRISM_GAMETEST_PASSED all 26 scenarios`, 27 with 19h).** 19a and 19b are
   asserted; 19c–h are report-only (they print a RESULT line and do not fail the run). Health is measured as the
@@ -596,6 +596,9 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
     - Lobs up to -88 degrees are searched, with a 1-degree aim tolerance for steep lobs.
   - Unit test `agentKnockedIntoTheVoidPearlsBackOntoTheLand` now flies the pearl actually thrown and checks the
     teleport point.
+  - Run 2 (`3532d7a`): **saved.** The pearl was decided 0.4 blocks into the fall: "19h RESULT pearl knock-off:
+    knocked off yes, back on the platform yes (x=40.54 y=151.00), pearls left 3". `JUnit: tests=263 failures=0`,
+    `MINEPRISM_GAMETEST_PASSED all 27 scenarios`.
 - **Not tested in the client:** knockback cancel (cobweb/water in the knockback path), the 1v2 behaviour (focus,
   line-up, snowballs at the second, escape when critical), bed bombs, rod, snowballs, double-handing and crit spam.
   These are unit-tested only.
