@@ -267,7 +267,7 @@ public class FallSaveTest {
 		int[] placeTick = {-1};
 		int[] n = {0};
 		boolean[] boarded = new boolean[1];
-		sb.pitch = 60; // a short drop: already looking down-ish
+		// From level view (pitch 0), like game test 19f: the save starts once the landing is known to hurt.
 		fall(a, w, sb, 74, (in, b) -> {
 			n[0]++;
 			if (in.useOnce() && b.inv.get(b.selected).id().equals("minecraft:oak_boat")) {

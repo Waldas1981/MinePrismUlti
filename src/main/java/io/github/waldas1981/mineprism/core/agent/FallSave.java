@@ -176,8 +176,13 @@ public final class FallSave {
 			// Already gliding (our elytra save): keep steering it while the fall is not over.
 			return in.elytraWorn() ? new Choice(Method.ELYTRA, 0, 0, "gliding") : Choice.NONE;
 		}
-		if (in.fallDistance() <= FallClutch.MIN_FALL || in.velocityY() >= -0.6) return Choice.NONE;
 		boolean voidBelow = Double.isNaN(in.heightAboveGround());
+		// Start once the landing is known to hurt, not only after 5 blocks: a boat or ladder needs the view turned
+		// down before the ground is in reach (game test 19f run 2: a 9-block fall chosen at 5.7 blocks had 2 ticks
+		// left and the pitch was still 46 degrees at the ground).
+		boolean early = !voidBelow && in.velocityY() < -0.3
+				&& FallClutch.predictedDamage(in.fallDistance(), in.heightAboveGround(), in.landing()) >= 2; // 1 heart or more
+		if (!early && (in.fallDistance() <= FallClutch.MIN_FALL || in.velocityY() >= -0.6)) return Choice.NONE;
 		if (voidBelow) {
 			if (in.elytraWorn()) return new Choice(Method.ELYTRA, -1, 0, "void below: glide with the elytra");
 			if (in.havePearl() && in.pearlToLand()) return new Choice(Method.PEARL_TO_LAND, -1, PEARL_DAMAGE,
