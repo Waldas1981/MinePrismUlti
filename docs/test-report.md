@@ -558,7 +558,13 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
 - Not tested in the client: the fall drill, armoured or moving mobs, more than one mob, the panel buttons themselves
   (the scenario drives `PracticeController` directly).
 
-## 3k. Unreleased (1.2.0-beta.4 work): fall saves, utility tactics, knockback cancel, 1v2
+## 3k. 1.2.0-beta.4 (pre-release): fall saves, utility tactics, knockback cancel, 1v2
+
+Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismUlti/releases/tag/v1.2.0-beta.4>
+(tag on `0a21dbe`). Build run green there: `JUnit: tests=264 failures=0 errors=0 skipped=0`,
+`MINEPRISM_GAMETEST_PASSED all 27 scenarios`. Release workflow run 49853926719 succeeded. Asset
+`mineprism-ulti-1.2.0-beta.4.jar`, 533,920 bytes, sha256
+`a44e49dacebf5401b930bcc57e8d8b16a458be94cd32c5d79af21c1c4855b0ca`.
 
 - **Unit tests: 264, 0 failures** (sandbox; CI for `62fbe74`: 250, `af31269`: 262, `3532d7a`: 263, all passing). Also new:
   `ImplementedTechniquesTest` (pre-fight buffs, crossbow, pearl escape, extinguish, strafing, re-totem after a pop,
