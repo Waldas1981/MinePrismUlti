@@ -12,9 +12,9 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | researched | 18 |
 | mechanic-verified | 5 |
 | implemented | 5 |
-| tested-unit | 50 |
-| tested-client | 10 |
-| **total** | **96** |
+| tested-unit | 49 |
+| tested-client | 12 |
+| **total** | **97** |
 
 ## sword-melee
 
@@ -130,7 +130,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
 | Elytra mace dive | mechanic-verified | code / medium | Dive with an elytra, stop gliding, then smash. — Smash is impossible while fall-flying (MaceItem check). |
-| Elytra save | tested-unit | code / medium | Open an elytra in the air (fresh jump press while falling) to glide instead of taking fall damage or falling into the void. — Firework boosting is modelled in the physics but not used for travel. <br>Combos: knocked off -> elytra -> glide back <br>Switch: `useFallSaves` |
+| Elytra save | tested-client | in-game / medium | Open an elytra in the air (fresh jump press while falling) to glide instead of taking fall damage or falling into the void. — Firework boosting is modelled in the physics but not used for travel. Real client (game test 19g, 18-block fall): glide opened, 0 damage. <br>Combos: knocked off -> elytra -> glide back <br>Switch: `useFallSaves` |
 
 ## cobweb
 
@@ -178,12 +178,13 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
+| Fall saves (slime/hay, ladder, boat, elytra, wind charge, pearl down) | tested-client | in-game / high | The other MLG saves players use when water and webs are not an option: place slime (no damage) or hay (x0.2) on the landing block, hang a ladder on a wall beside the landing cell, place a boat and board it, open an elytra, burst a wind charge at the ground just before landing, or throw a pearl straight down (5 damage instead of the fall). — Real client (CI for 62fbe74): hay, slime, ladder, boat (9 blocks), wind charge and elytra 0 damage; pearl down 5. 19c-g print results and do not fail CI. <br>Combos: water-clutch and web-fall-cancel come first where they work <br>Switch: `useFallSaves` |
 | Block clutch (edge catch, wall and bridge back) | tested-client | in-game / medium | Knocked off an edge over the void or a deadly drop, place a chain of 1-4 hotbar blocks outward from the edge so the predicted fall path lands on them (or, still sliding on the floor, one block in front as a wall); then sneak-bridge back from the catch island to real land. — Only hotbar blocks are used. Not built: the jump block clutch (deliberately jumping off and placing). <br>Combos: knocked over the edge -> block chain catch -> sneak-bridge back -> re-engage <br>Switch: `useBlockClutch` |
 | Hazard-aware pathing | tested-unit | code / high | A* with hazard costs, never through lava or fire. <br>Combos: chase -> path avoiding lava/void/webs |
 | Strafing | implemented | code / medium | Circle-strafe while fighting. <br>Combos: in melee range -> strafe -> strike when charged <br>Switch: `useStrafing` |
 | Speed bridging | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Bridging techniques from the user list (names not preserved here). |
 | Strafe intercept (#61) | tested-unit | code / low | When the opponent is strafing (sideways speed share >= 0.5), move toward where they will be instead of where they are. <br>Combos: they strafe -> INTERCEPT (our own strafing paused) -> strike in reach -> resume strafing <br>Switch: `technique:strafe-intercept` |
-| Claim: hay bale = 1 block less fall *(fact check: false)* | researched | code / high | False. HayBlock.fallOn calls causeFallDamage(fd, 0.2F): fall damage is multiplied by 0.2 (80 % less), not reduced by one block. Honey block is the same (x0.2); slime block x0 unless sneaking; powder snow does no fall damage. |
+| Claim: hay bale = 1 block less fall *(fact check: false)* | researched | code / high | False. HayBlock.fallOn calls causeFallDamage(fd, 0.2F): fall damage is multiplied by 0.2 (80 % less), not reduced by one block. Honey block is the same (x0.2); slime block x0 unless sneaking; powder snow does no fall damage. — Used by fall-saves; real client game test 19a (18-block fall onto a placed hay bale): lowest health seen 20 -> 20. |
 | Claim: sneaking/jumping halves knockback *(fact check: false)* | researched | code / high | False for sneaking: LivingEntity.knockback has no sneak term (power x (1 - knockback resistance); horizontal v/2 - dir x power). Jumping matters only through being airborne: no vertical knockback is added in the air, and your own velocity is halved, which is what jump-reset exploits. |
 
 ## clicking

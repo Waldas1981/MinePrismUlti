@@ -6,8 +6,8 @@ inventory, uses consumables, splash potions, water and lava buckets, cobwebs, ra
 (when you allow it) explosives. You control it
 from an in-game panel opened with **`[`**.
 
-> **Status: experimental (1.2.0-beta.3).** The jar builds in CI. The pure-Java decision core has 212 passing unit
-> tests (including benchmarks and a duel simulator), and 25 real 26.3 client game-test scenarios pass in CI. See
+> **Status: experimental (1.2.0-beta.4).** The jar builds in CI. The pure-Java decision core has 250 passing unit
+> tests (including benchmarks and a duel simulator), and 26 real 26.3 client game-test scenarios pass in CI. See
 > [docs/test-report.md](docs/test-report.md) for exactly what was and was not verified. Nobody has play-tested it
 > against human opponents. The simulator numbers come from a model, not from Minecraft matches.
 > Expect rough edges, and **don't use it on servers whose rules forbid automation**.
@@ -16,7 +16,7 @@ from an in-game panel opened with **`[`**.
 
 1. Install **Fabric Loader ≥ 0.19.3** (tested with 0.19.5) for **Minecraft 26.3**, running on **Java 25**.
 2. Put **Fabric API 0.169.4+26.3** (or a newer 26.3 build) in `.minecraft/mods`.
-3. Put `mineprism-ulti-<version>.jar` (for example `mineprism-ulti-1.2.0-beta.3.jar`) in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
+3. Put `mineprism-ulti-<version>.jar` (for example `mineprism-ulti-1.2.0-beta.4.jar`) in `.minecraft/mods`. You can get it from the `mineprism-ulti-jar`
    artifact of a successful *Build* workflow run, from a GitHub release (if one has been published),
    or by building it yourself (see below). Use the plain jar, **not** `-sources.jar`.
 4. Check the jar against the `.sha256` file next to it: `sha256sum -c mineprism-ulti-<version>.jar.sha256` (optional).
@@ -59,6 +59,15 @@ from an in-game panel opened with **`[`**.
   it builds a 1–4 block catch from hotbar blocks, places a wall when it is still sliding along the floor, and
   sneak-bridges back to land. Also new: the **cobweb fall clutch** (where water evaporates) and the **loyalty-trident
   throw** (`useTridentThrow`).
+- New in 1.2.0-beta.4:
+  - **Fall saves** (`useFallSaves`): slime or hay bale, ladder, boat, elytra, wind charge and pearl straight down.
+    Each one ran in the real client: 0 damage, except the pearl, which costs its usual 5.
+  - **Knockback cancel**: a cobweb or water in the path of a hit that would carry you off an edge.
+  - **1v2 tactics** (`outnumberedTactics`): focus the enemy that dies first, keep both in front of you, throw
+    snowballs at the second while your hit recharges, and escape when critical.
+  - **Utility**: bed bombs in the Nether/End, fishing rod, snowballs, double-handing totems, sprint-reset crits and
+    crit spam (off by default).
+  - Knockback cancel, 1v2 and utility are unit-tested only.
 - **Limits** tab: allow or deny block placing/breaking, webs, water, lava, explosives (off by default),
   pearls, potions and inventory moves; the path-search budget; pause on manual keys / mouse look; auto-respawn;
   stop on death; and the multiplayer confirmation.

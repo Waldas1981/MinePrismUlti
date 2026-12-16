@@ -560,7 +560,7 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
 
 ## 3k. Unreleased (1.2.0-beta.4 work): fall saves, utility tactics, knockback cancel, 1v2
 
-- **Unit tests: 250, 0 failures** (sandbox). New classes: `FallSaveTest` (16), `UtilityTacticsTest` (11),
+- **Unit tests: 250, 0 failures** (sandbox, and CI for `62fbe74`: `JUnit: tests=250 failures=0 errors=0 skipped=0`). New classes: `FallSaveTest` (16), `UtilityTacticsTest` (11),
   `KnockbackCancelTest` (6), `OutnumberedTest` (5). Duel simulation unchanged at 89-7-0 (96 matches).
 - **Real client, new scenario 19 (fall saves, `MINEPRISM_GAMETEST_PASSED all 26 scenarios`).** 19a and 19b are
   asserted; 19c–g are report-only (they print a RESULT line and do not fail the run). Health is measured as the
@@ -570,6 +570,7 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
 |---|---|---|---|---|---|---|---|
 | 1 (`0fe82f4`) | 20 → 20 | 20 → 20 | 20 → 9, not hung | 20 → 19 | 20 → 20 | 20 → 10, not boarded (18 blocks) | 20 → 20 |
 | 2 (`4659b2a`) | 20 → 20 | 20 → 20 | **20 → 20, hung** | 20 → 15 (5 = expected) | 20 → 20 | 20 → 14, not boarded (9 blocks) | 20 → 20 |
+| 3 (`62fbe74`) | 20 → 20 | 20 → 20 | 20 → 20, hung | 20 → 15 | 20 → 20 | **20 → 20** (9 blocks) | 20 → 20 |
 
 - **Bugs these runs found and fixed:**
   - *Ladder never placed (run 1).* The agent aimed at the wall face beside the landing cell. At that grazing
@@ -579,7 +580,7 @@ Published as a GitHub **pre-release**: <https://github.com/Waldas1981/MinePrismU
     needs about 3 ticks between placing (4.45 blocks away) and landing. The boat is now chosen only for falls
     that leave that time (`FallSave.boatInTime`, about 11 blocks or less). Run 2 showed that the save also started
     too late (at 5.7 blocks fallen, with the view still 46° above straight down at the ground). Saves now start
-    as soon as the landing is predicted to cost 2 or more health, not only after 5 blocks.
+    as soon as the landing is predicted to cost 2 or more health, not only after 5 blocks. Run 3: 0 damage.
 - **Not tested in the client:** knockback cancel (cobweb/water in the knockback path), the 1v2 behaviour (focus,
   line-up, snowballs at the second, escape when critical), bed bombs, rod, snowballs, double-handing and crit spam.
   These are unit-tested only.

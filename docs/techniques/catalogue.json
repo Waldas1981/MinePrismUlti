@@ -2225,6 +2225,84 @@
    "noComboReason": ""
   },
   {
+   "id": "fall-saves",
+   "name": "Fall saves (slime/hay, ladder, boat, elytra, wind charge, pearl down)",
+   "aliases": [
+    "mlg",
+    "slime clutch",
+    "hay clutch",
+    "ladder clutch",
+    "boat clutch",
+    "boat mlg",
+    "wind charge clutch",
+    "pearl clutch"
+   ],
+   "category": "movement-bridging",
+   "kits": [
+    "any"
+   ],
+   "summary": "The other MLG saves players use when water and webs are not an option: place slime (no damage) or hay (x0.2) on the landing block, hang a ladder on a wall beside the landing cell, place a boat and board it, open an elytra, burst a wind charge at the ground just before landing, or throw a pearl straight down (5 damage instead of the fall).",
+   "prerequisites": [
+    "the item in the hotbar (elytra worn)",
+    "allowBlockPlacement for slime/hay/ladder",
+    "allowPearls for the pearl",
+    "the landing predicted to cost 2+ health"
+   ],
+   "steps": [
+    "choose: slime > ladder > elytra > hay > boat (falls up to ~11 blocks) > wind charge (in its window) > pearl down",
+    "select the item and look down as soon as the landing is known to hurt",
+    "use it when the target is in reach (4.3 blocks, boat 4.45; ladder: click the floor and it hangs on the wall)",
+    "boat: right-click it the next tick to board; elytra: fresh jump press"
+   ],
+   "timing": "blocks and ladder in the last 1-3 ticks; the boat needs 3 ticks between placing and landing; the wind charge window is narrow",
+   "version": "26.3",
+   "benefits": "no fall damage (pearl: 5)",
+   "risks": "a miss takes the full fall; the boat is only in time on shorter falls",
+   "counters": [
+    "knockback during the fall",
+    "no wall for the ladder, void below"
+   ],
+   "evidence": "in-game",
+   "confidence": "high",
+   "sources": [
+    "probe:17",
+    "probe:18"
+   ],
+   "status": "tested-client",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.FallSave#choose",
+     "core.agent.Agent#fallSave"
+    ],
+    "tests": [
+     "core.FallSaveTest#choiceOrderPrefersFullSaves",
+     "core.FallSaveTest#agentPlacesAHayBaleWhereTheFallEnds",
+     "core.FallSaveTest#agentHangsALadderOnTheWallBesideTheLandingCell",
+     "core.FallSaveTest#agentPlacesABoatThenTriesToBoardIt",
+     "core.FallSaveTest#boatOnlyWhenThereIsTimeToBoard",
+     "core.FallSaveTest#agentThrowsAWindChargeInTheWindow",
+     "core.FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse"
+    ],
+    "gametests": [
+     "19a hay bale save",
+     "19b slime block save",
+     "19c ladder save",
+     "19d pearl down save",
+     "19e wind charge save",
+     "19f boat save"
+    ]
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Real client (CI for 62fbe74): hay, slime, ladder, boat (9 blocks), wind charge and elytra 0 damage; pearl down 5. 19c-g print results and do not fail CI.",
+   "combos": [
+    "water-clutch and web-fall-cancel come first where they work"
+   ],
+   "toggle": "useFallSaves",
+   "noComboReason": ""
+  },
+  {
    "id": "knockback-cancel",
    "name": "Knockback cancel (web / water)",
    "aliases": [
@@ -3114,13 +3192,13 @@
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "code",
+   "evidence": "in-game",
    "confidence": "medium",
    "sources": [
     "https://minecraft.wiki/w/Elytra",
     "docs/research/api-notes-26.3.md"
    ],
-   "status": "tested-unit",
+   "status": "tested-client",
    "policy": "allowed",
    "implementation": {
     "code": [
@@ -3131,11 +3209,13 @@
      "core.FallSaveTest#agentOpensTheElytraWithAFreshJumpPress",
      "core.FallSaveTest#voidNeedsElytraOrAPearlOntoLand"
     ],
-    "gametests": []
+    "gametests": [
+     "19g elytra save"
+    ]
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Firework boosting is modelled in the physics but not used for travel.",
+   "notes": "Firework boosting is modelled in the physics but not used for travel. Real client (game test 19g, 18-block fall): glide opened, 0 damage.",
    "combos": [
     "knocked off -> elytra -> glide back"
    ],
@@ -4082,7 +4162,7 @@
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "",
+   "notes": "Used by fall-saves; real client game test 19a (18-block fall onto a placed hay bale): lowest health seen 20 -> 20.",
    "combos": [],
    "toggle": "",
    "noComboReason": "fact check",

@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 38, not built 30, client-tested 12, not possible 10, implemented, untested 4, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 36, not built 30, client-tested 14, not possible 10, implemented, untested 4, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -190,7 +190,7 @@ trident; 1.8- and Bedrock-only items.
 | 21 | Cobweb + block | not built |  |
 | 22 | Cobweb + water | not built | water is preferred where it works, the web where it does not; not combined |
 | 23 | Cobweb knockback cancel | unit-tested | `useKnockbackCancel`: knocked toward an edge with no blocks, look down and put a web in the cell the body is in (x0.25 motion a tick stops it) (`KnockbackCancelTest#agentStopsAHitTowardTheVoidWithACobweb`) |
-| 24 | Boat fall save | unit-tested (short falls only) | `useFallSaves`: boat placed on the floor from 4.45 blocks, then right-clicked to board (riding resets the fall distance) (`FallSaveTest#agentPlacesABoatThenTriesToBoardIt`). Only used when the fall leaves 3 ticks between placing and landing (falls up to ~11 blocks, `boatOnlyWhenThereIsTimeToBoard`): the boat entity reaches the client a tick after the use. Real client, 18 blocks: placed, landed on it the next tick, 14 damage (game test 19f run 1) |
+| 24 | Boat fall save | client-tested (falls up to ~11 blocks) | `useFallSaves`: boat placed on the floor from 4.45 blocks, then right-clicked to board (riding resets the fall distance) (`FallSaveTest#agentPlacesABoatThenTriesToBoardIt`). Only used when the fall leaves 3 ticks between placing and landing (falls up to ~11 blocks, `boatOnlyWhenThereIsTimeToBoard`): the boat entity reaches the client a tick after the use. Real client, 18 blocks: placed, landed on it the next tick, 14 damage (game test 19f run 1). Run 3 (`62fbe74`, 9 blocks): boarded, 0 damage |
 | 25 | Boat void save | not possible | a boat must be placed on a block or fluid (BoatItem ray-casts within 4.5); the void has neither |
 | 26 | Boat + sword | not built |  |
 | 27 | Boat escape | not built |  |
@@ -243,7 +243,7 @@ trident; 1.8- and Bedrock-only items.
 | 74 | Void: wind charge | not possible | as #39 |
 | 75 | Void: elytra | client-tested | `useFallSaves`: elytra opened with a fresh jump press while falling, also over the void (`FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`); real client game test 19g: 0 damage (over a floor) |
 | 76 | Void: hay bale | client-tested (not over the void) | hay bale / slime block placed on the floor under the fall (`FallSaveTest#agentPlacesAHayBaleWhereTheFallEnds`, `slimeIsNotSneakedOnceItIsThere`); real client game tests 19a (hay) and 19b (slime): asserted. Hay is x0.2 damage (`claim-hay-bale`), slime 0. Over the void a hay bale has nothing to sit on |
-| 77 | Void: ladder | unit-tested (needs a wall) | `useFallSaves`: looking down, click the floor under the landing cell with a ladder; the ladder hangs itself on the wall beside it (`FallSaveTest#agentHangsALadderOnTheWallBesideTheLandingCell`). It saves the fall when the last tick before landing starts inside that cell (`ladderCellY`). Real client run 1 aimed at the wall face and missed (11 damage); game test 19c measures the floor click. A pure void has no wall |
+| 77 | Void: ladder | client-tested (needs a wall) | `useFallSaves`: looking down, click the floor under the landing cell with a ladder; the ladder hangs itself on the wall beside it (`FallSaveTest#agentHangsALadderOnTheWallBesideTheLandingCell`). It saves the fall when the last tick before landing starts inside that cell (`ladderCellY`). Real client run 1 aimed at the wall face and missed (11 damage); game test 19c measures the floor click. A pure void has no wall. Runs 2 and 3: ladder hung, 0 damage |
 | 78 | KB: jump reset | unit-tested | `jump-reset` |
 | 79 | KB: S-tap | unit-tested | `s-tap` |
 | 80 | KB: sneak | not built | false as a knockback reducer (`claim-sneak-kb`) |
