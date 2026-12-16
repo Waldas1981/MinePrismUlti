@@ -19,7 +19,11 @@ public final class HotbarLayout {
 			Map.entry("obsidian", ItemRole.OBSIDIAN), Map.entry("anchor", ItemRole.RESPAWN_ANCHOR),
 			Map.entry("glowstone", ItemRole.GLOWSTONE), Map.entry("blocks", ItemRole.BUILDING_BLOCK),
 			Map.entry("totem", ItemRole.TOTEM), Map.entry("shield", ItemRole.SHIELD), Map.entry("trident", ItemRole.TRIDENT),
-			Map.entry("shears", ItemRole.SHEARS));
+			Map.entry("shears", ItemRole.SHEARS),
+			Map.entry("boat", ItemRole.BOAT), Map.entry("ladder", ItemRole.LADDER), Map.entry("slime", ItemRole.LANDING_BLOCK),
+			Map.entry("landing", ItemRole.LANDING_BLOCK), Map.entry("rod", ItemRole.FISHING_ROD),
+			Map.entry("snowball", ItemRole.SNOWBALL), Map.entry("firework", ItemRole.FIREWORK_ROCKET),
+			Map.entry("bed", ItemRole.BED));
 
 	private HotbarLayout() {
 	}

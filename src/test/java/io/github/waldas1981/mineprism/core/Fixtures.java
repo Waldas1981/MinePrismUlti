@@ -196,6 +196,7 @@ public final class Fixtures {
 		public Vec3d pos = new Vec3d(0.5, 64, 0.5), vel = Vec3d.ZERO;
 		public double yaw = 0, pitch = 0, health = 20, maxHealth = 20, absorption = 0, armor = 0, toughness = 0;
 		public boolean onGround = true, sprinting = false, inWater, inLava, inWeb, screenOpen, spectator, usingItem, onFire;
+		public boolean sneaking, onClimbable, passenger, gliding, horizontalCollision;
 		public String dimension = "minecraft:overworld";
 		public double fallDistance = 0;
 		public int food = 20, attackTicker = 100, selected = 0, useTicks = 0, hurtTime = 0;
@@ -215,8 +216,8 @@ public final class Fixtures {
 
 		public SelfView build() {
 			Box box = Box.ofCenterFeet(pos, 0.6, 1.8);
-			return new SelfView(pos, vel, box, 1.62, yaw, pitch, onGround, fallDistance, sprinting, false, inWater, inLava,
-					inWeb, false, false, false, false, health, maxHealth, absorption, food, 5, armor, toughness, attackDamage,
+			return new SelfView(pos, vel, box, 1.62, yaw, pitch, onGround, fallDistance, sprinting, sneaking, inWater, inLava,
+					inWeb, onClimbable, passenger, gliding, horizontalCollision, health, maxHealth, absorption, food, 5, armor, toughness, attackDamage,
 					attackSpeed, 0.1, 3.0, attackTicker, effects, selected, List.copyOf(inv), usingItem, useTicks, false,
 					cooldowns, dimension, false, spectator, screenOpen, hurtTime, onFire);
 		}

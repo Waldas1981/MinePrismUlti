@@ -345,6 +345,13 @@ public final class ControlScreen extends Screen {
 		toggle(l, "option.mineprism.useSTap", cfg().useSTap, v -> cfg().useSTap = v);
 		toggle(l, "option.mineprism.useTridentThrow", cfg().useTridentThrow, v -> cfg().useTridentThrow = v);
 		toggle(l, "option.mineprism.useBlockClutch", cfg().useBlockClutch, v -> cfg().useBlockClutch = v);
+		toggle(l, "option.mineprism.useFallSaves", cfg().useFallSaves, v -> cfg().useFallSaves = v);
+		toggle(l, "option.mineprism.critSpam", cfg().critSpam, v -> cfg().critSpam = v);
+		toggle(l, "option.mineprism.useRod", cfg().useRod, v -> cfg().useRod = v);
+		toggle(l, "option.mineprism.useSnowballs", cfg().useSnowballs, v -> cfg().useSnowballs = v);
+		toggle(l, "option.mineprism.useBedBombs", cfg().useBedBombs, v -> cfg().useBedBombs = v);
+		toggle(l, "option.mineprism.doubleHandTotems", cfg().doubleHandTotems, v -> cfg().doubleHandTotems = v);
+		toggle(l, "option.mineprism.useKnockbackCancel", cfg().useKnockbackCancel, v -> cfg().useKnockbackCancel = v);
 		toggle(l, "option.mineprism.useHitSelect", cfg().useHitSelect, v -> cfg().useHitSelect = v);
 		toggle(l, "option.mineprism.allowHalfSwing", cfg().allowHalfSwing, v -> cfg().allowHalfSwing = v);
 		toggle(l, "option.mineprism.antiMace", cfg().antiMace, v -> cfg().antiMace = v);

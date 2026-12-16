@@ -92,11 +92,21 @@ public final class ItemClassifier {
 			case "minecraft:elytra" -> r.add(ItemRole.ELYTRA);
 			case "minecraft:tnt" -> r.add(ItemRole.TNT);
 			case "minecraft:flint_and_steel" -> r.add(ItemRole.FLINT_AND_STEEL);
+			case "minecraft:ladder" -> r.add(ItemRole.LADDER);
+			case "minecraft:slime_block", "minecraft:hay_block", "minecraft:honey_block", "minecraft:powder_snow_bucket" ->
+				r.add(ItemRole.LANDING_BLOCK);
+			case "minecraft:firework_rocket" -> r.add(ItemRole.FIREWORK_ROCKET);
+			case "minecraft:fishing_rod" -> r.add(ItemRole.FISHING_ROD);
+			case "minecraft:snowball", "minecraft:egg", "minecraft:blue_egg", "minecraft:brown_egg" -> r.add(ItemRole.SNOWBALL);
+			case "minecraft:tnt_minecart" -> r.add(ItemRole.TNT_MINECART);
+			case "minecraft:rail", "minecraft:powered_rail", "minecraft:detector_rail", "minecraft:activator_rail" ->
+				r.add(ItemRole.RAIL);
 			default -> {
 			}
 		}
 		if (d.hasTag("minecraft:arrows") || id.endsWith("arrow")) r.add(ItemRole.ARROW);
 		if (d.hasTag("minecraft:beds")) r.add(ItemRole.BED);
+		if (id.endsWith("_boat") || id.endsWith("_raft")) r.add(ItemRole.BOAT);
 		if (d.glider() && !r.contains(ItemRole.ELYTRA)) r.add(ItemRole.ELYTRA);
 		if (d.equipSlot() != null && d.armor() > 0) {
 			switch (d.equipSlot()) {
@@ -123,7 +133,8 @@ public final class ItemClassifier {
 
 	private static boolean isGoodBuildingBlock(ItemDescriptor d, Set<ItemRole> r) {
 		if (r.contains(ItemRole.RESPAWN_ANCHOR) || r.contains(ItemRole.TNT) || r.contains(ItemRole.COBWEB)
-				|| r.contains(ItemRole.BED) || r.contains(ItemRole.GLOWSTONE))
+				|| r.contains(ItemRole.BED) || r.contains(ItemRole.GLOWSTONE) || r.contains(ItemRole.LADDER)
+				|| r.contains(ItemRole.RAIL) || r.contains(ItemRole.LANDING_BLOCK))
 			return false;
 		String id = d.id();
 		return !id.contains("sand") && !id.contains("gravel") && !id.contains("concrete_powder") && !id.contains("shulker_box")

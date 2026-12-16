@@ -14,12 +14,15 @@ import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.PiercingWeapon;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -87,7 +90,10 @@ public final class ActionApplier {
 			mc.options.keyUse.setDown(true); // re-assert: screens/focus changes release all keys
 		}
 
-		if (intent.useOnBlock() != null) {
+		boolean interacted = intent.useOnEntity() && interactUnderCrosshair(mc, p);
+		if (interacted) {
+			// boarded / used the entity: nothing else this tick
+		} else if (intent.useOnBlock() != null) {
 			useOnBlock(mc, p, intent.useOnBlock(), intent.useOnFace());
 		} else if (intent.useOnFluid() != null) {
 			useOnFluid(mc, p, intent.useOnFluid());
@@ -174,6 +180,40 @@ public final class ActionApplier {
 		p.swing(InteractionHand.MAIN_HAND, held.getAttackAnimation(), false);
 		p.connection.send(ServerboundPunchPacket.INSTANCE);
 		lastResult = "attack " + e.getName().getString();
+	}
+
+	/**
+	 * Right-clicks the nearest non-living, pickable entity (boat, minecart...) on the view ray within the entity
+	 * interaction range, if no block is in the way, through {@code MultiPlayerGameMode.interact} like a player's
+	 * use click on it. Returns true when the interaction succeeded.
+	 */
+	private boolean interactUnderCrosshair(Minecraft mc, LocalPlayer p) {
+		if (p.isHandsBusy() || mc.level == null) return false;
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getViewVector(1f);
+		double reach = p.entityInteractionRange();
+		Vec3 end = eye.add(look.scale(reach));
+		AABB area = p.getBoundingBox().expandTowards(look.scale(reach)).inflate(1.0);
+		Entity best = null;
+		Vec3 bestHit = null;
+		double bestD = Double.MAX_VALUE;
+		for (Entity e : mc.level.getEntities(p, area, x -> !(x instanceof LivingEntity) && x.isPickable())) {
+			var hit = e.getBoundingBox().inflate(e.getPickRadius()).clip(eye, end);
+			if (hit.isEmpty()) continue;
+			double d = eye.distanceToSqr(hit.get());
+			if (d < bestD) {
+				bestD = d;
+				best = e;
+				bestHit = hit.get();
+			}
+		}
+		if (best == null) return false;
+		BlockHitResult block = mc.level.clip(new ClipContext(eye, bestHit, ClipContext.Block.COLLIDER,
+				ClipContext.Fluid.NONE, p));
+		if (block.getType() != HitResult.Type.MISS) return false;
+		InteractionResult r = mc.gameMode.interact(p, best, new EntityHitResult(best, bestHit), InteractionHand.MAIN_HAND);
+		lastResult = "interact " + best.getName().getString() + ": " + r;
+		return r instanceof InteractionResult.Success;
 	}
 
 	private void useItem(Minecraft mc, LocalPlayer p) {

@@ -8,13 +8,13 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Status | Entries |
 |---|---|
-| catalogued | 10 |
-| researched | 20 |
-| mechanic-verified | 7 |
-| implemented | 6 |
-| tested-unit | 41 |
+| catalogued | 8 |
+| researched | 18 |
+| mechanic-verified | 6 |
+| implemented | 5 |
+| tested-unit | 48 |
 | tested-client | 10 |
-| **total** | **94** |
+| **total** | **95** |
 
 ## sword-melee
 
@@ -29,7 +29,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Jump-reset | tested-unit | code / medium | Jump at the moment you are hit to reduce the horizontal knockback taken. — Knockback on ground gives up to 0.4 horizontal; a sprint jump adds 0.2 toward the view (LivingEntity#jumpFromGround, probe 11), leaving ~0.2 when facing. Whether the jump lands on the same tick as the knockback on a real server depends on latency; not verified in-game. <br>Combos: we are hit -> jump on the hurt tick to reduce knockback -> counter-hit <br>Switch: `useJumpReset` |
 | Combo (let them land) | researched | wiki / medium | Chain hits by letting the opponent land between hits so knockback keeps them in your reach. |
 | Outspacing | tested-unit | code / medium | Hit from the edge of the 3-block entity reach so the opponent cannot hit back. — Their readiness is an estimate from their visible weapon attack speed and when they last hit us; missed swings are invisible, so unknown = assume ready. <br>Combos: their weapon recharging (estimate) -> step in -> strike -> step out |
-| Crit-spam | researched | wiki / medium | Continuous jumping crits. |
+| Crit-spam | tested-unit | code / high | Jump again as soon as you land so each charged hit lands while falling (crit x1.5); the attack cooldown still caps the damage rate. — Off by default: jumping slows the approach and makes you easier to hit-select. <br>Combos: crit-spam -> hit at full charge while falling <br>Switch: `critSpam` |
 | P-crit | researched | wiki / low | Crit while the opponent's vertical knockback lifts them, so your falling hit lands. |
 | Half-swing | tested-unit | code / medium | Attack at roughly 84.8-100% cooldown to trade a little damage for tempo. — Damage factor at 0.848 is 0.2+0.8*0.848^2 = 0.775. No crit and no sprint knockback below 0.9. Config: allowHalfSwing. <br>Combos: low on time in the trade -> partial-charge swing only when allowed -> back to full charge <br>Switch: `allowHalfSwing` |
 | Sweep attack | tested-unit | code / high | Grounded, full-charge, non-sprinting sword hit that also damages nearby entities. <br>Combos: several enemies within 3 blocks -> grounded charged sword hit sweeps |
@@ -70,7 +70,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Claim: anchors explode when placed in the Nether *(fact check: false)* | researched | code / high | False. Anchors work as spawn points where RESPAWN_ANCHOR_WORKS (the Nether) and explode when used elsewhere. |
 | Air anchor | researched | wiki / low | Place a second anchor in the air while the first one explodes. |
 | Hit crystal | researched | wiki / low | Sword hit followed by a crystal for combined damage. |
-| Double-handing | researched | wiki / low | Hold totems in both hands. |
+| Double-handing | tested-unit | code / high | Crystal PvP: with two or more totems hold a totem in the main hand as well as the offhand when an explosion could pop the first one, so the second pops on the next hit. <br>Combos: totem pops -> second totem already in hand -> re-totem offhand <br>Switch: `doubleHandTotems` |
 | Force a crystal (#67) | mechanic-verified | code / low | Pressure so the opponent spends an end crystal. Only valid bases (obsidian/bedrock with clear space above) matter. — No detector: the client can see crystals appear but not reliably attribute or count them, and we found no condition under which pressure makes spending one likely. EndCrystalItem fails if any entity is in the 1x2x1 box above the base (probe 14). |
 
 ## potions-nethpot
@@ -111,7 +111,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Bed explosion | mechanic-verified | code / high | Using a bed outside the Overworld explodes it with power 5. |
+| Bed explosion | tested-unit | code / high | Where beds do not work (Nether/End) clicking a bed explodes it with power 5: place a bed beside the target and click it, or click an existing one. — Needs allowExplosives; used only when ExplosiveTactics says the trade is worth it (enemy damage over self damage). <br>Combos: bed placed beside the foe -> click -> follow up while they are knocked back <br>Switch: `useBedBombs` |
 
 ## tnt-cart
 
@@ -123,14 +123,14 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Fishing rod pull | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Placeholder for the user's rod list items; names to be added. |
+| Fishing rod pull | tested-unit | code / medium | Cast a fishing rod at a target 3-9 blocks away and reel in after the hook lands: the hit gives knockback towards you and resets their sprint, the classic rod-combo opener. — Snowballs/eggs use the same path (useSnowballs, test UtilityTacticsTest#agentThrowsSnowballsWhileClosingIn). <br>Combos: rod -> close in -> first hit while they are slowed <br>Switch: `useRod` |
 
 ## elytra
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
 | Elytra mace dive | mechanic-verified | code / medium | Dive with an elytra, stop gliding, then smash. — Smash is impossible while fall-flying (MaceItem check). |
-| Elytra escape | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Placeholder for the user's elytra list items; names to be added. |
+| Elytra save | tested-unit | code / medium | Open an elytra in the air (fresh jump press while falling) to glide instead of taking fall damage or falling into the void. — Firework boosting is modelled in the physics but not used for travel. <br>Combos: knocked off -> elytra -> glide back <br>Switch: `useFallSaves` |
 
 ## cobweb
 
@@ -142,6 +142,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 | Cobweb at the opponent's feet | tested-unit | code / medium | Place a web at the opponent's predicted feet, also as a combo breaker. — Not yet tested in the client. <br>Combos: they approach on the ground -> web at their feet -> hit while slowed <br>Switch: `offensiveWebs` |
 | Bubbling | researched | wiki / medium | Place two webs on yourself (feet and head) as protection. |
 | Cobweb fall clutch | tested-client | in-game / high | Falling with cobwebs and no usable water (or in the Nether, where water evaporates): look down and place a web on the landing block; entering the web resets fall distance, so the landing does no damage. — Water stays first where it works (it is picked up again; a web leaves you stuck). A real-client game test (12b, Nether) was added; status rises to tested-client only once it passes in CI. <br>Combos: water-clutch (water first where it works); web-escape-cut / web-escape-water after landing |
+| Knockback cancel (web / water) | tested-unit | code / medium | Knocked toward an edge with no blocks: look down and put a cobweb in the cell the body is in (motion x0.25 a tick, it stops) or empty a water bucket there (x0.8 a tick, about half the distance). — Building blocks are preferred (block clutch: a wall in the path). User clutch list #15, #23, #81, #82. <br>Combos: hit toward the void -> web at the feet -> step out away from the edge <br>Switch: `useKnockbackCancel` |
 | Claim: crits from inside a web *(fact check: false)* | researched | code / medium | A web resets fall distance every tick, and crits need fall distance > 0, so a player stuck in a web should not crit; not yet tested in game. |
 | Lava destroys webs | mechanic-verified | code / medium | Flowing lava also destroys washed_away_by_fluids blocks, including webs. — Same FlowingFluid code path; not tested in game. |
 | Head web | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Community term from the user list. |
@@ -160,7 +161,7 @@ Generated from `catalogue.json` by `python3 scripts/techniques.py md`; do not ed
 
 | Technique | Status | Evidence / confidence | Summary |
 |---|---|---|---|
-| Wind-charge self-launch | implemented | code / medium | Use a wind charge at your own feet to launch upward (knockback x1.22 for the user), usually to set up a mace smash. — No dedicated test yet. <br>Combos: wind charge under us -> launch -> mace smash on the way down |
+| Wind-charge self-launch | tested-unit | code / high | Use a wind charge at your own feet to launch upward (knockback x1.22 for the user), usually to set up a mace smash. — The charge is selected and the view pitched down first, then used with a jump (a one-tick launch with the mace in hand throws nothing). <br>Combos: wind charge under us -> launch -> mace smash on the way down |
 | Alien wind charge | catalogued | unresolved / none | Name from the user's technique list; meaning and 26.3 mechanics not yet researched. — Only TikTok / Bedrock mentions found; low confidence. |
 
 ## fluids

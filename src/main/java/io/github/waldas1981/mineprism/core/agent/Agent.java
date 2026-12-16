@@ -126,6 +126,29 @@ public final class Agent {
 	private long lastEdgePlaceTick = Long.MIN_VALUE / 2;
 	private boolean edgeClutchActive;
 	private int blockClutches, blockClutchBlocks, blockClutchesLanded, bridgeBlocks;
+	// Other fall saves (FallSave): active method, health when it started, counters, cached pearl shot.
+	private FallSave.Method saveActive = FallSave.Method.NONE;
+	private double saveStartHealth;
+	private int fallSaves, fallSavesLanded;
+	private FallSave.Choice saveChoice = FallSave.Choice.NONE;
+	private long saveChoiceTick = Long.MIN_VALUE;
+	private FallSave.PearlShot savePearlShot;
+	private long savePearlShotTick = Long.MIN_VALUE / 2;
+	private long saveFireworkTick = Long.MIN_VALUE / 2;
+	private boolean saveUsed;
+	// Utility techniques (UtilityTactics): bed bombs, rod, snowballs, double-handing.
+	private long lastBedPlaceTick = Long.MIN_VALUE / 2, lastRodCastTick = Long.MIN_VALUE / 2, rodReelAt = -1;
+	private long lastSnowballTick = Long.MIN_VALUE / 2;
+	private int bedBombs, bedsPlaced, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps;
+	private boolean doubleHanding;
+	private boolean windLaunchPending;
+	private long windLaunchStarted, lastBedClickTick = Long.MIN_VALUE / 2;
+	private int windLaunches;
+	/** Knockback cancels (cobweb / water on the floor in the path) started, and the tick of the last plan. */
+	private int kbCancels;
+	private long lastKbTick = Long.MIN_VALUE / 2;
+	private KnockbackCancel.Plan kbPlan, kbGate;
+	private long kbPlanTick = Long.MIN_VALUE;
 
 	// Placement, verification and reflexes (v1.1)
 	private final PlacedSources sources = new PlacedSources();
@@ -480,6 +503,17 @@ public final class Agent {
 		m.put("block clutches landed", (long) blockClutchesLanded);
 		m.put("bridge-back blocks", (long) bridgeBlocks);
 		m.put("trident throws", (long) tridentThrows);
+		m.put("fall saves", (long) fallSaves);
+		m.put("beds placed", (long) bedsPlaced);
+		m.put("bed bombs", (long) bedBombs);
+		m.put("rod casts", (long) rodCasts);
+		m.put("rod reels", (long) rodReels);
+		m.put("snowballs thrown", (long) snowballs);
+		m.put("double-hand totems", (long) doubleHands);
+		m.put("crit-spam jumps", (long) critSpamJumps);
+		m.put("wind-charge launches", (long) windLaunches);
+		m.put("knockback cancels", (long) kbCancels);
+		m.put("fall saves ended", (long) fallSavesLanded);
 		m.put("shields disabled", shield == null ? 0L : (long) shield.disables());
 		m.put("goal switches", (long) goalSwitches);
 		return m;
@@ -493,6 +527,20 @@ public final class Agent {
 	/** Block clutches started / blocks placed for them / clutches that ended standing / bridge-back blocks. */
 	public int[] blockClutchCounts() {
 		return new int[] {blockClutches, blockClutchBlocks, blockClutchesLanded, bridgeBlocks};
+	}
+
+	/** Other fall saves (boat, ladder, landing block, elytra, wind charge, pearl) started / ended this session. */
+	public int[] fallSaveCounts() {
+		return new int[] {fallSaves, fallSavesLanded};
+	}
+
+	/**
+	 * Beds placed / bed bombs detonated / rod casts / rod reels / snowballs / double-hand starts / crit-spam jumps /
+	 * wind-charge launches / knockback cancels.
+	 */
+	public int[] utilityCounts() {
+		return new int[] {bedsPlaced, bedBombs, rodCasts, rodReels, snowballs, doubleHands, critSpamJumps, windLaunches,
+				kbCancels};
 	}
 
 	/** Loyalty-trident throws released this session. */
@@ -586,6 +634,17 @@ public final class Agent {
 			blockClutchesLanded++;
 			log.add(tick, DecisionLog.Kind.OUTCOME, "block clutch: standing again", String.format(java.util.Locale.ROOT,
 					"at y=%.2f, fall distance %.1f", self.pos().y(), self.fallDistance()), Double.NaN);
+		}
+		if (saveActive != FallSave.Method.NONE && (self.onGround() || self.inWater() || self.passenger()
+				|| self.onClimbable() || self.inWeb())) {
+			double lost = saveStartHealth - self.effectiveHealth();
+			fallSavesLanded++;
+			log.add(tick, DecisionLog.Kind.OUTCOME, "fall save: " + saveName(saveActive) + " ended",
+					String.format(java.util.Locale.ROOT, "%s at y=%.2f, health lost %.1f", self.passenger() ? "riding"
+							: self.onClimbable() ? "on a climbable" : self.inWater() ? "in water" : "on the ground",
+							self.pos().y(), Math.max(0, lost)), Double.NaN);
+			saveActive = FallSave.Method.NONE;
+			saveUsed = false;
 		}
 		if (self.onGround() || self.inWater()) {
 			placedClutchWater = false; // a new fall may clutch again
@@ -721,7 +780,8 @@ public final class Agent {
 		boolean maceDefence = maceThreat != null && (maceThreat.response() == AntiMace.Response.DODGE
 				|| maceThreat.response() == AntiMace.Response.SHIELD);
 		PlacementTactics.Plan reflex = noticingWeb || maceDefence ? null : reflexPlan(snap, target, g, sit);
-		boolean urgentAim = maceDefence || reflex != null || noticingWeb;
+		// Knockback toward an edge is a reflex too: the web/water has to be down before the body passes the edge.
+		boolean urgentAim = maceDefence || reflex != null || noticingWeb || kbCancel(snap) != null;
 		if (maceDefence) {
 			aimPoint = maceDefend(snap, maceThreat, b);
 		} else if (noticingWeb) {
@@ -799,6 +859,30 @@ public final class Agent {
 			}
 		}
 		prevSelfHurt = self.hurtTime();
+
+		// Double-handing: at low health under an explosion threat, a second totem in the main hand between hits.
+		if (config.doubleHandTotems && g != Goal.RECOVER && g != Goal.HEAL && b.attackEntity < 0 && !b.useOnce
+				&& b.useOnBlock == null && !b.holdUse && b.useOnFluid == null) {
+			int totems = 0;
+			for (int i = 0; i <= 40; i++) if (ItemClassifier.roles(self.slot(i)).contains(ItemRole.TOTEM)) totems++;
+			boolean threat = kit == KitMode.CRYSTAL || kit == KitMode.ANCHOR;
+			for (EntityView e : snap.entities()) {
+				if (e.kind() == EntityView.Kind.END_CRYSTAL && e.pos().distanceTo(self.pos()) < 8) threat = true;
+			}
+			boolean ready = MeleeRules.strength(self.attackTicker(), self.attackSpeed()) >= config.minAttackCharge
+					&& target != null && target.box().distanceTo(self.eye()) <= self.entityReach();
+			boolean dh = UtilityTactics.doubleHand(self.effectiveHealth(), totems,
+					ItemClassifier.roles(self.offHand()).contains(ItemRole.TOTEM), threat, ready);
+			if (dh) {
+				hold = ItemRole.TOTEM;
+				if (!doubleHanding) {
+					doubleHands++;
+					log.add(tick, DecisionLog.Kind.ACTION, "double-hand totem", String.format(java.util.Locale.ROOT,
+							"health %.1f, %d totems, explosion threat", self.effectiveHealth(), totems), Double.NaN);
+				}
+			}
+			doubleHanding = dh;
+		}
 
 		// Inventory.
 		InventoryPlanner.Needs needs = needs(self, hold, target);
@@ -895,6 +979,7 @@ public final class Agent {
 		}
 		gatePlacement(snap, b, counts, config.frameAim ? actingRotation : null);
 		gateEdge(snap, b, config.frameAim ? actingRotation : null);
+		gateKb(snap, b, config.frameAim ? actingRotation : null);
 		if (b.useOnce || b.useOnBlock != null || b.useOnFluid != null) lastUseOnceTick = tick;
 
 		ControlIntent out = b.build();
@@ -918,11 +1003,15 @@ public final class Agent {
 		boolean fall = fallClutch(snap).method() != FallClutch.Method.NONE;
 		boolean edge = edgeClutch(snap).kind() != EdgeClutch.Kind.NONE;
 		fall |= edge;
+		fall |= kbCancel(snap) != null;
+		FallSave.Choice save = fallSave(snap);
+		boolean saveVoid = save.method() != FallSave.Method.NONE && save.expectedDamage() < 0;
+		fall |= save.method() != FallSave.Method.NONE;
 		// Mace: a smash that connects cancels the fall damage, so clutching would throw the hit away. Clutch only
 		// when the smash is not going to reach the target (a miss takes the whole fall damage).
 		MaceSafety.Assessment mace = maceAssessment(snap, t);
 		lastMace = mace;
-		if (fall && mace != null && mace.smashLikely() && !(edge && edgeVoid)) { // a smash does not save a void fall
+		if (fall && mace != null && mace.smashLikely() && !(edge && edgeVoid) && !saveVoid) { // a smash does not save a void fall
 			fall = false;
 			maceDecision(true, mace);
 		} else if (fall && mace != null) {
@@ -1102,6 +1191,10 @@ public final class Agent {
 			Object[] r = explosive(snap, t, b);
 			if (r != null) return r;
 		}
+		if (config.useBedBombs && config.allowExplosives && !snap.world().bedWorks()) {
+			Object[] r = bedBomb(snap, t, b);
+			if (r != null) return r;
+		}
 		ItemRole weapon = bestMeleeRole(s);
 		boolean shieldDown = shield.followUp(tick);
 		if (shieldDown && hasRole(s, ItemRole.SWORD)) weapon = ItemRole.SWORD; // axe did its job: sword DPS
@@ -1189,10 +1282,13 @@ public final class Agent {
 				&& !s.hasEffect("minecraft:blindness")) {
 			switch (critPhase) {
 				case 0 -> {
-					if (s.onGround() && readyIn <= 6 && readyIn >= 2 && dist <= reach + 0.6) {
+					boolean start = config.critSpam ? readyIn <= 10 && dist <= reach + 1.5
+							: readyIn <= 6 && readyIn >= 2 && dist <= reach + 0.6;
+					if (s.onGround() && start) {
 						critPhase = s.sprinting() ? 1 : 2;
 						critStarted = tick;
 						if (critPhase == 2) b.jump = true;
+						if (config.critSpam) critSpamJumps++;
 					}
 				}
 				case 1 -> { // release forward so sprinting stops (vanilla stops sprint without forward impulse)
@@ -1289,15 +1385,27 @@ public final class Agent {
 			}
 		}
 
-		// Mace kit: launch with a wind charge when close and on the ground.
-		if (kit == KitMode.MACE && s.onGround() && dist < 3.0 && hasRole(s, ItemRole.WIND_CHARGE)
-				&& s.cooldown("minecraft:wind_charge") <= 0 && rnd.chance(0.15) && tick - lastUseOnceTick > 30) {
+		// Mace kit: launch with a wind charge when close and on the ground. Once chosen it is followed through:
+		// select the charge and look down first (a throw with the mace still in hand would be dropped), then
+		// jump and throw at the feet in the same tick.
+		boolean launchOk = kit == KitMode.MACE && s.onGround() && dist < 3.0 && hasRole(s, ItemRole.WIND_CHARGE)
+				&& s.cooldown("minecraft:wind_charge") <= 0 && tick - lastUseOnceTick > 30;
+		if (launchOk && (windLaunchPending || rnd.chance(0.15))) {
+			if (!windLaunchPending) windLaunchStarted = tick;
+			windLaunchPending = tick - windLaunchStarted < 20;
 			b.rotation = new Rotation(s.yaw(), 89.0);
-			b.useOnce = true;
-			b.jump = true;
+			if (ItemClassifier.roles(s.mainHand()).contains(ItemRole.WIND_CHARGE) && s.pitch() > 80) {
+				b.useOnce = true;
+				b.jump = true;
+				windLaunchPending = false;
+				windLaunches++;
+				log.add(tick, DecisionLog.Kind.ACTION, "wind-charge launch", String.format(java.util.Locale.ROOT,
+						"%.1fm from %s; charge at the feet while jumping (knockback x1.22)", dist, t.name()), Double.NaN);
+			}
 			b.label("wind-charge launch");
 			return new Object[] {null, ItemRole.WIND_CHARGE};
 		}
+		if (!launchOk) windLaunchPending = false;
 		b.label(String.format("engage %s (%.1fm, charge %.0f%%%s%s%s%s%s%s)", t.name(), dist, strength * 100,
 				axeBreak ? ", axe at the raised shield" : "",
 				critWindow ? ", crit" : "", shieldDown ? ", shield down" : "", webbed ? ", target webbed" : "",
@@ -1374,6 +1482,124 @@ public final class Agent {
 		return null;
 	}
 
+	/**
+	 * Bed bombing (where beds explode): click a bed already placed next to the enemy when the explosion is worth
+	 * it, otherwise place one there (foot beside their feet, head along our facing). Clicked with the weapon, not
+	 * with a bed (a bed item would try to place).
+	 */
+	private Object[] bedBomb(Snapshot snap, EntityView t, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		double reach = Math.min(4.5, s.entityReach() + 1.5);
+		Pos bed = UtilityTactics.nearbyBed(snap, t, reach);
+		if (bed != null && tick - lastBedPlaceTick >= 1) {
+			ExplosiveTactics.Evaluation ev = ExplosiveTactics.evaluate(snap, t,
+					new Vec3d(bed.x() + 0.5, bed.y() + 0.5, bed.z() + 0.5), io.github.waldas1981.mineprism.core.combat.ExplosionModel.BED_POWER);
+			if (ev.worth()) {
+				b.useOnBlock = bed;
+				b.useOnFace = 1;
+				b.sneak = false; // sneaking would place instead of using the bed
+				if (tick - lastBedClickTick > 10) {
+					lastBedClickTick = tick;
+					bedBombs++;
+					log.add(tick, DecisionLog.Kind.ACTION, "bed bomb", String.format(java.util.Locale.ROOT,
+							"bed at %d,%d,%d: enemy ~%.1f / self ~%.1f (estimate)", bed.x(), bed.y(), bed.z(), ev.enemyDamage(),
+							ev.selfDamage()), Double.NaN);
+				}
+				b.label(String.format(java.util.Locale.ROOT, "bed bomb (enemy %.1f / self %.1f)", ev.enemyDamage(), ev.selfDamage()));
+				return new Object[] {new Vec3d(bed.x() + 0.5, bed.y() + 0.5625, bed.z() + 0.5), bestMeleeRole(s)};
+			}
+		}
+		if (!config.allowBlockPlacement || !inHotbar(s, ItemRole.BED) || tick - lastBedPlaceTick < 8) return null;
+		UtilityTactics.BedPlan p = UtilityTactics.bedPlacement(snap, t, reach);
+		if (p == null) return null;
+		b.useOnBlock = p.support();
+		b.useOnFace = 1;
+		b.sneak = true; // the support might be clickable
+		if (ItemClassifier.roles(s.mainHand()).contains(ItemRole.BED)) {
+			lastBedPlaceTick = tick;
+			bedsPlaced++;
+			log.add(tick, DecisionLog.Kind.ACTION, "place bed (bomb)", String.format(java.util.Locale.ROOT,
+					"foot %d,%d,%d head %d,%d,%d: enemy ~%.1f / self ~%.1f (estimate)", p.foot().x(), p.foot().y(), p.foot().z(),
+					p.head().x(), p.head().y(), p.head().z(), p.evaluation().enemyDamage(), p.evaluation().selfDamage()), Double.NaN);
+		}
+		b.label("place bed (bomb)");
+		return new Object[] {p.hit(), ItemRole.BED};
+	}
+
+	/**
+	 * Rod hooks and snowball pokes while closing in: aim on the ballistic lead, use once when on target, keep
+	 * walking toward the target. A cast rod is reeled in after the hook's flight time (pulls a hooked target).
+	 */
+	private Object[] utilityThrow(Snapshot snap, EntityView t, ControlIntent.Builder b, boolean visible, double dist) {
+		SelfView s = snap.self();
+		Set<ItemRole> held = ItemClassifier.roles(s.mainHand());
+		ItemRole role = null;
+		Ballistics.Projectile proj = null;
+		boolean reel = rodReelAt >= 0 && tick >= rodReelAt;
+		if (reel) {
+			rodReelAt = -1;
+			if (held.contains(ItemRole.FISHING_ROD)) {
+				b.useOnce = true;
+				rodReels++;
+				log.add(tick, DecisionLog.Kind.ACTION, "reel in rod", String.format(java.util.Locale.ROOT,
+						"%.1fm; a hooked target is pulled by (us - hook) x 0.1", dist), Double.NaN);
+				b.label("reel in rod");
+				return new Object[] {t.eye(), ItemRole.FISHING_ROD};
+			}
+		}
+		if (rodReelAt >= 0) {
+			// Hook in flight: keep the rod in hand (switching away removes the hook) and keep closing in.
+			closeIn(snap, t, b);
+			b.label("rod hook in flight");
+			return new Object[] {t.eye(), ItemRole.FISHING_ROD};
+		}
+		double strength = MeleeRules.strength(s.attackTicker(), s.attackSpeed());
+		if (config.useRod && inHotbar(s, ItemRole.FISHING_ROD)
+				&& UtilityTactics.shouldCast(dist, visible, strength, tick - lastRodCastTick)) {
+			role = ItemRole.FISHING_ROD;
+			proj = Ballistics.Projectile.fishingHook();
+		} else if (config.useSnowballs && inHotbar(s, ItemRole.SNOWBALL)
+				&& UtilityTactics.shouldThrowSnowball(dist, visible, tick - lastSnowballTick)) {
+			role = ItemRole.SNOWBALL;
+			proj = Ballistics.Projectile.snowball();
+		}
+		if (role == null) return null;
+		Ballistics.Solution sol = Ballistics.lead(s.eye().add(0, -0.1, 0), ticks -> {
+			Vec3d p = tracker.predict(ticks);
+			return p == null ? t.pos() : p;
+		}, t.eyeHeight() * 0.6, proj, 60);
+		if (sol == null) return null;
+		b.rotation = new Rotation(sol.yaw(), sol.pitch());
+		closeIn(snap, t, b);
+		double err = Math.hypot(Angles.wrap(sol.yaw() - s.yaw()), sol.pitch() - s.pitch());
+		if (held.contains(role) && err < 2.0) {
+			b.useOnce = true;
+			if (role == ItemRole.FISHING_ROD) {
+				lastRodCastTick = tick;
+				rodReelAt = tick + UtilityTactics.reelDelay(sol.flightTicks());
+				rodCasts++;
+			} else {
+				lastSnowballTick = tick;
+				snowballs++;
+			}
+			log.add(tick, DecisionLog.Kind.ACTION, role == ItemRole.FISHING_ROD ? "cast rod" : "throw snowball",
+					String.format(java.util.Locale.ROOT, "%.1fm, flight %dt (estimate)", dist, sol.flightTicks()), Double.NaN);
+		}
+		b.label(String.format(java.util.Locale.ROOT, "%s at %s (%.1fm)", role == ItemRole.FISHING_ROD ? "rod" : "snowball",
+				t.name(), dist));
+		return new Object[] {null, role};
+	}
+
+	/** Walk (sprinting) straight at the target if the step is safe; used while throwing. */
+	private void closeIn(Snapshot snap, EntityView t, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		Vec3d dir = t.pos().sub(s.pos()).horizontal().normalize();
+		if (!safeStep(snap, dir)) return;
+		Movement.steer(b, s.yaw(), dir);
+		b.jump = s.horizontalCollision() && s.onGround();
+		b.sprint = b.forward && s.food() > 6;
+	}
+
 	private Object[] chase(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		if (t == null) return new Object[] {null, null};
@@ -1395,6 +1621,8 @@ public final class Agent {
 			Object[] thrown = tridentThrow(snap, t, b, visible);
 			if (thrown != null) return thrown;
 		}
+		Object[] util = utilityThrow(snap, t, b, visible, dist);
+		if (util != null) return util;
 		Object[] buff = preFightBuff(snap, t, b);
 		if (buff != null) return buff;
 		using = null;
@@ -2178,6 +2406,9 @@ public final class Agent {
 			EdgeClutch.Landing l = EdgeClutch.predict(w, s.pos(), s.velocity(), s.onGround(), s.fallDistance());
 			edgeVoid = l.voidBelow();
 			if (!edgeVoid && FallClutch.choose(fallInputs(snap)).method() != FallClutch.Method.NONE) return edgePlan;
+			// A save that cancels all fall damage (slime, ladder, boat, elytra, wind charge) beats a partial catch.
+			if (!edgeVoid && fallSave(snap).method() != FallSave.Method.NONE && fallSave(snap).damageAfter() == 0)
+				return edgePlan;
 			edgePlan = EdgeClutch.plan(w, s, config.placementReach, MIN_EDGE_DAMAGE, MAX_EDGE_CHAIN);
 		} else if (EdgeClutch.stranded(w, s, (int) FallClutch.SAFE_FALL)) {
 			Pos land = EdgeClutch.nearestLand(w, s, 8);
@@ -2269,6 +2500,301 @@ public final class Agent {
 						b.useOnFace, b.useOnBlock.x(), b.useOnBlock.y(), b.useOnBlock.z(), edgePlan.reason()), Double.NaN);
 	}
 
+	// ------------------------------------------------------------------ knockback cancel (KnockbackCancel)
+
+	/** This tick's knockback-cancel plan (cached): only without a block-clutch plan (blocks stop us for good). */
+	private KnockbackCancel.Plan kbCancel(Snapshot snap) {
+		if (kbPlanTick == tick) return kbPlan;
+		kbPlanTick = tick;
+		kbPlan = null;
+		if (!config.useKnockbackCancel || !config.allowBlockPlacement) return null;
+		if (edgeClutch(snap).kind() != EdgeClutch.Kind.NONE) return null;
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		boolean web = config.allowWebs && inHotbar(s, ItemRole.COBWEB);
+		int x = (int) Math.floor(s.pos().x()), y = (int) Math.floor(s.pos().y()), z = (int) Math.floor(s.pos().z());
+		boolean water = config.allowWater && inHotbar(s, ItemRole.WATER_BUCKET) && !w.waterEvaporates(x, y, z);
+		kbPlan = KnockbackCancel.plan(w, s, Math.min(config.placementReach, 4.3), web, water);
+		return kbPlan;
+	}
+
+	private Object[] kbRecover(Snapshot snap, KnockbackCancel.Plan p, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		b.sneak = true; // never open a clicked container
+		b.sprint = false;
+		// Look straight down, keeping the yaw: the crosshair is then on the floor under our own feet, and the body
+		// overlaps that cell. Turning round toward the edge (usually behind us, we face the hitter) is too slow.
+		b.rotation = new Rotation(s.yaw(), 90.0);
+		this.aim.setGainForNextStep(EDGE_AIM_GAIN);
+		// The click is decided at the end of the tick, against the rotation that is really sent (see gateKb).
+		kbGate = ItemClassifier.roles(s.mainHand()).contains(p.item()) ? p : null;
+		b.label("recover: knockback cancel (" + (p.item() == ItemRole.COBWEB ? "cobweb" : "water") + ")");
+		return new Object[] {null, p.item()};
+	}
+
+	/** Like {@link #gateEdge}: use the item only when this tick's crosshair is on the top face of a planned cell's floor. */
+	private void gateKb(Snapshot snap, ControlIntent.Builder b, Rotation acting) {
+		KnockbackCancel.Plan p = kbGate;
+		kbGate = null;
+		if (p == null) return;
+		SelfView s = snap.self();
+		Rotation r = acting != null ? acting : b.rotation != null ? b.rotation : new Rotation(s.yaw(), s.pitch());
+		Vec3d dir = Angles.direction(r.yaw(), r.pitch());
+		PlacementEngine.RayHit h = PlacementEngine.viewRay(snap.world(), s.eye(), dir, config.placementReach + 0.3, false);
+		if (h == null || !p.accepts(h.pos(), h.face())) return;
+		boolean web = p.item() == ItemRole.COBWEB;
+		if (web) {
+			b.useOnBlock = h.pos();
+			b.useOnFace = 1;
+		} else {
+			b.useOnce = true;
+		}
+		if (tick - lastKbTick > 10) {
+			kbCancels++;
+			Pos cell = new Pos(h.pos().x(), h.pos().y() + 1, h.pos().z());
+			if (!web) {
+				sources.expect(PlacedSources.Kind.WATER, cell, "knockback cancel", tick, 400,
+						PlacementTactics.counts(s)[PlacedSources.Kind.WATER.ordinal()]);
+			}
+			log.add(tick, DecisionLog.Kind.ACTION, "knockback cancel: " + (web ? "cobweb" : "water"),
+					p.reason() + "; placed at " + cell.x() + "," + cell.y() + "," + cell.z(), Double.NaN);
+		}
+		lastKbTick = tick;
+	}
+
+	// ------------------------------------------------------------------ other fall saves (FallSave)
+
+	/** Best landing block in the hotbar (slime / powder snow before hay / honey), or null. */
+	private static String hotbarLandingBlock(SelfView s) {
+		String best = null;
+		for (int i = 0; i <= 8; i++) {
+			ItemDescriptor d = s.slot(i);
+			if (!ItemClassifier.roles(d).contains(ItemRole.LANDING_BLOCK)) continue;
+			if (best == null || FallSave.landingBlockFactor(d.id()) < FallSave.landingBlockFactor(best)) best = d.id();
+		}
+		return best;
+	}
+
+	private static boolean readyInHotbar(SelfView s, ItemRole r, String cooldownId) {
+		return inHotbar(s, r) && s.cooldown(cooldownId) <= 0;
+	}
+
+	/** This tick's fall-save choice (cached). Only when the water/web clutch and the block clutch have nothing. */
+	private FallSave.Choice fallSave(Snapshot snap) {
+		if (saveChoiceTick == tick) return saveChoice;
+		saveChoiceTick = tick;
+		saveChoice = FallSave.Choice.NONE;
+		if (!config.useFallSaves) return saveChoice;
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		if (!s.gliding() && FallClutch.choose(fallInputs(snap)).method() != FallClutch.Method.NONE) return saveChoice;
+		FallClutch.Inputs fi = fallInputs(snap);
+		double h = fi.heightAboveGround();
+		boolean place = config.allowBlockPlacement;
+		String landingBlock = place ? hotbarLandingBlock(s) : null;
+		boolean ladder = false, boat = false;
+		if (!Double.isNaN(h)) {
+			int gy = (int) Math.floor(s.pos().y() - h + 1e-6);
+			ladder = place && inHotbar(s, ItemRole.LADDER) && FallSave.ladderSpot(w, s.pos(), gy) != null;
+			int x = (int) Math.floor(s.pos().x()), z = (int) Math.floor(s.pos().z());
+			boat = (inHotbar(s, ItemRole.BOAT) || (saveActive == FallSave.Method.BOAT && saveUsed))
+					&& w.traitsAt(x, gy, z).passable() && w.traitsAt(x, gy + 1, z).passable()
+					&& !w.traitsAt(x, gy - 1, z).water();
+		}
+		ItemDescriptor chest = s.slot(SelfView.ARMOR_CHEST);
+		boolean elytra = ItemClassifier.roles(chest).contains(ItemRole.ELYTRA)
+				&& (chest.durabilityFraction() > 0.02 || Double.isNaN(chest.durabilityFraction()));
+		boolean pearl = config.allowPearls && readyInHotbar(s, ItemRole.ENDER_PEARL, "minecraft:ender_pearl");
+		boolean wind = readyInHotbar(s, ItemRole.WIND_CHARGE, "minecraft:wind_charge");
+		boolean pearlToLand = false;
+		if (Double.isNaN(h) && pearl && !s.onGround()) {
+			if (tick - savePearlShotTick >= 3) {
+				savePearlShotTick = tick;
+				savePearlShot = FallSave.pearlToLand(w, s.eye(), s.velocity(), 14, 30);
+			}
+			pearlToLand = savePearlShot != null;
+		}
+		saveChoice = FallSave.choose(new FallSave.Inputs(s.onGround(), s.inWater() || s.inLava(), s.inWeb(), s.gliding(),
+				s.passenger(), s.onClimbable(), s.fallDistance(), s.velocity().y(), h, fi.landing(), s.effectiveHealth(),
+				landingBlock, ladder, boat, elytra, wind, pearl, pearlToLand));
+		return saveChoice;
+	}
+
+	private static String saveName(FallSave.Method m) {
+		return switch (m) {
+			case LANDING_BLOCK -> "landing block";
+			case LADDER -> "ladder";
+			case BOAT -> "boat";
+			case ELYTRA -> "elytra";
+			case WIND_CHARGE -> "wind charge";
+			case PEARL_DOWN -> "pearl down";
+			case PEARL_TO_LAND -> "pearl to land";
+			case NONE -> "none";
+		};
+	}
+
+	private void startSave(SelfView s, FallSave.Choice c) {
+		if (saveActive == c.method()) return;
+		if (saveActive == FallSave.Method.NONE) {
+			fallSaves++;
+			saveStartHealth = s.effectiveHealth();
+		}
+		saveActive = c.method();
+		saveUsed = false;
+		log.add(tick, DecisionLog.Kind.ACTION, "fall save: " + saveName(c.method()), String.format(java.util.Locale.ROOT,
+				"fall=%.1f, vy=%.2f; %s; expected damage %s -> %d", s.fallDistance(), s.velocity().y(), c.reason(),
+				c.expectedDamage() < 0 ? "void" : Integer.toString(c.expectedDamage()), c.damageAfter()), Double.NaN);
+	}
+
+	/** Blocks that do something when clicked: sneak so the click places instead (as players do). */
+	static boolean clickable(String id) {
+		return id.contains("chest") || id.contains("barrel") || id.contains("shulker") || id.contains("furnace")
+				|| id.contains("smoker") || id.contains("table") || id.contains("door") || id.contains("gate")
+				|| id.contains("button") || id.contains("lever") || id.contains("anvil") || id.contains("hopper")
+				|| id.contains("dispenser") || id.contains("dropper") || id.endsWith("_bed") || id.contains("crafter")
+				|| id.contains("respawn_anchor") || id.contains("stonecutter") || id.contains("loom") || id.contains("grindstone")
+				|| id.contains("lectern") || id.contains("note_block") || id.contains("repeater") || id.contains("comparator")
+				|| id.contains("bell") || id.contains("cake") || id.contains("beacon") || id.contains("brewing");
+	}
+
+	private Object[] saveRecover(Snapshot snap, FallSave.Choice c, ControlIntent.Builder b) {
+		SelfView s = snap.self();
+		WorldView w = snap.world();
+		startSave(s, c);
+		b.sprint = false;
+		double ground = w.groundBelow(s.pos().x(), s.pos().y(), s.pos().z(), 40);
+		double h = Double.isNaN(ground) ? Double.NaN : s.pos().y() - ground;
+		int x = (int) Math.floor(s.pos().x()), z = (int) Math.floor(s.pos().z());
+		int gy = Double.isNaN(ground) ? 0 : (int) Math.floor(ground + 1e-6);
+		Set<ItemRole> held = ItemClassifier.roles(s.mainHand());
+		switch (c.method()) {
+			case LANDING_BLOCK -> {
+				// Like the cobweb clutch: look straight down and place the block on top of the ground block, in the
+				// air cell the fall ends in.
+				b.rotation = new Rotation(s.yaw(), 90.0);
+				String id = hotbarLandingBlock(s);
+				BlockTraits support = w.traitsAt(x, gy - 1, z);
+				BlockTraits cell = w.traitsAt(x, gy, z);
+				boolean slime = id != null && FallSave.landingBlockFactor(id) == 0 && !"minecraft:powder_snow_bucket".equals(id);
+				// Sneaking on a slime block cancels its bounce (full damage), so only sneak while the support could
+				// open a screen, and never once the block is there.
+				b.sneak = clickable(support.id()) && !(id != null && cell.id().equals(id));
+				if (slime && cell.id().equals(id)) b.sneak = false;
+				if (!Double.isNaN(ground) && s.eye().y() - ground <= FallSave.USE_RANGE && s.pitch() > 75
+						&& held.contains(ItemRole.LANDING_BLOCK) && cell.replaceable()) {
+					b.useOnBlock = new Pos(x, gy - 1, z);
+					b.useOnFace = 1;
+				}
+				b.label("recover: landing block");
+				return new Object[] {null, ItemRole.LANDING_BLOCK};
+			}
+			case LADDER -> {
+				// The ladder goes in the cell the feet will be in at the last tick before landing (falling faster
+				// than a block a tick skips the landing cell's ladder), else in the landing cell.
+				int ly = Double.isNaN(ground) ? gy : FallSave.ladderCellY(s.pos().y(), s.velocity().y(), gy);
+				int[] spot = Double.isNaN(ground) ? null : FallSave.ladderSpotAt(w, s.pos(), ly);
+				if (spot == null && ly != gy && !Double.isNaN(ground)) {
+					ly = gy;
+					spot = FallSave.ladderSpot(w, s.pos(), gy);
+				}
+				Vec3d aim = null;
+				b.sneak = true; // the wall block may be clickable
+				if (spot != null) {
+					aim = FallSave.faceCenter(spot[0], spot[1], spot[2], spot[3]);
+					b.rotation = new Rotation(Angles.yawTo(s.eye(), aim), Angles.pitchTo(s.eye(), aim));
+					this.aim.setGainForNextStep(EDGE_AIM_GAIN);
+					// The ladder has a thin collision box: it cannot be placed while our box overlaps its cell, so
+					// place it while the feet are still above that cell.
+					if (held.contains(ItemRole.LADDER) && s.eye().distanceTo(aim) <= FallSave.USE_RANGE
+							&& s.pos().y() > ly + 1.05) {
+						b.useOnBlock = new Pos(spot[0], spot[1], spot[2]);
+						b.useOnFace = spot[3];
+					}
+				}
+				b.label("recover: ladder");
+				return new Object[] {aim, ItemRole.LADDER};
+			}
+			case BOAT -> {
+				// Look down; place the boat on the ground once it is in reach (BoatItem.use ray-casts from the view),
+				// then right-click it to board before landing (riding resets the fall distance). Mounting fails
+				// while sneaking.
+				b.rotation = new Rotation(s.yaw(), 90.0);
+				b.sneak = false;
+				b.useOnEntity = true;
+				if (!Double.isNaN(ground) && s.eye().y() - ground <= FallSave.BOAT_RANGE && s.pitch() > 75
+						&& held.contains(ItemRole.BOAT) && !saveUsed) {
+					b.useOnce = true;
+					saveUsed = true;
+				}
+				b.label("recover: boat");
+				return new Object[] {null, saveUsed ? null : ItemRole.BOAT};
+			}
+			case ELYTRA -> {
+				if (!s.gliding()) {
+					// Gliding starts on a fresh jump press in the air: press on alternate ticks.
+					b.jump = (tick & 1) == 0;
+					b.rotation = new Rotation(s.yaw(), 10.0);
+					b.label("recover: elytra (open)");
+					return new Object[] {null, null};
+				}
+				Pos land = Double.isNaN(ground) ? EdgeClutch.nearestLand(w, s, 32) : null;
+				double yaw = s.yaw();
+				if (land != null) yaw = Angles.yawTo(s.eye(), new Vec3d(land.x() + 0.5, land.y() + 1, land.z() + 0.5));
+				// Near the ground glide flat (vertical speed above -0.5 keeps the fall distance at 1); higher up keep
+				// a gentle dive for speed.
+				double pitch = Double.isNaN(h) ? 5.0 : h < 8 ? 0.0 : 20.0;
+				ItemRole hold = null;
+				if (Double.isNaN(h) && inHotbar(s, ItemRole.FIREWORK_ROCKET) && tick - saveFireworkTick > 30) {
+					pitch = -15.0;
+					hold = ItemRole.FIREWORK_ROCKET;
+					if (held.contains(ItemRole.FIREWORK_ROCKET) && Math.abs(s.pitch() - pitch) < 10) {
+						b.useOnce = true;
+						saveFireworkTick = tick;
+					}
+				}
+				b.rotation = new Rotation(yaw, pitch);
+				b.label("recover: elytra glide");
+				return new Object[] {null, hold};
+			}
+			case WIND_CHARGE -> {
+				// Throw when a charge at the current pitch explodes on the ground before we land; aim for the pitch
+				// that works on the next tick (straight down when none does yet).
+				double vy = s.velocity().y();
+				double next = Double.isNaN(h) ? Double.NaN
+						: FallSave.windChargePitch(h + vy, (vy - EdgeClutch.GRAVITY) * EdgeClutch.DRAG_Y);
+				b.rotation = new Rotation(s.yaw(), Double.isNaN(next) ? 90.0 : next);
+				this.aim.setGainForNextStep(EDGE_AIM_GAIN);
+				if (!Double.isNaN(h) && held.contains(ItemRole.WIND_CHARGE) && FallSave.windChargeHits(h, vy, s.pitch())) {
+					b.useOnce = true;
+				}
+				b.label("recover: wind charge");
+				return new Object[] {null, ItemRole.WIND_CHARGE};
+			}
+			case PEARL_DOWN -> {
+				b.rotation = new Rotation(s.yaw(), 90.0);
+				if (s.pitch() > 80 && held.contains(ItemRole.ENDER_PEARL)) b.useOnce = true;
+				b.label("recover: pearl down");
+				return new Object[] {null, ItemRole.ENDER_PEARL};
+			}
+			case PEARL_TO_LAND -> {
+				FallSave.PearlShot shot = savePearlShot;
+				if (shot != null) {
+					b.rotation = new Rotation(shot.yaw(), shot.pitch());
+					this.aim.setGainForNextStep(EDGE_AIM_GAIN);
+					if (held.contains(ItemRole.ENDER_PEARL) && Math.abs(Angles.wrap(s.yaw() - shot.yaw())) < 3
+							&& Math.abs(s.pitch() - shot.pitch()) < 3) {
+						b.useOnce = true;
+					}
+				}
+				b.label("recover: pearl to land");
+				return new Object[] {null, ItemRole.ENDER_PEARL};
+			}
+			default -> {
+				return new Object[] {null, null};
+			}
+		}
+	}
+
 	private Object[] recover(Snapshot snap, EntityView t, ControlIntent.Builder b) {
 		SelfView s = snap.self();
 		WorldView w = snap.world();
@@ -2321,6 +2847,10 @@ public final class Agent {
 		}
 		EdgeClutch.Plan edge = edgeClutch(snap);
 		if (edge.kind() != EdgeClutch.Kind.NONE) return edgeRecover(snap, edge, b);
+		KnockbackCancel.Plan kb = kbCancel(snap);
+		if (kb != null) return kbRecover(snap, kb, b);
+		FallSave.Choice save = fallSave(snap);
+		if (save.method() != FallSave.Method.NONE) return saveRecover(snap, save, b);
 		// (Picking the clutch water back up is handled by the verified recovery reflex, see PlacementTactics.)
 		// Cobweb, when the water reflex did not run (see reflexPlan): ranked fallbacks with a logged reason.
 		if (s.inWeb()) {

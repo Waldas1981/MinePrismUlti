@@ -851,6 +851,41 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			});
 			sp.getServer().runCommand("effect clear @a");
 
+			step("19 fall saves: begin");
+			// 19. Fall saves (FallSave) from 18-21 blocks onto a stone floor, one item kind at a time, no water,
+			// webs or building blocks. 19a-c must save (hay x0.2, slime x0, ladder resets the fall); 19d-g are
+			// measured and reported (their timing windows are narrow or depend on entity latency).
+			sp.getServer().runCommand("forceload add 52 -8 72 64");
+			context.waitTicks(40);
+			float[] r = fallDrill(sp, context, "19a hay bale save", 119, "give @a minecraft:hay_block 4");
+			context.runOnClient(mc -> {
+				check(logContains("fall save: landing block"), "19a: no landing-block save decided (log: " + lastLog(10) + ")");
+				check(placedNear(mc, Blocks.HAY_BLOCK), "19a: no hay bale on the floor under the fall");
+			});
+			check(r[1] >= r[0] - 4.01f, "19a: hay bale did not cut the fall damage: health " + r[0] + " -> " + r[1]);
+			r = fallDrill(sp, context, "19b slime block save", 119, "give @a minecraft:slime_block 4");
+			context.runOnClient(mc -> check(placedNear(mc, Blocks.SLIME_BLOCK),
+					"19b: no slime block on the floor under the fall (log: " + lastLog(10) + ")"));
+			check(r[1] >= r[0] - 0.01f, "19b: slime save took damage: health " + r[0] + " -> " + r[1]);
+			r = fallDrill(sp, context, "19c ladder save", 119, "fill 63 101 0 63 118 0 minecraft:stone",
+					"give @a minecraft:ladder 4");
+			float[] r19c = r;
+			context.runOnClient(mc -> step("19c RESULT ladder: health " + r19c[0] + " -> " + r19c[1] + ", ladder hung "
+					+ (placedNear(mc, Blocks.LADDER) ? "yes" : "no") + " (0 damage when the feet were in the ladder cell at a tick)"));
+			r = fallDrill(sp, context, "19d pearl down save", 119, "give @a minecraft:ender_pearl 2");
+			step("19d RESULT pearl down: health " + r[0] + " -> " + r[1] + " (5 expected instead of 15)");
+			r = fallDrill(sp, context, "19e wind charge save", 122, "give @a minecraft:wind_charge 8");
+			step("19e RESULT wind charge: health " + r[0] + " -> " + r[1] + " (0 when the window was hit, 18 otherwise)");
+			r = fallDrill(sp, context, "19f boat save", 119, "give @a minecraft:oak_boat 1");
+			step("19f RESULT boat: health " + r[0] + " -> " + r[1] + " (0 when boarded before landing)");
+			r = fallDrill(sp, context, "19g elytra save", 119, "item replace entity @a armor.chest with minecraft:elytra");
+			step("19g RESULT elytra: health " + r[0] + " -> " + r[1] + " (0 when the glide was opened)");
+			sp.getServer().runCommand("fill 56 100 -4 68 130 60 minecraft:air");
+			sp.getServer().runCommand("forceload remove 52 -8 72 64");
+			sp.getServer().runCommand("clear @a");
+			sp.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+			context.waitTicks(20);
+
 			step("6 death stops agent: begin");
 			// 6. Death stops the agent (default stopOnDeath) and releases inputs.
 			sp.getServer().runCommand("kill @a");
@@ -874,7 +909,76 @@ public class MinePrismClientGameTest implements FabricClientGameTest {
 			check(ctl().agent().state() == Agent.State.STOPPED, "running agent not stopped after leaving the world");
 			check(!mc.options.keyUse.isDown(), "use key held after leaving the world");
 		});
-		step("MINEPRISM_GAMETEST_PASSED all 25 scenarios");
+		step("MINEPRISM_GAMETEST_PASSED all 26 scenarios");
+	}
+
+	/** Whether {@code block} is anywhere in the fall column area of the fall-save drills (y 101..103). */
+	private static boolean placedNear(Minecraft mc, net.minecraft.world.level.block.Block block) {
+		for (BlockPos q : BlockPos.betweenClosed(60, 101, -2, 64, 103, 2)) {
+			if (mc.level.getBlockState(q).is(block)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * One fall-save drill: a stone floor at y=100 over x 56..68, z -4..60 (room for an elytra glide south), the
+	 * setup commands (items, walls), then a drop from {@code fromY} at (62.5, 0.5) with the agent running and no
+	 * target. Returns {health before, health after}; logs the outcome and, on damage, the trace.
+	 */
+	private static float[] fallDrill(TestSingleplayerContext sp, ClientGameTestContext context, String label, double fromY,
+			String... setup) {
+		step(label + ": begin");
+		sp.getServer().runCommand("fill 56 100 -4 68 100 60 minecraft:stone");
+		sp.getServer().runCommand("fill 56 101 -4 68 130 60 minecraft:air");
+		sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+		sp.getServer().runCommand("clear @a");
+		sp.getServer().runCommand("item replace entity @a armor.chest with minecraft:air");
+		sp.getServer().runCommand("effect clear @a");
+		sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+		sp.getServer().runCommand("effect give @a minecraft:saturation 1 4");
+		for (String c : setup) sp.getServer().runCommand(c);
+		sp.getServer().runCommand("tp @a 61.5 101 0.5 0 0");
+		context.waitFor(mc -> mc.player.onGround() && mc.player.getY() < 102 && mc.player.getX() < 62, 200);
+		context.waitTicks(10);
+		context.runOnClient(mc -> check(ctl().start(mc) == null, label + ": start failed"));
+		context.waitTicks(2);
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a 62.5 %.1f 0.5 0 0", fromY));
+		context.waitFor(mc -> mc.player.getY() > fromY - 2, 100);
+		float[] hp = new float[2];
+		int[] before = new int[2];
+		context.runOnClient(mc -> {
+			hp[0] = mc.player.getHealth();
+			before[0] = ctl().agent().fallSaveCounts()[0];
+		});
+		java.util.List<String> trace = new java.util.ArrayList<>();
+		boolean[] done = new boolean[1];
+		for (int i = 0; i < 240 && !done[0]; i++) {
+			context.waitTicks(1);
+			context.runOnClient(mc -> {
+				trace.add(String.format(java.util.Locale.ROOT, "x=%.2f y=%.2f z=%.2f vy=%.2f fd=%.1f ground=%s glide=%s ride=%s climb=%s pitch=%.0f held=%s hp=%.1f label=%s",
+						mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getDeltaMovement().y, mc.player.fallDistance,
+						mc.player.onGround(), mc.player.isFallFlying(), mc.player.isPassenger(), mc.player.onClimbable(),
+						mc.player.getXRot(), mc.player.getMainHandItem().getItem(), mc.player.getHealth(), ctl().agent().lastLabel()));
+				done[0] = (mc.player.onGround() && Math.abs(mc.player.getDeltaMovement().y) < 0.1 && mc.player.getY() < 104)
+						|| mc.player.isPassenger() || (mc.player.onClimbable() && mc.player.getY() < 103);
+			});
+		}
+		context.waitTicks(40); // slime bounces settle, ladders and boats are left
+		context.runOnClient(mc -> {
+			hp[1] = mc.player.getHealth();
+			int[] c = ctl().agent().fallSaveCounts();
+			step(label + ": health " + hp[0] + " -> " + hp[1] + ", saves started " + (c[0] - before[0]) + "; " + logLine("fall save"));
+			if (hp[1] < hp[0] - 0.01f) {
+				for (int i = Math.max(0, trace.size() - 30); i < trace.size(); i++) step(label + " trace " + trace.get(i));
+				for (var e : ctl().log().recent(12)) step(label + " log " + e.format());
+			}
+			ctl().stop("scenario done");
+		});
+		sp.getServer().runCommand("ride @a dismount");
+		sp.getServer().runCommand("kill @e[type=!minecraft:player]");
+		sp.getServer().runCommand("effect give @a minecraft:instant_health 1 4");
+		context.waitTicks(5);
+		return hp;
 	}
 
 	/** Clears a 17x17 stone platform at y=99 around (0, 0), removes non-player entities, clears the inventory. */

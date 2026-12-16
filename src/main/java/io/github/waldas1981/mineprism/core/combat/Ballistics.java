@@ -28,6 +28,19 @@ public final class Ballistics {
 			return new Projectile(1.5, 0.03, 0.99, 0.8);
 		}
 
+		/** Snowball / egg (power 1.5, ThrowableProjectile gravity 0.03 and drag 0.99, as the pearl). */
+		public static Projectile snowball() {
+			return new Projectile(1.5, 0.03, 0.99, 0.8);
+		}
+
+		/**
+		 * Fishing hook (probe round 18: gravity 0.03, inertia 0.92). Launch speed is {@code 0.6 + ~0.5 * |dir|} in
+		 * {@code FishingHook}'s constructor; about 1.1 for a level cast. Estimate.
+		 */
+		public static Projectile fishingHook() {
+			return new Projectile(1.1, 0.03, 0.92, 0.92);
+		}
+
 		/** Splash/lingering potion thrown by a player (power 0.5, gravity 0.05) — hypothesis, see research notes. */
 		public static Projectile splashPotion() {
 			return new Projectile(0.5, 0.05, 0.99, 0.8);

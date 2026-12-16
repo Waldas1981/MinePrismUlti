@@ -47,7 +47,7 @@ Elytra flight, TNT/Cart, Bridging and Clicking have **no behaviour** (catalogue 
 | 10 | Fake double strafe | — | **new**, not implemented |
 | 11 | Spear-mace lunge | `spear-lunge` (lunge is on the spear, not the trident) | mechanic-verified, no behaviour |
 | 12 | Spear double pop | — | **new**; needs sources |
-| 13 | Elytra after wind charge | `wind-charge-launch`, `elytra-placeholder` | implemented (launch) / no elytra |
+| 13 | Elytra after wind charge | `wind-charge-launch`, `elytra-placeholder` (elytra save) | tested-unit each; not chained |
 | 14 | Dive at 70–80° | `elytra-mace-dive` (the list also says 50–70° elsewhere; unresolved) | mechanic-verified, no behaviour |
 | 15 | Double-WC pearl catch | — | **new**, not implemented |
 | 16 | Mace ground game | `mace-smash` (smash needs fall > 1.5) | tested-unit |
@@ -79,9 +79,9 @@ Elytra flight, TNT/Cart, Bridging and Clicking have **no behaviour** (catalogue 
 | 42 | Pearl + water landing | `pearl-escape`, `water-clutch` (not combined) | implemented / tested-client |
 | 43 | Pearl feint | — | **new** (mind game) |
 | 44 | Wind charge at opponent | `alien-wind-charge` | catalogued |
-| 45 | Double launch to ~14 blocks | `wind-charge-launch` (single launch) | implemented |
-| 46 | WC fall cancel | — | **new**; needs verification |
-| 47 | WC + elytra | `elytra-placeholder` | catalogued |
+| 45 | Double launch to ~14 blocks | `wind-charge-launch` (single launch) | tested-unit (single launch) |
+| 46 | WC fall cancel | `useFallSaves` wind-charge save (`FallSaveTest#agentThrowsAWindChargeInTheWindow`) | tested-unit |
+| 47 | WC + elytra | `elytra-placeholder` (elytra save) | tested-unit (elytra alone) |
 | 48 | Arrow + web | — | **new** |
 | 49 | Punch edge | — | **new** |
 | 50 | Flame + punch | — | **new** |
@@ -163,7 +163,7 @@ trident; 1.8- and Bedrock-only items.
 
 ## Third list: clutches (1–95)
 
-*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet. Counts: not built 55, unit-tested 22, client-tested 8, mechanic read, not built 6, implemented, untested 4.*
+*Numbered separately: these numbers clash with the first two lists. Status words: client-tested = unit + real-client game test; unit-tested = unit tests only; implemented, untested = code without a test; mechanic read, not built = the 26.3 source was read but the agent does not do it; not built = nothing yet; not possible = ruled out by the game itself. Counts: unit-tested 38, not built 34, not possible 10, client-tested 8, implemented, untested 4, mechanic read, not built 1. "not possible" = vanilla physics rules it out (e.g. nothing to place on in the void).*
 
 | # | Clutch | Status | Notes |
 |---|---|---|---|
@@ -179,33 +179,33 @@ trident; 1.8- and Bedrock-only items.
 | 10 | Sneak block clutch | unit-tested | `block-clutch`: after the catch it sneak-bridges back to land (`strandedOnTheCatchBlockItBridgesBackSneaking`) |
 | 11 | Water MLG | client-tested | `water-clutch`, game test 9 (and 12: skipped in the Nether) |
 | 12 | Downward water | client-tested | same action as #11 (look down, place on the landing block) |
-| 13 | Side water | not built |  |
-| 14 | Void water | not built | water needs ground; void falls are handled with blocks (#66–69) |
-| 15 | Water knockback cancel | not built |  |
+| 13 | Side water | not possible as asked | water placed on a wall side flows down but does not catch a fall that misses it; the downward water clutch (#11) is the working version |
+| 14 | Void water | not possible | water needs a block to be placed on; over the void there is none (block clutch #66–69, pearl #70 or elytra #75 instead) |
+| 15 | Water knockback cancel | unit-tested | `useKnockbackCancel`: knocked toward an edge with no blocks, empty a water bucket on the floor under the feet (x0.8 drag a tick, about half the distance) (`KnockbackCancelTest#agentEmptiesAWaterBucketInThePath`) |
 | 16 | Water destroys web | client-tested | `web-escape-water`, game tests 8 and 13 |
 | 17 | Water fire cancel | implemented, untested | `extinguish` |
 | 18 | Water fall + reposition | not built | the clutch water is picked up again (game test 9); repositioning is not built |
 | 19 | Cobweb fall clutch | client-tested | `web-fall-cancel` (new in beta.3), game test 12b (Nether: landed in the web, health 20 -> 20) |
-| 20 | Cobweb void clutch | not built |  |
+| 20 | Cobweb void clutch | not possible | a web needs a block to be placed on; over the void there is none |
 | 21 | Cobweb + block | not built |  |
 | 22 | Cobweb + water | not built | water is preferred where it works, the web where it does not; not combined |
-| 23 | Cobweb knockback cancel | not built |  |
-| 24 | Boat fall save | mechanic read, not built | riding resets fall distance each tick (`LivingEntity.rideTick`); placing and boarding a boat mid-fall not built |
-| 25 | Boat void save | not built |  |
+| 23 | Cobweb knockback cancel | unit-tested | `useKnockbackCancel`: knocked toward an edge with no blocks, look down and put a web in the cell the body is in (x0.25 motion a tick stops it) (`KnockbackCancelTest#agentStopsAHitTowardTheVoidWithACobweb`) |
+| 24 | Boat fall save | unit-tested | `useFallSaves`: boat placed on the floor under the fall from 4.45 blocks, then right-clicked to board (riding resets the fall distance) (`FallSaveTest#agentPlacesABoatThenTriesToBoardIt`); real-client game test 19f measures it |
+| 25 | Boat void save | not possible | a boat must be placed on a block or fluid (BoatItem ray-casts within 4.5); the void has neither |
 | 26 | Boat + sword | not built |  |
 | 27 | Boat escape | not built |  |
 | 28 | Lava clutch without Fire Resistance | mechanic read, not built | lava halves fall distance each tick and deals 4 per hit; not built (would burn) |
-| 29 | Lava clutch with Fire Resistance | not built |  |
-| 30 | Lava void clutch | not built |  |
-| 31 | Pearl void save | not built |  |
-| 32 | Pearl fall save | mechanic read, not built | the pearl teleport resets fall distance and costs 5 fall-type damage (probe 6–9); not used as a clutch |
+| 29 | Lava clutch with Fire Resistance | not built | would need Fire Resistance and lava on purpose; `allowLava` is off by default and lava is never placed under ourselves |
+| 30 | Lava void clutch | not possible | lava needs a block to be placed on |
+| 31 | Pearl void save | unit-tested | `useFallSaves`: over the void, an ender pearl is thrown onto the nearest land it can reach (`FallSaveTest#pearlShotFindsAnIslandAcrossTheVoid`, `voidNeedsElytraOrAPearlOntoLand`) |
+| 32 | Pearl fall save | unit-tested | `useFallSaves`: with nothing better, a pearl straight down: 5 damage instead of the fall (`FallSaveTest#agentThrowsAPearlStraightDownWithNothingElse`); game test 19d measures it |
 | 33 | Pearl knockback save | not built |  |
 | 34 | Pearl + block | not built |  |
 | 35 | Pearl behind a wall | implemented, untested | `pearl-escape` throws to a safe landing; choosing a spot behind a wall is not specific |
 | 36 | Flash pearl | not built | timing claim unverified (`claim-flash-pearl`) |
-| 37 | Wind charge fall save | mechanic read, not built | fall damage after an impulse is capped at the impulse height (`currentImpulseImpactPos`); not built |
+| 37 | Wind charge fall save | unit-tested | `useFallSaves`: a wind charge at the floor in the narrow window where it explodes before the landing; the impulse caps the fall damage (`FallSaveTest#agentThrowsAWindChargeInTheWindow`, `windChargeWindowNeedsTheExplosionBeforeTheLanding`); game test 19e measures it |
 | 38 | Wind charge knockback save | not built |  |
-| 39 | Wind charge void save | not built |  |
+| 39 | Wind charge void save | not possible | a wind charge explodes on a block or entity; over the void there is nothing in reach |
 | 40 | Wind charge + elytra | not built |  |
 | 41 | Totem at 1 HP | unit-tested | `totem-offhand` |
 | 42 | Totem / gapple swap | not built | re-totem after a pop is not separate |
@@ -220,11 +220,11 @@ trident; 1.8- and Bedrock-only items.
 | 51 | Mace at 1 HP | unit-tested | `mace-smash` |
 | 52 | Bow at 1 HP | unit-tested | `bow-lead` (ranged kit only) |
 | 53 | TNT at 1 HP | not built |  |
-| 54 | Bed at 1 HP | mechanic read, not built | `bed-explosion` mechanic read; not built |
+| 54 | Bed at 1 HP | unit-tested | `useBedBombs`: bed bomb where beds explode, only when the explosion model says it is worth it (`UtilityTacticsTest#agentPlacesABedNextToTheFoeThenClicksItInTheNether`); not special-cased for 1 HP |
 | 55 | Cobweb at 1 HP | unit-tested | `web-offence` (only with a lava follow-up, see feature audit W) |
 | 56 | Water at 1 HP | not built |  |
 | 57 | Pearl at 1 HP | implemented, untested | `pearl-escape` |
-| 58 | Elytra at 1 HP | not built |  |
+| 58 | Elytra at 1 HP | unit-tested | the elytra save opens the glide when falling (`useFallSaves`, `FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`); flying away to escape at 1 HP is not built |
 | 59 | Boat at 1 HP | not built |  |
 | 60 | Crafting table at 1 HP | not built | the list's claim that it interrupts attacks is unverified |
 | 61 | TNT clutch | not built |  |
@@ -236,23 +236,23 @@ trident; 1.8- and Bedrock-only items.
 | 67 | Void: 2 blocks | client-tested | `block-clutch` (as #2; 12c is a deadly drop, not the void) |
 | 68 | Void: 3 blocks | unit-tested | `block-clutch` (as #3) |
 | 69 | Void: 4 blocks | unit-tested | `block-clutch` (as #4) |
-| 70 | Void: pearl | not built |  |
-| 71 | Void: water | not built |  |
-| 72 | Void: cobweb | not built |  |
-| 73 | Void: boat | not built |  |
-| 74 | Void: wind charge | not built |  |
-| 75 | Void: elytra | not built |  |
-| 76 | Void: hay bale | not built | hay takes 80 % off fall damage, it does not cancel it (`claim-hay-bale`) |
-| 77 | Void: ladder | mechanic read, not built | climbables reset fall distance while on them; not built |
+| 70 | Void: pearl | unit-tested | as #31 |
+| 71 | Void: water | not possible | as #14 |
+| 72 | Void: cobweb | not possible | as #20 |
+| 73 | Void: boat | not possible | as #25 |
+| 74 | Void: wind charge | not possible | as #39 |
+| 75 | Void: elytra | unit-tested | `useFallSaves`: elytra opened with a fresh jump press while falling, also over the void (`FallSaveTest#agentOpensTheElytraWithAFreshJumpPress`, `voidNeedsElytraOrAPearlOntoLand`) |
+| 76 | Void: hay bale | unit-tested (not over the void) | hay bale placed on the floor under the fall: x0.2 damage (`claim-hay-bale`), slime 0 (`FallSaveTest#agentPlacesAHayBaleWhereTheFallEnds`, `slimeIsNotSneakedOnceItIsThere`); game tests 19a/19b. Over the void a hay bale has nothing to sit on |
+| 77 | Void: ladder | unit-tested (needs a wall) | `useFallSaves`: a ladder hung on a wall beside the fall, in the cell the feet are in on the last tick before landing (`FallSaveTest#agentHangsALadderOnTheWallBesideTheLandingCell`, `ladderCellIsWhereTheLastTickBeforeLandingStarts`); game test 19c measures it. A pure void has no wall |
 | 78 | KB: jump reset | unit-tested | `jump-reset` |
 | 79 | KB: S-tap | unit-tested | `s-tap` |
 | 80 | KB: sneak | not built | false as a knockback reducer (`claim-sneak-kb`) |
-| 81 | KB: cobweb | not built |  |
-| 82 | KB: water | not built |  |
+| 81 | KB: cobweb | unit-tested | as #23 |
+| 82 | KB: water | unit-tested | as #15 |
 | 83 | KB: block reset | unit-tested | `block-clutch`: the wall block (as #7) |
-| 84 | KB: pearl | not built |  |
+| 84 | KB: pearl | unit-tested | knocked out over the void, the pearl-onto-land save (#31) throws back to the nearest land |
 | 85 | KB: wind charge | not built |  |
-| 86 | KB: elytra | not built |  |
+| 86 | KB: elytra | unit-tested | knocked out over the void, the elytra save (#75) opens the glide |
 | 87 | 1v2: isolate | not built | targeting picks one opponent; deliberate isolation not built |
 | 88 | 1v2: pearl split | not built |  |
 | 89 | 1v2: cobweb split | not built |  |

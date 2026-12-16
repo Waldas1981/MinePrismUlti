@@ -16,18 +16,21 @@ import io.github.waldas1981.mineprism.core.nav.Pos;
  * @param useOnFace   face index (0=down,1=up,2=north,3=south,4=west,5=east) for {@code useOnBlock}
  * @param attackBlock block to start/continue breaking (cobweb escape), or null
  * @param useOnFluid  fluid source to pick up with the held empty bucket (the crosshair must be on it), or null
+ * @param useOnEntity interact (right-click) with the non-living entity under the crosshair, e.g. board a boat; when
+ *                    it succeeds, {@code useOnce} is skipped this tick
  */
 public record ControlIntent(boolean forward, boolean back, boolean left, boolean right, boolean jump, boolean sneak,
 		boolean sprint, Rotation rotation, int attackEntity, boolean holdUse, boolean useOnce, Pos useOnBlock,
-		int useOnFace, Pos attackBlock, InventoryOp inventoryOp, boolean respawn, String label, Pos useOnFluid) {
+		int useOnFace, Pos attackBlock, InventoryOp inventoryOp, boolean respawn, String label, Pos useOnFluid,
+		boolean useOnEntity) {
 
 	public static final ControlIntent NEUTRAL = new ControlIntent(false, false, false, false, false, false, false, null,
-			-1, false, false, null, 1, null, null, false, "idle", null);
+			-1, false, false, null, 1, null, null, false, "idle", null, false);
 
 	public boolean isNeutral() {
 		return !forward && !back && !left && !right && !jump && !sneak && !sprint && rotation == null && attackEntity < 0
 				&& !holdUse && !useOnce && useOnBlock == null && attackBlock == null && inventoryOp == null && !respawn
-				&& useOnFluid == null;
+				&& useOnFluid == null && !useOnEntity;
 	}
 
 	public static Builder builder() {
@@ -36,7 +39,7 @@ public record ControlIntent(boolean forward, boolean back, boolean left, boolean
 
 	/** Mutable builder used by tactics. */
 	public static final class Builder {
-		public boolean forward, back, left, right, jump, sneak, sprint, holdUse, useOnce, respawn;
+		public boolean forward, back, left, right, jump, sneak, sprint, holdUse, useOnce, respawn, useOnEntity;
 		public Rotation rotation;
 		public int attackEntity = -1;
 		public Pos useOnBlock, attackBlock, useOnFluid;
@@ -55,7 +58,7 @@ public record ControlIntent(boolean forward, boolean back, boolean left, boolean
 			if (sprint && !forward) sprint = false;
 			if (sneak) sprint = false;
 			return new ControlIntent(forward, back, left, right, jump, sneak, sprint, rotation, attackEntity, holdUse,
-					useOnce, useOnBlock, useOnFace, attackBlock, inventoryOp, respawn, label, useOnFluid);
+					useOnce, useOnBlock, useOnFace, attackBlock, inventoryOp, respawn, label, useOnFluid, useOnEntity);
 		}
 	}
 }

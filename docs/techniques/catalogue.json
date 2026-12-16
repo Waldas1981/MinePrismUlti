@@ -453,9 +453,13 @@
    "kits": [
     "any"
    ],
-   "summary": "Continuous jumping crits.",
+   "summary": "Jump again as soon as you land so each charged hit lands while falling (crit x1.5); the attack cooldown still caps the damage rate.",
    "prerequisites": [],
-   "steps": [],
+   "steps": [
+    "land",
+    "jump at once instead of waiting for the charge",
+    "hit at the top of the charge while falling"
+   ],
    "timing": "",
    "version": "26.3",
    "benefits": "",
@@ -464,24 +468,31 @@
     "Hit-select",
     "Outspacing"
    ],
-   "evidence": "wiki",
-   "confidence": "medium",
+   "evidence": "code",
+   "confidence": "high",
    "sources": [
-    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)",
+    "probe:7"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.Agent#engage"
+    ],
+    "tests": [
+     "core.UtilityTacticsTest#critSpamJumpsEarlier"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "",
-   "combos": [],
-   "toggle": "",
-   "noComboReason": "not implemented"
+   "notes": "Off by default: jumping slows the approach and makes you easier to hit-select.",
+   "combos": [
+    "crit-spam -> hit at full charge while falling"
+   ],
+   "toggle": "critSpam",
+   "noComboReason": ""
   },
   {
    "id": "p-crit",
@@ -1100,22 +1111,24 @@
    "risks": "",
    "counters": [],
    "evidence": "code",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
     "probe:7"
    ],
-   "status": "implemented",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
     "code": [
      "core.agent.Agent#engage"
     ],
-    "tests": [],
+    "tests": [
+     "core.UtilityTacticsTest#maceKitLaunchesWithAWindCharge"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "No dedicated test yet.",
+   "notes": "The charge is selected and the view pitched down first, then used with a jump (a one-tick launch with the mace in hand throws nothing).",
    "combos": [
     "wind charge under us -> launch -> mace smash on the way down"
    ],
@@ -1441,32 +1454,45 @@
    "kits": [
     "any"
    ],
-   "summary": "Hold totems in both hands.",
+   "summary": "Crystal PvP: with two or more totems hold a totem in the main hand as well as the offhand when an explosion could pop the first one, so the second pops on the next hit.",
    "prerequisites": [],
-   "steps": [],
+   "steps": [
+    "have 2+ totems",
+    "low health and a crystal/anchor/bed nearby (or a big hit coming)",
+    "select a totem in the main hand"
+   ],
    "timing": "",
    "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "wiki",
-   "confidence": "low",
+   "evidence": "code",
+   "confidence": "high",
    "sources": [
-    "https://minecraft.wiki/w/Tutorial:PvP_(Java_Edition)"
+    "https://minecraft.wiki/w/Totem_of_Undying",
+    "probe:7"
    ],
-   "status": "researched",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.UtilityTactics#doubleHand",
+     "core.agent.Agent#tick"
+    ],
+    "tests": [
+     "core.UtilityTacticsTest#doubleHandRule",
+     "core.UtilityTacticsTest#agentHoldsASecondTotemNearACrystalAtLowHealth"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
    "notes": "",
-   "combos": [],
-   "toggle": "",
-   "noComboReason": "not implemented"
+   "combos": [
+    "totem pops -> second totem already in hand -> re-totem offhand"
+   ],
+   "toggle": "doubleHandTotems",
+   "noComboReason": ""
   },
   {
    "id": "splash-heal-self",
@@ -1863,9 +1889,13 @@
    "kits": [
     "crystal"
    ],
-   "summary": "Using a bed outside the Overworld explodes it with power 5.",
+   "summary": "Where beds do not work (Nether/End) clicking a bed explodes it with power 5: place a bed beside the target and click it, or click an existing one.",
    "prerequisites": [],
-   "steps": [],
+   "steps": [
+    "beds must not work in this dimension",
+    "place the bed so neither half is inside an entity",
+    "click it"
+   ],
    "timing": "",
    "version": "26.3",
    "benefits": "",
@@ -1876,19 +1906,29 @@
    "sources": [
     "probe:7"
    ],
-   "status": "mechanic-verified",
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.Agent#bedBomb",
+     "core.agent.UtilityTactics#bedPlacement",
+     "core.agent.UtilityTactics#nearbyBed"
+    ],
+    "tests": [
+     "core.UtilityTacticsTest#agentPlacesABedNextToTheFoeThenClicksItInTheNether",
+     "core.UtilityTacticsTest#noBedBombWhereBedsWork",
+     "core.UtilityTacticsTest#bedPlanKeepsBothHalvesOutOfEntities"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "",
-   "combos": [],
-   "toggle": "",
-   "noComboReason": "not implemented"
+   "notes": "Needs allowExplosives; used only when ExplosiveTactics says the trade is worth it (enemy damage over self damage).",
+   "combos": [
+    "bed placed beside the foe -> click -> follow up while they are knocked back"
+   ],
+   "toggle": "useBedBombs",
+   "noComboReason": ""
   },
   {
    "id": "web-escape-water",
@@ -2176,6 +2216,66 @@
     "web-escape-cut / web-escape-water after landing"
    ],
    "toggle": "",
+   "noComboReason": ""
+  },
+  {
+   "id": "knockback-cancel",
+   "name": "Knockback cancel (web / water)",
+   "aliases": [
+    "web knockback cancel",
+    "water knockback cancel",
+    "kb cancel"
+   ],
+   "category": "cobweb",
+   "kits": [
+    "any"
+   ],
+   "summary": "Knocked toward an edge with no blocks: look down and put a cobweb in the cell the body is in (motion x0.25 a tick, it stops) or empty a water bucket there (x0.8 a tick, about half the distance).",
+   "prerequisites": [
+    "cobweb or water bucket in the hotbar",
+    "still over the floor"
+   ],
+   "steps": [
+    "predict the knockback path",
+    "look straight down (keep the yaw: the edge is usually behind)",
+    "use the item on the floor's top face under the feet"
+   ],
+   "timing": "Must be placed before the body passes the edge: 2-5 ticks after a sprint hit.",
+   "version": "26.3",
+   "benefits": "Saves a void or big-drop death without blocks",
+   "risks": "Stuck in your own web next to the hitter",
+   "counters": [
+    "hit again before the web is down",
+    "break the web with a sword"
+   ],
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Cobweb",
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-unit",
+   "policy": "allowed",
+   "implementation": {
+    "code": [
+     "core.agent.KnockbackCancel#plan",
+     "core.agent.Agent#kbRecover",
+     "core.agent.Agent#gateKb"
+    ],
+    "tests": [
+     "core.KnockbackCancelTest#agentStopsAHitTowardTheVoidWithACobweb",
+     "core.KnockbackCancelTest#agentEmptiesAWaterBucketInThePath",
+     "core.KnockbackCancelTest#aHitTowardTheEdgeGetsAWebOnTheFloorInThePath"
+    ],
+    "gametests": []
+   },
+   "ambiguous": false,
+   "meanings": [],
+   "notes": "Building blocks are preferred (block clutch: a wall in the path). User clutch list #15, #23, #81, #82.",
+   "combos": [
+    "hit toward the void -> web at the feet -> step out away from the edge"
+   ],
+   "toggle": "useKnockbackCancel",
    "noComboReason": ""
   },
   {
@@ -2936,68 +3036,105 @@
   {
    "id": "rod-placeholder",
    "name": "Fishing rod pull",
-   "aliases": [],
+   "aliases": [
+    "rod",
+    "rod pull",
+    "rodding"
+   ],
    "category": "rod",
    "kits": [
     "any"
    ],
-   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "summary": "Cast a fishing rod at a target 3-9 blocks away and reel in after the hook lands: the hit gives knockback towards you and resets their sprint, the classic rod-combo opener.",
    "prerequisites": [],
-   "steps": [],
+   "steps": [
+    "cast when the target is in rod range and visible",
+    "reel in after the predicted flight time"
+   ],
    "timing": "",
-   "version": "",
+   "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "unresolved",
-   "confidence": "none",
-   "sources": [],
-   "status": "catalogued",
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Fishing_Rod",
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.Agent#utilityThrow",
+     "core.agent.UtilityTactics#shouldCast",
+     "core.agent.UtilityTactics#reelDelay"
+    ],
+    "tests": [
+     "core.UtilityTacticsTest#agentCastsTheRodThenReelsIn"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Placeholder for the user's rod list items; names to be added.",
-   "combos": [],
-   "toggle": "",
-   "noComboReason": "not implemented"
+   "notes": "Snowballs/eggs use the same path (useSnowballs, test UtilityTacticsTest#agentThrowsSnowballsWhileClosingIn).",
+   "combos": [
+    "rod -> close in -> first hit while they are slowed"
+   ],
+   "toggle": "useRod",
+   "noComboReason": ""
   },
   {
    "id": "elytra-placeholder",
-   "name": "Elytra escape",
-   "aliases": [],
+   "name": "Elytra save",
+   "aliases": [
+    "elytra",
+    "elytra escape",
+    "elytra clutch"
+   ],
    "category": "elytra",
    "kits": [
     "any"
    ],
-   "summary": "Name from the user's technique list; meaning and 26.3 mechanics not yet researched.",
+   "summary": "Open an elytra in the air (fresh jump press while falling) to glide instead of taking fall damage or falling into the void.",
    "prerequisites": [],
-   "steps": [],
+   "steps": [
+    "elytra worn",
+    "in the air, falling",
+    "press jump again (a held key does not count)"
+   ],
    "timing": "",
-   "version": "",
+   "version": "26.3",
    "benefits": "",
    "risks": "",
    "counters": [],
-   "evidence": "unresolved",
-   "confidence": "none",
-   "sources": [],
-   "status": "catalogued",
+   "evidence": "code",
+   "confidence": "medium",
+   "sources": [
+    "https://minecraft.wiki/w/Elytra",
+    "docs/research/api-notes-26.3.md"
+   ],
+   "status": "tested-unit",
    "policy": "allowed",
    "implementation": {
-    "code": [],
-    "tests": [],
+    "code": [
+     "core.agent.FallSave#choose",
+     "core.agent.Agent#saveRecover"
+    ],
+    "tests": [
+     "core.FallSaveTest#agentOpensTheElytraWithAFreshJumpPress",
+     "core.FallSaveTest#voidNeedsElytraOrAPearlOntoLand"
+    ],
     "gametests": []
    },
    "ambiguous": false,
    "meanings": [],
-   "notes": "Placeholder for the user's elytra list items; names to be added.",
-   "combos": [],
-   "toggle": "",
-   "noComboReason": "not implemented"
+   "notes": "Firework boosting is modelled in the physics but not used for travel.",
+   "combos": [
+    "knocked off -> elytra -> glide back"
+   ],
+   "toggle": "useFallSaves",
+   "noComboReason": ""
   },
   {
    "id": "anti-mace",

@@ -63,6 +63,28 @@ public final class AgentConfig {
 	 * the void or into fall damage, and bridge back from a lone block. Also needs {@link #allowBlockPlacement}.
 	 */
 	public boolean useBlockClutch = true;
+	/**
+	 * Other fall saves (FallSave) when the water/web/block clutches have nothing: landing block (slime, hay, honey,
+	 * powder snow), ladder on a wall, boat, elytra glide (fireworks over the void), wind charge at the ground, ender
+	 * pearl down or onto land. Block items also need {@link #allowBlockPlacement}; pearls need {@link #allowPearls}.
+	 */
+	public boolean useFallSaves = true;
+	/** Bed bombing: outside the Overworld, place a bed next to a close opponent and click it (power 5). Needs allowExplosives. */
+	public boolean useBedBombs = true;
+	/** Fishing rod: cast at an opponent 4-12 blocks away to hook them (knockback, breaks their sprint), reel in after. */
+	public boolean useRod = true;
+	/** Snowballs / eggs: throw at an opponent 5-20 blocks away while closing in (0 damage; interrupts). */
+	public boolean useSnowballs = true;
+	/** Crit spam: keep jumping in melee range so every charged hit lands as a falling crit (no sprint hits). */
+	public boolean critSpam = false;
+	/** Double-handing: at low health with 2+ totems, also hold a totem in the main hand when not about to attack. */
+	public boolean doubleHandTotems = true;
+	/**
+	 * Knockback cancel without blocks: knocked toward an edge while still over the floor, put a cobweb (stops the
+	 * motion) or water (halves how far it carries) on the floor in the body's path. Needs allowBlockPlacement and
+	 * allowWebs / allowWater.
+	 */
+	public boolean useKnockbackCancel = true;
 	/** Probability of attempting a jump-reset on a given hit (humans miss many; 1.0 = always). */
 	public double jumpResetChance = 0.6;
 	/** After a sprint hit, step back (S-tap) instead of releasing forward (W-tap) when the opponent rushes in. */
@@ -261,6 +283,13 @@ public final class AgentConfig {
 		p.setProperty("useJumpReset", Boolean.toString(useJumpReset));
 		p.setProperty("useTridentThrow", Boolean.toString(useTridentThrow));
 		p.setProperty("useBlockClutch", Boolean.toString(useBlockClutch));
+		p.setProperty("useFallSaves", Boolean.toString(useFallSaves));
+		p.setProperty("useBedBombs", Boolean.toString(useBedBombs));
+		p.setProperty("useRod", Boolean.toString(useRod));
+		p.setProperty("useSnowballs", Boolean.toString(useSnowballs));
+		p.setProperty("critSpam", Boolean.toString(critSpam));
+		p.setProperty("doubleHandTotems", Boolean.toString(doubleHandTotems));
+		p.setProperty("useKnockbackCancel", Boolean.toString(useKnockbackCancel));
 		p.setProperty("jumpResetChance", Double.toString(jumpResetChance));
 		p.setProperty("useSTap", Boolean.toString(useSTap));
 		p.setProperty("useHitSelect", Boolean.toString(useHitSelect));
@@ -346,6 +375,13 @@ public final class AgentConfig {
 		useJumpReset = bool(p, "useJumpReset", useJumpReset);
 		useTridentThrow = bool(p, "useTridentThrow", useTridentThrow);
 		useBlockClutch = bool(p, "useBlockClutch", useBlockClutch);
+		useFallSaves = bool(p, "useFallSaves", useFallSaves);
+		useBedBombs = bool(p, "useBedBombs", useBedBombs);
+		useRod = bool(p, "useRod", useRod);
+		useSnowballs = bool(p, "useSnowballs", useSnowballs);
+		critSpam = bool(p, "critSpam", critSpam);
+		doubleHandTotems = bool(p, "doubleHandTotems", doubleHandTotems);
+		useKnockbackCancel = bool(p, "useKnockbackCancel", useKnockbackCancel);
 		jumpResetChance = dbl(p, "jumpResetChance", jumpResetChance);
 		useSTap = bool(p, "useSTap", useSTap);
 		useHitSelect = bool(p, "useHitSelect", useHitSelect);
